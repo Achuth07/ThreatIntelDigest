@@ -1,5 +1,5 @@
 
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../db.js';
 import { uploadCveToR2 } from './r2.js';
 import { upsertCatalog, type CatalogEntry } from './catalog.js';
@@ -76,6 +76,50 @@ export async function getStoredLastModified(cveIds: string[]): Promise<Map<strin
         }
     }
     return stored;
+}
+
+// Inserts or updates CVE rows. values is a list of tuples in the column order below. Rows whose
+// values are unchanged are left alone (see the WHERE clause).
+export async function upsertVulnerabilityRows(db: { execute(query: SQL): Promise<unknown> }, values: SQL): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO vulnerabilities (
+      id, published_date, last_modified_date, vuln_status,
+      cvss_v3_score, cvss_v3_severity, cvss_v2_score, cvss_v2_severity,
+      weaknesses, vendors,
+      cvss_vector, exploitability_score, impact_score,
+      has_r2_backing, search_vector
+    )
+    VALUES ${values}
+    ON CONFLICT (id) DO UPDATE SET
+      published_date = EXCLUDED.published_date,
+      last_modified_date = EXCLUDED.last_modified_date,
+      vuln_status = EXCLUDED.vuln_status,
+      cvss_v3_score = EXCLUDED.cvss_v3_score,
+      cvss_v3_severity = EXCLUDED.cvss_v3_severity,
+      cvss_v2_score = EXCLUDED.cvss_v2_score,
+      cvss_v2_severity = EXCLUDED.cvss_v2_severity,
+      weaknesses = EXCLUDED.weaknesses,
+      vendors = EXCLUDED.vendors,
+      cvss_vector = EXCLUDED.cvss_vector,
+      exploitability_score = EXCLUDED.exploitability_score,
+      impact_score = EXCLUDED.impact_score,
+      has_r2_backing = EXCLUDED.has_r2_backing,
+      search_vector = EXCLUDED.search_vector
+    -- The hourly sync re-reads the last 7 hours, so most CVEs it sees are already stored as
+    -- they are. Rewriting an unchanged row still leaves a dead copy and a new entry in every
+    -- index, which grew the table by about 25,000 rewrites a day. Only write real changes.
+    WHERE (vulnerabilities.published_date, vulnerabilities.last_modified_date, vulnerabilities.vuln_status,
+           vulnerabilities.cvss_v3_score, vulnerabilities.cvss_v3_severity, vulnerabilities.cvss_v2_score,
+           vulnerabilities.cvss_v2_severity, vulnerabilities.weaknesses, vulnerabilities.vendors,
+           vulnerabilities.cvss_vector, vulnerabilities.exploitability_score, vulnerabilities.impact_score,
+           vulnerabilities.has_r2_backing, vulnerabilities.search_vector)
+      IS DISTINCT FROM
+          (EXCLUDED.published_date, EXCLUDED.last_modified_date, EXCLUDED.vuln_status,
+           EXCLUDED.cvss_v3_score, EXCLUDED.cvss_v3_severity, EXCLUDED.cvss_v2_score,
+           EXCLUDED.cvss_v2_severity, EXCLUDED.weaknesses, EXCLUDED.vendors,
+           EXCLUDED.cvss_vector, EXCLUDED.exploitability_score, EXCLUDED.impact_score,
+           EXCLUDED.has_r2_backing, EXCLUDED.search_vector)
+  `);
 }
 
 export async function fetchAndStoreNvdCves(
@@ -262,31 +306,7 @@ export async function fetchAndStoreNvdCves(
                     return i === 0 ? chunk : sql`${acc}, ${chunk}`;
                 }, sql``);
 
-                await db.execute(sql`
-                  INSERT INTO vulnerabilities (
-                    id, published_date, last_modified_date, vuln_status,
-                    cvss_v3_score, cvss_v3_severity, cvss_v2_score, cvss_v2_severity,
-                    weaknesses, vendors,
-                    cvss_vector, exploitability_score, impact_score,
-                    has_r2_backing, search_vector
-                  )
-                  VALUES ${finalValues}
-                  ON CONFLICT (id) DO UPDATE SET
-                    published_date = EXCLUDED.published_date,
-                    last_modified_date = EXCLUDED.last_modified_date,
-                    vuln_status = EXCLUDED.vuln_status,
-                    cvss_v3_score = EXCLUDED.cvss_v3_score,
-                    cvss_v3_severity = EXCLUDED.cvss_v3_severity,
-                    cvss_v2_score = EXCLUDED.cvss_v2_score,
-                    cvss_v2_severity = EXCLUDED.cvss_v2_severity,
-                    weaknesses = EXCLUDED.weaknesses,
-                    vendors = EXCLUDED.vendors,
-                    cvss_vector = EXCLUDED.cvss_vector,
-                    exploitability_score = EXCLUDED.exploitability_score,
-                    impact_score = EXCLUDED.impact_score,
-                    has_r2_backing = EXCLUDED.has_r2_backing,
-                    search_vector = EXCLUDED.search_vector
-                `);
+                await upsertVulnerabilityRows(db, finalValues);
                 // Vendor and product catalog (WHA-51), from the same CPE data.
                 await upsertCatalog(db, catalogEntries);
             }
