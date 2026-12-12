@@ -96,6 +96,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage and political interference',
     targets: 'Political organisations, anti-doping and chemical weapons bodies and a US nuclear facility (MITRE); Western logistics and technology companies (CISA)',
     sources: [mitre('G0007', 'APT28'), cisa('aa25-141a', 'Russian GRU Targeting Western Logistics Entities and Technology Companies')],
+    reviewedOn: '2026-12-12',
   },
   'sandworm-team': {
     summary:
@@ -107,6 +108,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
       mitre('G0034', 'Sandworm Team'),
       { label: 'US Department of Justice: six Russian GRU officers charged over destructive malware and other attacks (October 2020)', url: 'https://www.justice.gov/opa/pr/six-russian-gru-officers-charged-connection-worldwide-deployment-destructive-malware-and' },
     ],
+    reviewedOn: '2026-12-12',
   },
   apt41: {
     summary:
@@ -118,6 +120,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
       mitre('G0096', 'APT41'),
       { label: 'Mandiant (Google Cloud): APT41, a dual espionage and cyber crime operation', url: 'https://cloud.google.com/blog/topics/threat-intelligence/apt41-dual-espionage-and-cyber-crime-operation' },
     ],
+    reviewedOn: '2026-12-12',
   },
   'volt-typhoon': {
     summary:
@@ -126,6 +129,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Pre-positioning for possible disruptive or destructive attacks',
     targets: 'Critical infrastructure organisations in the United States and its territories, including Guam',
     sources: [mitre('G1017', 'Volt Typhoon'), cisa('aa24-038a', 'PRC State-Sponsored Actors Compromise and Maintain Persistent Access to U.S. Critical Infrastructure')],
+    reviewedOn: '2026-12-12',
   },
   kimsuky: {
     summary:
@@ -134,6 +138,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'South Korean government agencies, think tanks and experts at first; later the UN and government, education, business services and manufacturing organisations in the US, Japan, Russia and Europe',
     sources: [mitre('G0094', 'Kimsuky'), cisa('aa20-301a', 'North Korean Advanced Persistent Threat Focus: Kimsuky')],
+    reviewedOn: '2026-12-12',
   },
   turla: {
     summary:
@@ -142,6 +147,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Government, embassies, military, education, research and pharmaceutical organisations in more than 50 countries',
     sources: [mitre('G0010', 'Turla'), cisa('aa23-129a', 'Hunting Russian Intelligence "Snake" Malware')],
+    reviewedOn: '2026-12-12',
   },
   muddywater: {
     summary:
@@ -150,6 +156,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Government and private organisations in telecommunications, local government, finance, defence and oil and gas, across the Middle East, Asia, Africa, Europe and North America',
     sources: [mitre('G0069', 'MuddyWater'), cisa('aa22-055a', 'Iranian Government-Sponsored Actors Conduct Cyber Operations Against Global Government and Commercial Networks')],
+    reviewedOn: '2026-12-12',
   },
   oilrig: {
     summary:
@@ -158,6 +165,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Financial, government, energy, chemical and telecommunications organisations in the Middle East and elsewhere',
     sources: [mitre('G0049', 'OilRig')],
+    reviewedOn: '2026-12-12',
   },
   'wizard-spider': {
     summary:
@@ -166,6 +174,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain',
     targets: 'Organisations ranging from major corporations to hospitals',
     sources: [mitre('G0102', 'Wizard Spider')],
+    reviewedOn: '2026-12-12',
   },
   apt33: {
     summary:
@@ -177,6 +186,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
       mitre('G0064', 'APT33'),
       { label: 'Microsoft: Peach Sandstorm password spray campaigns enable intelligence collection at high value targets', url: 'https://www.microsoft.com/en-us/security/blog/2023/09/14/peach-sandstorm-password-spray-campaigns-enable-intelligence-collection-at-high-value-targets/' },
     ],
+    reviewedOn: '2026-12-12',
   },
   apt32: {
     summary:
@@ -185,6 +195,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage (suspected, judging by its targets)',
     targets: 'Private-sector industries, foreign governments, dissidents and journalists, mainly in Southeast Asia',
     sources: [mitre('G0050', 'APT32')],
+    reviewedOn: '2026-12-12',
   },
   apt37: {
     summary:
@@ -193,6 +204,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Mainly South Korea; also Japan, Vietnam, Russia, Nepal, China, India, Romania, Kuwait and the wider Middle East',
     sources: [mitre('G0067', 'APT37')],
+    reviewedOn: '2026-12-12',
   },
   apt38: {
     summary:
@@ -201,6 +213,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain',
     targets: 'Banks, financial institutions, casinos, cryptocurrency exchanges, SWIFT endpoints and ATMs in at least 38 countries',
     sources: [mitre('G0082', 'APT38'), cisa('aa20-239a', "FASTCash 2.0: North Korea's BeagleBoyz Robbing Banks")],
+    reviewedOn: '2026-12-12',
   },
   menupass: {
     summary:
@@ -209,6 +222,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Healthcare, defence, aerospace, finance, maritime, biotechnology, energy and government worldwide, especially Japan; managed IT service providers',
     sources: [mitre('G0045', 'menuPass')],
+    reviewedOn: '2026-12-12',
   },
   'mustang-panda': {
     summary:
@@ -217,6 +231,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Government, diplomatic and non-governmental organisations, think tanks, religious institutions and research bodies in the US, Europe and Asia',
     sources: [mitre('G0129', 'Mustang Panda')],
+    reviewedOn: '2026-12-12',
   },
   'magic-hound': {
     summary:
@@ -225,6 +240,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Government and military personnel, academics, journalists and organisations such as the WHO, in Europe, the US and the Middle East',
     sources: [mitre('G0059', 'Magic Hound')],
+    reviewedOn: '2026-12-12',
   },
   'star-blizzard': {
     summary:
@@ -233,6 +249,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage and influence',
     targets: 'Academia, defence, government, NGOs and think tanks in NATO countries, especially the US and the UK',
     sources: [mitre('G1033', 'Star Blizzard'), cisa('aa23-341a', 'Russian FSB Cyber Actor Star Blizzard Continues Worldwide Spearphishing Campaigns')],
+    reviewedOn: '2026-12-12',
   },
   'inc-ransom': {
     summary:
@@ -241,6 +258,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (extortion)',
     targets: 'Industrial, healthcare and education organisations in the US and Europe, among others',
     sources: [mitre('G1032', 'INC Ransom')],
+    reviewedOn: '2026-12-12',
   },
   play: {
     summary:
@@ -249,6 +267,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (extortion)',
     targets: 'Business, government, critical infrastructure, healthcare and media organisations in North America, South America and Europe',
     sources: [mitre('G1040', 'Play'), cisa('aa23-352a', '#StopRansomware: Play Ransomware')],
+    reviewedOn: '2026-12-12',
   },
   shinyhunters: {
     summary:
@@ -257,6 +276,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (resale and extortion)',
     targets: 'Many industries and regions; credentials and personal data',
     sources: [mitre('G1057', 'ShinyHunters')],
+    reviewedOn: '2026-12-12',
   },
   lapsus: {
     summary:
@@ -268,6 +288,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
       mitre('G1004', 'LAPSUS$'),
       { label: 'Microsoft: DEV-0537 criminal actor targeting organizations for data exfiltration and destruction', url: 'https://www.microsoft.com/en-us/security/blog/2022/03/22/dev-0537-criminal-actor-targeting-organizations-for-data-exfiltration-and-destruction/' },
     ],
+    reviewedOn: '2026-12-12',
   },
   'gamaredon-group': {
     summary:
@@ -276,6 +297,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Military, law enforcement, judiciary, non-profit and non-governmental organisations in Ukraine',
     sources: [mitre('G0047', 'Gamaredon Group')],
+    reviewedOn: '2026-12-12',
   },
   'threat-group-3390': {
     summary:
@@ -284,6 +306,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Aerospace, government, defence, technology, energy, manufacturing and gambling organisations',
     sources: [mitre('G0027', 'Threat Group-3390')],
+    reviewedOn: '2026-12-12',
   },
   dragonfly: {
     summary:
@@ -292,5 +315,6 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Defence and aviation companies, government entities, industrial control system companies and critical infrastructure worldwide',
     sources: [mitre('G0035', 'Dragonfly')],
+    reviewedOn: '2026-12-12',
   },
 };
