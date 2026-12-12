@@ -120,7 +120,7 @@
       "destination": "/robots.txt"
     },
     {
-      "source": "/:route(dashboard|threatfeed|watchlist|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|cve|cisa-kev|vendors|cwe)",
+      "source": "/:route(dashboard|threatfeed|watchlist|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|ransomware-groups|cve|cisa-kev|vendors|cwe)",
       "destination": "/api/page"
     },
     {

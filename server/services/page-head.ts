@@ -22,11 +22,13 @@ import { MIN_CVES_FOR_INDEX } from './hub-data.js';
 import { KEV_FAQ } from '../../client/src/lib/kev-content.js';
 import { CVSS4_LEGACY_PATH, CVSS_TOOL_PATH, CVSS_VERSION_SLUGS, CVSS_VIEW_TEXT, cvssPath, faqFor, isCvssVersionSlug, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXPOSURE_FAQ, EXPOSURE_META, EXPOSURE_TOOL_PATH } from '../../client/src/lib/exposure-content.js';
+import { RANSOMWARE_FAQ } from '../../client/src/lib/ransomware-content.js';
+import type { RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../client/src/lib/prioritise-content.js';
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import { actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderKevHubBody, renderLandingBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderKevHubBody, renderLandingBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -55,6 +57,8 @@ export interface PageData {
   getVendorHub(slug: string): Promise<VendorHub | null>;
   getCweHub(id: string): Promise<CweHub | null>;
   getProductHub(vendorSlug: string, productSlug: string): Promise<ProductHub | null>;
+  /** The actors MITRE ATT&CK links to a ransomware family, and the KEV entries used in ransomware (WHA-20). */
+  getRansomwareHub(): Promise<RansomwareHub>;
   /** One page of the threat actor directory, most recently updated first. */
   getActorsPage(page: number, pageSize: number): Promise<ActorsHubData>;
   /** The newest CVEs and the total count. */
@@ -87,6 +91,7 @@ const HUB_NAMES: Record<string, string> = {
   '/threat-actors': 'Threat actors',
   '/vendors': 'Vendors',
   '/cwe': 'Weaknesses (CWE)',
+  '/ransomware-groups': 'Ransomware groups',
 };
 
 const redirectTo = (path: string): PageHead => ({
@@ -132,6 +137,8 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
     } else if (pathname === '/threat-actors') {
       const requested = parseInt(new URLSearchParams(search).get('page') ?? '1', 10);
       body = renderActorsHubBody(await data.getActorsPage(Number.isFinite(requested) && requested > 1 ? requested : 1, ACTORS_PAGE_SIZE));
+    } else if (pathname === '/ransomware-groups') {
+      body = renderRansomwareHubBody(await data.getRansomwareHub());
     } else if (pathname === '/cve') {
       body = renderCveHubBody(await data.getLatestCves(CVE_HUB_SIZE));
     } else if (pathname === '/threatfeed') {
@@ -160,7 +167,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
             title: fixed.title,
             description: fixed.description,
             // The FAQ is on the first page of the KEV catalog only.
-            faq: pathname === '/cisa-kev' && kevPage === 1 ? KEV_FAQ : undefined,
+            faq: pathname === '/cisa-kev' && kevPage === 1 ? KEV_FAQ : pathname === '/ransomware-groups' ? RANSOMWARE_FAQ : undefined,
           })
         : undefined,
     };

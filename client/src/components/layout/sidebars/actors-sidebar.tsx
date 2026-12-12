@@ -1,5 +1,5 @@
 import { useLocation } from 'wouter';
-import { Users, Crosshair } from 'lucide-react';
+import { Users, Crosshair, Lock } from 'lucide-react';
 import { SidebarSection, SidebarItem } from '@/components/layout/sidebar-primitives';
 
 export function ActorsSidebar() {
@@ -14,6 +14,13 @@ export function ActorsSidebar() {
         href="/threat-actors"
         active={onDirectory}
         testId="button-threat-actors"
+      />
+      <SidebarItem
+        icon={Lock}
+        label="Ransomware groups"
+        href="/ransomware-groups"
+        active={location === '/ransomware-groups'}
+        testId="button-ransomware-groups"
       />
     </SidebarSection>
   );

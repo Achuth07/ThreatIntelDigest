@@ -599,6 +599,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Hub pages (vendors, products, CWE, ransomware groups): the same handler production runs.
+  app.get(/^\/api\/hubs\/.+/, async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.originalUrl);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   // Threat Groups API
   app.get('/api/threat-groups', async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, '/api/threat-groups');

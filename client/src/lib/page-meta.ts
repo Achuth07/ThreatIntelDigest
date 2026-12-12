@@ -68,6 +68,12 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Paste a list of CVE IDs and rank them by what to patch first, using CISA KEV status, EPSS exploit probability and CVSS severity. Shareable and exportable.',
     keywords: 'CVE prioritiser, vulnerability prioritization, KEV EPSS CVSS, patch priority, which CVE to patch first, vulnerability triage',
   },
+  '/ransomware-groups': {
+    title: 'Ransomware Groups: Gangs, Families and Exploited CVEs | WhatCyber',
+    description:
+      'Ransomware groups tracked by MITRE ATT&CK, with the ransomware families each one uses, the vulnerabilities linked to it and how many CISA KEV entries are known to be used in ransomware attacks.',
+    keywords: 'ransomware groups, ransomware gangs, ransomware families, ransomware vulnerabilities, CISA KEV ransomware, Akira, Qilin, Play, BlackByte',
+  },
   '/vendors': {
     title: 'Vulnerabilities by Vendor: Microsoft, Linux, Google and More | WhatCyber',
     description:
