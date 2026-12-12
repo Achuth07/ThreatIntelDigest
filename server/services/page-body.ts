@@ -16,6 +16,8 @@ import { cveSummary, cveTimeline } from '../../client/src/lib/cve-summary.js';
 import { KEV_ANSWER, KEV_FAQ } from '../../client/src/lib/kev-content.js';
 import { EXPOSURE_ANSWER, EXPOSURE_FAQ } from '../../client/src/lib/exposure-content.js';
 import { PRIORITISE_ANSWER, PRIORITISE_FAQ, PRIORITISE_RULES } from '../../client/src/lib/prioritise-content.js';
+import { RANSOMWARE_ANSWER, RANSOMWARE_FAQ, RANSOMWARE_RULE } from '../../client/src/lib/ransomware-content.js';
+import type { RansomwareGroupRow, RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { CVSS_TOOL_PATH, CVSS_VIEW_TEXT, cvssPath, faqFor, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXAMPLES_4, METRICS4, calculate4, parseVector4 } from '../../client/src/lib/cvss4.js';
 import { EXAMPLES, METRICS, SEVERITY_RANGES, calculate, parseVector } from '../../client/src/lib/cvss.js';
@@ -369,7 +371,7 @@ export function renderActorsHubBody(data: ActorsHubData): string {
 ${pager(ACTORS_HUB, page, totalPages, 'Threat actor pages')}
 ${provenance('actors', data.latest, 'Most recent update')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
+<ul><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
 
   return shell('Threat actors', inner);
 }
@@ -679,6 +681,34 @@ ${PRIORITISE_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${es
 <h2>More on WhatCyber</h2>
 <ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(CVSS_TOOL_PATH)}">CVSS calculator</a></li></ul>`;
   return shell('CVE prioritiser', inner);
+}
+
+/** The ransomware groups hub as readable HTML: the groups with their families, the KEV ransomware numbers, the rule and the FAQ. */
+export function renderRansomwareHubBody(hub: RansomwareHub): string {
+  const row = (g: RansomwareGroupRow) => {
+    const aliases = g.aliases.length ? ` (also known as ${esc(g.aliases.join(', '))})` : '';
+    const link = g.slug || g.id ? `<a href="${esc(actorUrl(g))}">${esc(g.name)}</a>` : esc(g.name);
+    const vulns = g.cveCount ? ` ${g.cveCount} linked ${g.cveCount === 1 ? 'vulnerability' : 'vulnerabilities'}${g.kevCount ? `, ${g.kevCount} in the CISA KEV catalog` : ''}.` : '';
+    return `<li>${link}${aliases}<br>Ransomware families linked by MITRE ATT&amp;CK: ${esc(g.families.join(', '))}.${esc(vulns)}${g.snippet ? `<br>${esc(g.snippet)}` : ''}</li>`;
+  };
+  const { kev } = hub;
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Ransomware groups</p>
+<h1>Ransomware groups</h1>
+<p>${esc(RANSOMWARE_ANSWER)}</p>
+<h2>Ransomware in the CISA KEV catalog</h2>
+<p>${kev.known.toLocaleString('en-US')} of the ${kev.total.toLocaleString('en-US')} entries in the <a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a> are marked as used in ransomware campaigns.${kev.topVendors.length ? ` The vendors with the most such entries: ${kev.topVendors.map((v) => `${esc(v.vendor)} (${v.count})`).join(', ')}.` : ''}</p>
+<h2>Ransomware groups (${hub.groups.length})</h2>
+<ul>${hub.groups.map(row).join('')}</ul>
+${hub.stateLinked.length ? `<h2>State-linked groups that have used ransomware (${hub.stateLinked.length})</h2><ul>${hub.stateLinked.map(row).join('')}</ul>` : ''}
+<h2>How a group gets on this list</h2>
+<p>${esc(RANSOMWARE_RULE)}</p>
+<h2>Frequently asked questions</h2>
+${RANSOMWARE_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}
+${provenance('actors', hub.latest, 'Most recent update')}
+<h2>More on WhatCyber</h2>
+<ul><li><a href="${esc(ACTORS_HUB)}">All threat actor profiles</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
+  return shell('Ransomware groups', inner);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -5480,6 +5480,7 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
     }
     if (kind === 'vendors' && !id) result = await hubs.getVendorIndex(query);
     else if (kind === 'vendors' && id) result = await hubs.getVendorHub(query, id.toLowerCase());
+    else if (kind === 'ransomware-groups' && !id) result = await (await import('../server/services/ransomware-hub.js')).getRansomwareHub(query);
     else if (kind === 'cwe' && !id) result = await hubs.getCweIndex(query);
     else if (kind === 'cwe' && id && /^CWE-\d{1,5}$/i.test(id)) result = await hubs.getCweHub(query, id.toUpperCase());
     else return res.status(404).json({ error: 'Endpoint not found' });
