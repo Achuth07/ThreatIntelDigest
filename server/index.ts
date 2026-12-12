@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import path from "path";
+import { randomBytes } from "crypto";
 import { fileURLToPath } from "url";
 import { dirname } from "path";
 import { registerRoutes } from "./routes";
@@ -29,9 +30,13 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Session configuration
+// Session configuration. A fixed fallback secret would be public in this repository, so production
+// refuses to start without SESSION_SECRET and local development gets a random one per run.
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('SESSION_SECRET must be set in production');
+}
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'fallback_secret_key_for_development',
+  secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
   cookie: {

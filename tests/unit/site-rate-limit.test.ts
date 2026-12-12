@@ -52,3 +52,15 @@ describe('site rate limit', () => {
     expect(clientIp({})).toBe('unknown');
   });
 });
+
+describe('site rate limit without a database', () => {
+  it('lets requests through when the connection cannot be opened', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await checkSiteRateLimit(() => { throw new Error('DATABASE_URL environment variable is required'); }, '203.0.113.8');
+      expect(result.blocked).toBe(false);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
