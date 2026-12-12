@@ -68,6 +68,12 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Paste a list of CVE IDs and rank them by what to patch first, using CISA KEV status, EPSS exploit probability and CVSS severity. Shareable and exportable.',
     keywords: 'CVE prioritiser, vulnerability prioritization, KEV EPSS CVSS, patch priority, which CVE to patch first, vulnerability triage',
   },
+  '/reports/kev': {
+    title: 'CISA KEV Monthly Reports: What Was Added and How Fast | WhatCyber',
+    description:
+      'Monthly reports on the CISA Known Exploited Vulnerabilities catalog: how many vulnerabilities were added, from which vendors, how many are tied to ransomware, and how long each had been public.',
+    keywords: 'CISA KEV report, known exploited vulnerabilities monthly, KEV additions, time to exploit, KEV statistics',
+  },
   '/ransomware-groups': {
     title: 'Ransomware Groups: Gangs, Families and Exploited CVEs | WhatCyber',
     description:

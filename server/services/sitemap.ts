@@ -1,5 +1,6 @@
 import { createClient } from '@sanity/client';
 import { sql } from 'drizzle-orm';
+import { KEV_REPORT_PATH, availableMonths, reportPath } from '../../client/src/lib/kev-report.js';
 import { actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { CVE_SITEMAP_PAGE_SIZE, countTier2, getTier2Days, listTier2, type RawSql } from './cve-tier.js';
 
@@ -129,7 +130,7 @@ export async function renderSitemap(
 
   switch (name as SitemapName) {
     case 'core':
-      return urlset(CORE_PATHS.map((path) => ({ path })));
+      return urlset([...CORE_PATHS, KEV_REPORT_PATH, ...availableMonths(new Date()).map(reportPath)].map((path) => ({ path })));
 
     case 'blog': {
       const posts: { slug?: string; publishedAt?: string; _updatedAt?: string }[] =

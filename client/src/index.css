@@ -44,6 +44,24 @@
                     inverted in light)
 */
 
+/* Report chart colours (WHA-30). Series blue and its de-emphasis step, hairlines and ink, per theme. */
+:root {
+  --viz-bar: #2a78d6;
+  --viz-bar-muted: #86b6ef;
+  --viz-grid: #e1e0d9;
+  --viz-axis: #c3c2b7;
+  --viz-text: #52514e;
+  --viz-muted: #898781;
+}
+.dark {
+  --viz-bar: #3987e5;
+  --viz-bar-muted: #1c5cab;
+  --viz-grid: #2c2c2a;
+  --viz-axis: #383835;
+  --viz-text: #c3c2b7;
+  --viz-muted: #898781;
+}
+
 :root {
   --background: hsl(180 25% 97%);
   --foreground: hsl(199 35% 11%);

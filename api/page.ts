@@ -7,6 +7,7 @@ import { UUID_PATTERN } from '../client/src/lib/urls.js';
 import { actorSnippet, publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
 import { loadActorFacts } from '../server/services/actor-facts.js';
 import { getRansomwareHub } from '../server/services/ransomware-hub.js';
+import { getKevReport, getKevReportIndex } from '../server/services/kev-report.js';
 import { injectHead } from '../server/services/head-inject.js';
 import { getCweHub, getCweIndex, getProductHub, getHubCweIds, getHubVendorSlugs, getVendorHub, getVendorIndex } from '../server/services/hub-data.js';
 import { injectBody, stripBody } from '../server/services/page-body.js';
@@ -288,6 +289,14 @@ function createDataSource(): PageData {
         threatLevel: r.threat_level ?? null,
         publishedAt: r.published_at,
       }));
+    },
+
+    async getKevReport(month) {
+      return getKevReport(sql(), month);
+    },
+
+    async getKevReportIndex() {
+      return getKevReportIndex(sql());
     },
 
     async getRansomwareHub() {

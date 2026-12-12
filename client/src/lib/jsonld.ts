@@ -169,6 +169,29 @@ export function hubJsonLd(input: {
 }
 
 /** Blog post: an article with a named author, plus its breadcrumb. */
+/** A monthly KEV report (WHA-30): an article about one month of CISA KEV data. */
+export function kevReportJsonLd(input: { path: string; title: string; description: string; published: string; modified?: string | null; crumbs: { name: string; path: string }[] }): Json {
+  const pageUrl = `${SITE_URL}${input.path}`;
+  return {
+    '@context': CONTEXT,
+    '@graph': [
+      ...siteNodes(),
+      compact({
+        '@type': 'Article',
+        '@id': `${pageUrl}#article`,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+        headline: input.title,
+        description: input.description,
+        datePublished: iso(input.published),
+        dateModified: iso(input.modified ?? input.published),
+        author: { '@id': ORGANIZATION_ID },
+        publisher: { '@id': ORGANIZATION_ID },
+      }),
+      breadcrumbNode(pageUrl, [{ name: 'Home', path: '/' }, ...input.crumbs]),
+    ],
+  };
+}
+
 export function blogPostJsonLd(input: {
   slug: string;
   title: string;
