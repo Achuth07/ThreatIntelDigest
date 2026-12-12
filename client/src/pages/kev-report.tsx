@@ -181,7 +181,7 @@ export default function KevReportPage() {
             <section aria-labelledby="ransomware" className="space-y-3">
               <h2 id="ransomware" className={H2}>Ransomware</h2>
               <p className="max-w-3xl text-sm text-slate-300">
-                {data.ransomware.count} of the {data.total} additions in {data.label} are currently marked as used in ransomware campaigns. Across the whole catalog, {data.ransomware.catalogKnown.toLocaleString('en-US')} of{' '}
+                {data.ransomware.count} of the {data.total} additions in {data.label} {data.ransomware.count === 1 ? 'is' : 'are'} currently marked as used in ransomware campaigns. Across the whole catalog, {data.ransomware.catalogKnown.toLocaleString('en-US')} of{' '}
                 {data.ransomware.catalogTotal.toLocaleString('en-US')} entries carry that mark. See the{' '}
                 <Link href="/ransomware-groups" className="text-whatcyber-teal hover:underline">ransomware groups</Link> page for the groups behind them.
               </p>
