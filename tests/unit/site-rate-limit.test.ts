@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from 'vitest';
+import { useTestDb } from '../helpers/db.js';
+import { SITE_LIMITS, checkSiteRateLimit, clientIp, isExemptFromSiteLimit } from '../../server/services/site-rate-limit.js';
+
+// Per-IP throttling for the site's internal API (WHA-41).
+
+const testDb = useTestDb();
+
+describe('site rate limit', () => {
+  it('lets normal use through and blocks an IP over the per-minute limit', async () => {
+    const perMinute = SITE_LIMITS[0].max;
+    for (let i = 0; i < perMinute; i++) expect((await checkSiteRateLimit(testDb.db, '203.0.113.5')).blocked).toBe(false);
+    const over = await checkSiteRateLimit(testDb.db, '203.0.113.5');
+    expect(over.blocked).toBe(true);
+    if (over.blocked) expect(over.retryAfter).toBeGreaterThan(0);
+    // Another address is unaffected.
+    expect((await checkSiteRateLimit(testDb.db, '203.0.113.6')).blocked).toBe(false);
+  });
+
+  it('counts separately from the v1 API', async () => {
+    await checkSiteRateLimit(testDb.db, '198.51.100.20');
+    const { rows } = await testDb.pg.query<{ bucket: string }>(`SELECT bucket FROM api_rate_limits`);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every(r => r.bucket.startsWith('site-ip-'))).toBe(true);
+    expect(rows.some(r => r.bucket.includes('198.51.100.20'))).toBe(false); // IPs are stored hashed
+  });
+
+  it('lets requests through when the counters cannot be written', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await testDb.pg.exec('ALTER TABLE api_rate_limits RENAME TO api_rate_limits_off');
+    try {
+      expect((await checkSiteRateLimit(testDb.db, '203.0.113.7')).blocked).toBe(false);
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+      await testDb.pg.exec('ALTER TABLE api_rate_limits_off RENAME TO api_rate_limits');
+    }
+  });
+
+  it('exempts preflights, cron jobs, feeds and sitemaps', () => {
+    expect(isExemptFromSiteLimit('/api/kev', 'OPTIONS')).toBe(true);
+    expect(isExemptFromSiteLimit('/api/cron/fetch-kev', 'GET')).toBe(true);
+    expect(isExemptFromSiteLimit('/api/rss/whatcyber', 'GET')).toBe(true);
+    expect(isExemptFromSiteLimit('/sitemap-cves.xml', 'GET')).toBe(true);
+    expect(isExemptFromSiteLimit('/api/kev', 'GET')).toBe(false);
+    expect(isExemptFromSiteLimit('/api/auth/email', 'POST')).toBe(false);
+  });
+
+  it('reads the client address from Vercel headers', () => {
+    expect(clientIp({ 'x-real-ip': '192.0.2.1', 'x-forwarded-for': '10.0.0.1' })).toBe('192.0.2.1');
+    expect(clientIp({ 'x-forwarded-for': '192.0.2.2, 10.0.0.1' })).toBe('192.0.2.2');
+    expect(clientIp({})).toBe('unknown');
+  });
+});

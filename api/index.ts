@@ -8,6 +8,8 @@ import { EXPOSURE_CACHE, kevCatalogResponse, kevExposureResponse } from '../serv
 import { PRIORITISE_CACHE, cvePrioritiseResponse } from '../server/services/cve-prioritise.js';
 import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
 import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArticleCves, mergeRelatedNews } from '../server/services/article-cves.js';
+import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit } from '../server/services/site-rate-limit.js';
+import { getDb as getSharedDb } from '../server/db.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -54,6 +56,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const accessFailure = getPrivilegedRouteFailure(req, pathname, action);
     if (accessFailure) {
       return res.status(accessFailure.status).json({ message: accessFailure.message });
+    }
+
+    // Per-IP throttling against bulk scraping (WHA-41). Scheduled jobs and the admin are not counted.
+    if (!isExemptFromSiteLimit(pathname, req.method) && !hasCronSecret(req) && getAdminTokenStatus(req) !== 'admin') {
+      const limited = await checkSiteRateLimit(getSharedDb() as any, clientIp(req.headers));
+      if (limited.blocked) {
+        res.setHeader('Retry-After', String(limited.retryAfter));
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(429).json({ message: 'Too many requests. Please wait a moment and try again.' });
+      }
     }
 
     // Auth endpoints - handle email auth separately from Google OAuth
