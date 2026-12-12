@@ -1,5 +1,5 @@
 import { useLocation } from 'wouter';
-import { ShieldAlert, Flame, Bug, Building2, Layers, Calculator, Crosshair, ListOrdered } from 'lucide-react';
+import { ShieldAlert, Flame, Bug, Building2, Layers, Calculator, Crosshair, ListOrdered, ChartColumnBig } from 'lucide-react';
 import { SidebarSection, SidebarItem, SidebarBadge } from '@/components/layout/sidebar-primitives';
 
 export function VulnsSidebar() {
@@ -57,6 +57,13 @@ export function VulnsSidebar() {
           href="/tools/cve-prioritiser"
           active={location.startsWith('/tools/cve-prioritiser')}
           testId="button-cve-prioritiser"
+        />
+        <SidebarItem
+          icon={ChartColumnBig}
+          label="KEV monthly reports"
+          href="/reports/kev"
+          active={location.startsWith('/reports/kev')}
+          testId="button-kev-reports"
         />
       </SidebarSection>
     </>

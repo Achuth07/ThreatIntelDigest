@@ -22,13 +22,15 @@ import { MIN_CVES_FOR_INDEX } from './hub-data.js';
 import { KEV_FAQ } from '../../client/src/lib/kev-content.js';
 import { CVSS4_LEGACY_PATH, CVSS_TOOL_PATH, CVSS_VERSION_SLUGS, CVSS_VIEW_TEXT, cvssPath, faqFor, isCvssVersionSlug, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXPOSURE_FAQ, EXPOSURE_META, EXPOSURE_TOOL_PATH } from '../../client/src/lib/exposure-content.js';
+import { KEV_REPORT_PATH, isMonthSlug, monthLabel, monthRange, reportMeta, reportPath, type KevReport } from '../../client/src/lib/kev-report.js';
+import type { KevReportIndexRow } from './kev-report.js';
 import { RANSOMWARE_FAQ } from '../../client/src/lib/ransomware-content.js';
 import type { RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../client/src/lib/prioritise-content.js';
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
-import { actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
+import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderKevHubBody, renderLandingBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderKevHubBody, renderLandingBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -57,6 +59,9 @@ export interface PageData {
   getVendorHub(slug: string): Promise<VendorHub | null>;
   getCweHub(id: string): Promise<CweHub | null>;
   getProductHub(vendorSlug: string, productSlug: string): Promise<ProductHub | null>;
+  /** A monthly KEV report, or null when there is none for that month (WHA-30). */
+  getKevReport(month: string): Promise<KevReport | null>;
+  getKevReportIndex(): Promise<KevReportIndexRow[]>;
   /** The actors MITRE ATT&CK links to a ransomware family, and the KEV entries used in ransomware (WHA-20). */
   getRansomwareHub(): Promise<RansomwareHub>;
   /** One page of the threat actor directory, most recently updated first. */
@@ -190,6 +195,44 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
       noindex: true,
+    };
+  }
+
+  // Monthly CISA KEV reports (WHA-30): /reports/kev and /reports/kev/YYYY-MM.
+  if (section === 'reports' && (segments.length === 2 || segments.length === 3)) {
+    if (id !== 'kev') return notFound('Report Not Found | WhatCyber', 'This report could not be found.');
+    if (segments.length === 2) {
+      const meta = STATIC_PAGE_META[KEV_REPORT_PATH];
+      return {
+        status: 200,
+        title: meta.title,
+        description: meta.description,
+        canonical: canonicalFor(pathname),
+        jsonLd: hubJsonLd({ path: pathname, name: 'KEV reports', title: meta.title, description: meta.description }),
+        body: renderKevReportIndexBody(await data.getKevReportIndex()),
+      };
+    }
+    const month = segments[2];
+    const report = isMonthSlug(month) ? await data.getKevReport(month) : null;
+    if (!report) return notFound('Report Not Found | WhatCyber', 'This report could not be found.');
+    const meta = reportMeta(report);
+    return {
+      status: 200,
+      title: meta.title,
+      description: meta.description,
+      canonical: canonicalFor(pathname),
+      jsonLd: kevReportJsonLd({
+        path: reportPath(month),
+        title: `CISA KEV report: ${report.label}`,
+        description: meta.description,
+        published: monthRange(month).end,
+        modified: report.updatedAt,
+        crumbs: [
+          { name: 'KEV reports', path: KEV_REPORT_PATH },
+          { name: monthLabel(month), path: reportPath(month) },
+        ],
+      }),
+      body: renderKevReportBody(report),
     };
   }
 

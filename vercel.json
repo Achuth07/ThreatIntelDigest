@@ -124,7 +124,7 @@
       "destination": "/api/page"
     },
     {
-      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools)/:id",
+      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools|reports)/:id",
       "destination": "/api/page"
     },
     {
@@ -133,6 +133,10 @@
     },
     {
       "source": "/tools/:tool/:variant",
+      "destination": "/api/page"
+    },
+    {
+      "source": "/reports/:tool/:variant",
       "destination": "/api/page"
     }
   ],

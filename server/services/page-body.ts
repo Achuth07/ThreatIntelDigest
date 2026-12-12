@@ -18,6 +18,21 @@ import { EXPOSURE_ANSWER, EXPOSURE_FAQ } from '../../client/src/lib/exposure-con
 import { PRIORITISE_ANSWER, PRIORITISE_FAQ, PRIORITISE_RULES } from '../../client/src/lib/prioritise-content.js';
 import { RANSOMWARE_ANSWER, RANSOMWARE_FAQ, RANSOMWARE_RULE } from '../../client/src/lib/ransomware-content.js';
 import type { RansomwareGroupRow, RansomwareHub } from '../../client/src/lib/ransomware.js';
+import {
+  KEV_REPORTS_ANSWER,
+  KEV_REPORT_FIRST_MONTH,
+  KEV_REPORT_METHOD,
+  KEV_REPORT_PATH,
+  SHORT_DEADLINE_DAYS,
+  kevReportCitation,
+  lastCompleteMonth,
+  monthLabel,
+  reportPath,
+  shiftMonth,
+  type KevReport,
+} from '../../client/src/lib/kev-report.js';
+import { kevReportCharts } from '../../client/src/lib/kev-report-charts.js';
+import type { KevReportIndexRow } from './kev-report.js';
 import { CVSS_TOOL_PATH, CVSS_VIEW_TEXT, cvssPath, faqFor, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXAMPLES_4, METRICS4, calculate4, parseVector4 } from '../../client/src/lib/cvss4.js';
 import { EXAMPLES, METRICS, SEVERITY_RANGES, calculate, parseVector } from '../../client/src/lib/cvss.js';
@@ -334,7 +349,7 @@ ${page === 1 && data.topVendors?.length ? `<h2>Most affected vendors</h2><ul>${d
 ${page === 1 ? `<h2>Frequently asked questions</h2>\n${KEV_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}` : ''}
 ${provenance('kev', page === 1 ? entries[0]?.dateAdded : undefined, 'Newest entry added')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
+<ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
 
   return shell('CISA KEV catalog', inner);
 }
@@ -709,6 +724,73 @@ ${provenance('actors', hub.latest, 'Most recent update')}
 <h2>More on WhatCyber</h2>
 <ul><li><a href="${esc(ACTORS_HUB)}">All threat actor profiles</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
   return shell('Ransomware groups', inner);
+}
+
+/** A monthly CISA KEV report as readable HTML: the findings, the three charts, the table of entries and the method. */
+export function renderKevReportBody(report: KevReport): string {
+  const charts = kevReportCharts(report);
+  const prev = shiftMonth(report.month, -1);
+  const next = shiftMonth(report.month, 1);
+  const hasPrev = prev >= KEV_REPORT_FIRST_MONTH;
+  const lastMonth = lastCompleteMonth(new Date());
+  const hasNext = next <= lastMonth;
+  const days = (n: number | null) => (n === null ? '' : String(n));
+  const rows = report.entries
+    .map(
+      (e) =>
+        `<tr><td><a href="${esc(cveUrl(e.cveId))}">${esc(e.cveId)}</a></td><td>${esc(e.vendor)}</td><td>${esc(e.product)}</td><td>${esc(e.dateAdded)}</td><td>${esc(e.dueDate ?? '')}</td><td>${e.ransomware ? 'Known' : 'Unknown'}</td><td>${e.cvssScore !== null ? e.cvssScore.toFixed(1) : ''}</td><td>${days(e.daysToKev)}</td></tr>`,
+    )
+    .join('');
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / <a href="${esc(KEV_REPORT_PATH)}">KEV reports</a> / ${esc(report.label)}</p>
+<h1>CISA KEV report: ${esc(report.label)}</h1>
+<p>${esc(report.findings[0])}</p>
+<h2>Key findings</h2>
+<ul>${report.findings.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+<h2>Vulnerabilities added each month</h2>
+<figure>${charts.monthly}<figcaption>Vulnerabilities added to the CISA KEV catalog in each of the 12 months to ${esc(report.label)}. ${esc(report.label)} is highlighted.</figcaption></figure>
+<table><thead><tr><th>Month</th><th>Added</th><th>Marked as used in ransomware</th></tr></thead><tbody>${report.series.map((s) => `<tr><td>${esc(monthLabel(s.month))}</td><td>${s.count}</td><td>${s.ransomware}</td></tr>`).join('')}</tbody></table>
+${charts.vendors ? `<h2>Vendors with the most additions</h2>
+<figure>${charts.vendors}<figcaption>Vendors with the most KEV additions in ${esc(report.label)}.</figcaption></figure>
+<ul>${report.vendors.map((v) => `<li>${esc(v.vendor)}: ${v.count}${v.products.length ? ` (${esc(v.products.join(', '))})` : ''}</li>`).join('')}</ul>` : ''}
+${report.newVendors.length ? `<p>Vendors listed for the first time this month: ${esc(report.newVendors.join(', '))}.</p>` : ''}
+${charts.timing ? `<h2>How long each vulnerability had been public</h2>
+<figure>${charts.timing}<figcaption>Days from NVD publication to KEV listing. The median was ${report.timing.median !== null ? esc(Math.round(report.timing.median)) : 'not available'} days.</figcaption></figure>` : ''}
+<h2>Ransomware</h2>
+<p>${report.ransomware.count} of the ${report.total} additions in ${esc(report.label)} ${report.ransomware.count === 1 ? 'is' : 'are'} currently marked as used in ransomware campaigns. Across the whole catalog, ${report.ransomware.catalogKnown.toLocaleString('en-US')} of ${report.ransomware.catalogTotal.toLocaleString('en-US')} entries carry that mark. See the <a href="/ransomware-groups">ransomware groups</a> page for the groups behind them.</p>
+${report.ransomware.entries.length ? `<ul>${report.ransomware.entries.map((e) => `<li><a href="${esc(cveUrl(e.cveId))}">${esc(e.cveId)}</a>: ${esc(e.vendor)} ${esc(e.product)}</li>`).join('')}</ul>` : ''}
+<h2>Severity and deadlines</h2>
+<p>CVSS v3: ${report.severity.critical} critical (9.0 or higher), ${report.severity.high} high, ${report.severity.medium} medium, ${report.severity.low} low and ${report.severity.unscored} unscored.${report.severity.epssMedian !== null ? ` The median EPSS score was ${(report.severity.epssMedian * 100).toFixed(1)}%, and ${report.severity.epssHigh} entries had an EPSS of 10% or more.` : ''}${report.deadline.median !== null ? ` CISA gave a median of ${Math.round(report.deadline.median)} days to fix each one, and ${report.deadline.short} had a deadline of ${SHORT_DEADLINE_DAYS} days or less.` : ''}</p>
+<h2>All ${report.total} additions</h2>
+<table><thead><tr><th>CVE</th><th>Vendor</th><th>Product</th><th>Added</th><th>CISA due date</th><th>Ransomware use</th><th>CVSS v3</th><th>Days to KEV</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Method</h2>
+${KEV_REPORT_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
+<h2>How to cite this report</h2>
+<p>${esc(kevReportCitation(report))}</p>
+<p>${hasPrev ? `<a href="${esc(reportPath(prev))}">Previous: ${esc(monthLabel(prev))}</a>` : ''}${hasPrev && hasNext ? ' &middot; ' : ''}${hasNext ? `<a href="${esc(reportPath(next))}">Next: ${esc(monthLabel(next))}</a>` : ''}</p>
+<h2>More on WhatCyber</h2>
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
+  return shell(`CISA KEV report: ${report.label}`, inner);
+}
+
+/** The index of monthly KEV reports. */
+export function renderKevReportIndexBody(rows: KevReportIndexRow[]): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / KEV reports</p>
+<h1>CISA KEV monthly reports</h1>
+<p>${esc(KEV_REPORTS_ANSWER)}</p>
+<h2>Reports</h2>
+<ul>${rows
+    .map(
+      (r) =>
+        `<li><a href="${esc(reportPath(r.month))}">CISA KEV report: ${esc(r.label)}</a>: ${r.total} added, ${r.ransomware} marked as used in ransomware${r.medianDays !== null ? `, median ${Math.round(r.medianDays)} days from CVE publication to listing` : ''}.</li>`,
+    )
+    .join('')}</ul>
+<h2>Method</h2>
+${KEV_REPORT_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
+<h2>More on WhatCyber</h2>
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li></ul>`;
+  return shell('CISA KEV monthly reports', inner);
 }
 
 // ---------------------------------------------------------------------------------------------
