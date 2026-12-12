@@ -74,3 +74,11 @@ jobs:
         R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
         R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
       run: npx tsx scripts/sync_cvelist.ts
+
+    # Vendor and product CVE/KEV counts for /v1/vendors (WHA-61). Writes only rows that changed.
+    - name: Refresh vendor and product counts
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      run: npx tsx scripts/refresh_catalog_counts.ts

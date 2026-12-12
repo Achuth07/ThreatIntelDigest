@@ -93,6 +93,8 @@ CREATE TABLE "known_exploited_vulnerabilities" (
   "updated_at" timestamp without time zone DEFAULT now(),
   CONSTRAINT "known_exploited_vulnerabilities_pkey" PRIMARY KEY (cve_id)
 );
+CREATE INDEX idx_kev_date_added ON known_exploited_vulnerabilities USING btree (date_added DESC);
+CREATE INDEX idx_kev_due_date ON known_exploited_vulnerabilities USING btree (due_date);
 
 CREATE TABLE "vendors" (
   "id" serial NOT NULL,
@@ -229,6 +231,8 @@ CREATE TABLE "article_threat_groups" (
   "created_at" timestamp without time zone DEFAULT now(),
   CONSTRAINT "article_threat_groups_pkey" PRIMARY KEY (id)
 );
+CREATE INDEX idx_article_threat_groups_article ON article_threat_groups USING btree (article_id);
+CREATE INDEX idx_article_threat_groups_group ON article_threat_groups USING btree (threat_group_id);
 
 CREATE TABLE "attack_techniques" (
   "stix_id" text NOT NULL,
@@ -285,3 +289,15 @@ CREATE TABLE "kev_product_map" (
   CONSTRAINT "kev_product_map_pkey" PRIMARY KEY (vendor_project, product)
 );
 CREATE INDEX idx_kev_product_map_product ON kev_product_map USING btree (product_id);
+
+CREATE TABLE "vendor_stats" (
+  "slug" text NOT NULL,
+  "vendor" text NOT NULL,
+  "display_name" text NOT NULL,
+  "cve_count" integer NOT NULL,
+  "kev_count" integer NOT NULL DEFAULT 0,
+  "rank" integer NOT NULL,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "vendor_stats_pkey" PRIMARY KEY (slug)
+);
+CREATE INDEX idx_vendor_stats_rank ON vendor_stats USING btree (rank);
