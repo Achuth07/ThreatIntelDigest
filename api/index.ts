@@ -30,6 +30,41 @@ async function handleSitemapRequest(name: string | undefined, res: VercelRespons
   }
 }
 
+// Public RSS and JSON feeds of new KEV entries and critical CVEs (WHA-31). No account needed.
+// The CDN caches each feed, so the per-IP limit only counts requests that reach this function.
+async function handleFeedRequest(req: VercelRequest, res: VercelResponse, pathname: string) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).send('Method not allowed');
+
+  const feeds = await import('../server/services/public-feeds.js');
+  const parsed = feeds.parseFeedPath(pathname);
+  if (!parsed) return res.status(404).send('Not found');
+
+  try {
+    const limited = await feeds.checkFeedRateLimit(() => getSharedDb() as any, clientIp(req.headers));
+    if (limited.blocked) {
+      res.setHeader('Retry-After', String(limited.retryAfter));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(429).send('Too many requests. Feeds are cached for 15 minutes, so polling more often than that has no benefit.');
+    }
+
+    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+    const { neon } = await import('@neondatabase/serverless');
+    const feed = await feeds.getFeed(neon(process.env.DATABASE_URL) as any, parsed.slug);
+
+    res.setHeader('Content-Type', parsed.format === 'xml' ? 'application/rss+xml; charset=utf-8' : 'application/feed+json; charset=utf-8');
+    res.setHeader('Cache-Control', `public, s-maxage=${feeds.FEED_CACHE_SECONDS}, stale-while-revalidate=86400`);
+    res.setHeader('X-Robots-Tag', 'noindex');
+    return res.status(200).send(parsed.format === 'xml' ? feeds.renderRss(feed) : feeds.renderJsonFeed(feed));
+  } catch (error) {
+    console.error('Error generating feed:', error);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(500).send('Error generating feed');
+  }
+}
+
 // Consolidated API handler that handles all endpoints through action-based routing
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Sitemaps are rewritten here from vercel.json; answer before any storage setup.
@@ -37,6 +72,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const sitemapMatch = sitemapPath.match(/^\/sitemap(?:-([a-z0-9-]+))?\.xml$/);
   if (sitemapMatch) {
     return handleSitemapRequest(sitemapMatch[1], res);
+  }
+
+  // Public feeds (WHA-31) are rewritten here from vercel.json, and need no storage setup either.
+  if (sitemapPath.startsWith('/feeds/')) {
+    return handleFeedRequest(req, res, sitemapPath);
   }
 
   // IMPORTANT: Initialize storage to switch from MemStorage to PostgresStorage

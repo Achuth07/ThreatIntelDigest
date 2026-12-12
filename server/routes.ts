@@ -605,6 +605,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
+  // Public RSS and JSON feeds (WHA-31): the same handler production runs.
+  app.get(/^\/feeds\/[a-z-]+\.(xml|json)$/, async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.originalUrl);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   // Threat Groups API
   app.get('/api/threat-groups', async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, '/api/threat-groups');
