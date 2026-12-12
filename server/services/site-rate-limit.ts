@@ -35,8 +35,10 @@ export type SiteLimitResult = { blocked: false } | { blocked: true; retryAfter: 
 // Counts the request and says whether the IP is over a limit. If the counters cannot be read the
 // request is let through: the site staying up matters more than throttling (the v1 API, which
 // sells quotas, fails closed instead).
-export async function checkSiteRateLimit(db: Executor, ip: string): Promise<SiteLimitResult> {
+// db may be a function, so that failing to open the connection is also caught and allowed.
+export async function checkSiteRateLimit(dbOrGetDb: Executor | (() => Executor), ip: string): Promise<SiteLimitResult> {
   try {
+    const db = typeof dbOrGetDb === 'function' ? dbOrGetDb() : dbOrGetDb;
     const results = await hit(db, `ip:${hashIp(ip)}`, SITE_LIMITS);
     if (Math.random() < 0.005) pruneOldWindows(db).catch(error => console.error('[site-rate-limit] cleanup failed', error));
     const blocked = results.filter(r => r.exceeded);

@@ -60,7 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Per-IP throttling against bulk scraping (WHA-41). Scheduled jobs and the admin are not counted.
     if (!isExemptFromSiteLimit(pathname, req.method) && !hasCronSecret(req) && getAdminTokenStatus(req) !== 'admin') {
-      const limited = await checkSiteRateLimit(getSharedDb() as any, clientIp(req.headers));
+      const limited = await checkSiteRateLimit(() => getSharedDb() as any, clientIp(req.headers));
       if (limited.blocked) {
         res.setHeader('Retry-After', String(limited.retryAfter));
         res.setHeader('Cache-Control', 'no-store');
@@ -514,8 +514,19 @@ const userPreferences = pgTable('user_preferences', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
-// Admin email from environment variable
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'achuthchandra07@gmail.com'; // Fallback for development only
+// The admin account, from ADMIN_EMAIL only. Without it nobody is admin: there is no built-in default.
+// The match is exact on purpose: email sign-up does not prove the address belongs to the person,
+// so a case variant of the admin address must not count as the admin.
+const CONFIGURED_ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim() || null;
+function isAdminEmail(email: string | null | undefined): boolean {
+  return CONFIGURED_ADMIN_EMAIL !== null && typeof email === 'string' && email === CONFIGURED_ADMIN_EMAIL;
+}
+
+// Login tokens are signed with SESSION_SECRET only. Without it, tokens can be neither issued nor
+// accepted: a built-in fallback key would be public in this repository, letting anyone forge one.
+function sessionSecret(): string | null {
+  return process.env.SESSION_SECRET || null;
+}
 
 // Simple interface for user tracking data
 interface UserLoginRecord {
@@ -659,7 +670,9 @@ async function getOrCreateUser(googleId: string, name: string, email: string, av
  * @returns Token string
  */
 function generateToken(payload: any): string {
-  const secret = process.env.SESSION_SECRET || 'fallback_secret_key_for_development_only';
+  const secret = sessionSecret();
+  // Callers catch this and answer 500: signing in fails rather than issuing a forgeable token.
+  if (!secret) throw new Error('SESSION_SECRET is not set; cannot issue login tokens');
   const header = { alg: 'HS256', typ: 'JWT' };
 
   // Add issued at time and ensure expiration is a number
@@ -696,7 +709,10 @@ function verifyToken(token: string): any | null {
     }
 
     const [encodedHeader, encodedPayload, signature] = parts;
-    const secret = process.env.SESSION_SECRET || 'fallback_secret_key_for_development_only';
+    const secret = sessionSecret();
+    if (!secret) {
+      return null;
+    }
 
     // Verify signature using timing-safe comparison
     const expectedSignature = crypto
@@ -757,11 +773,7 @@ function hasCronSecret(req: VercelRequest): boolean {
 }
 
 function getAdminTokenStatus(req: VercelRequest): 'admin' | 'not-admin' | 'invalid' {
-  // Without SESSION_SECRET, verifyToken falls back to a key that is public in this repo.
-  if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
-    return 'invalid';
-  }
-
+  // verifyToken rejects every token when SESSION_SECRET is missing, so this fails closed too.
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return 'invalid';
@@ -906,7 +918,7 @@ async function handleGoogleCallback(req: VercelRequest, res: VercelResponse) {
       userId: user.id,
       email: user.email,
       name: user.name,
-      isAdmin: user.email === ADMIN_EMAIL,
+      isAdmin: isAdminEmail(user.email),
       exp: Date.now() + 24 * 60 * 60 * 1000 // 24 hours
     };
 
@@ -919,7 +931,7 @@ async function handleGoogleCallback(req: VercelRequest, res: VercelResponse) {
       name: user.name,
       email: user.email,
       avatar: user.avatar,
-      isAdmin: user.email === ADMIN_EMAIL,
+      isAdmin: isAdminEmail(user.email),
       hasOnboarded: user.hasOnboarded,
       token: token
     };
@@ -1059,7 +1071,7 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
         userId: user.id,
         email: user.email,
         name: user.name,
-        isAdmin: user.email === ADMIN_EMAIL,
+        isAdmin: isAdminEmail(user.email),
       };
       const token = generateToken(tokenPayload);
 
@@ -1070,7 +1082,7 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
           name: user.name,
           email: user.email,
           avatar: user.avatar,
-          isAdmin: user.email === ADMIN_EMAIL,
+          isAdmin: isAdminEmail(user.email),
           hasOnboarded: user.hasOnboarded || false,
         }
       });
@@ -1121,7 +1133,7 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
         userId: newUser.id,
         email: newUser.email,
         name: newUser.name,
-        isAdmin: newUser.email === ADMIN_EMAIL,
+        isAdmin: isAdminEmail(newUser.email),
       };
       const token = generateToken(tokenPayload);
 
@@ -1133,7 +1145,7 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
           name: newUser.name,
           email: newUser.email,
           avatar: newUser.avatar,
-          isAdmin: newUser.email === ADMIN_EMAIL,
+          isAdmin: isAdminEmail(newUser.email),
           hasOnboarded: false,
         }
       });
