@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
+import { useDropServerTags } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
 import { ABOUT } from '@/lib/static-page-content';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
@@ -8,6 +9,7 @@ import { Link } from 'wouter';
 import { Menu, X } from 'lucide-react';
 
 export default function AboutPage() {
+  useDropServerTags();
   useSsrHandoff(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   

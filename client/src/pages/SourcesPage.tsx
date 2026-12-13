@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
+import { useDropServerTags } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
 import { SOURCES_INTRO } from '@/lib/static-page-content';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
@@ -12,6 +13,7 @@ import { Link } from 'wouter';
 import { Menu, X } from 'lucide-react';
 
 export default function SourcesPage() {
+  useDropServerTags();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const { data: sources = [], isLoading, error } = useQuery<RssSource[]>({

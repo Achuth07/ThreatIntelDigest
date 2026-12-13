@@ -10,6 +10,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { getAuthenticatedUser, updateAuthToken } from "@/lib/auth";
 import { SEO } from "@/components/seo";
 import { RouteErrorBoundary } from "@/components/error-boundary";
+import { canKeepSsrContent } from "@/lib/ssr-handoff";
 import LandingPage from "@/pages/landing-page";
 import { KofiBanner } from "@/components/kofi-banner";
 
@@ -82,7 +83,9 @@ function Router() {
 
   return (
     <>
-      <SEO />
+      {/* The default tags, overridden by each page's own. Idle while the server's copy of the first
+          page may still be all there is, so the server's tags survive a script that fails to load. */}
+      <SEO idle={canKeepSsrContent()} />
       <ScrollToTop />
       <RouteErrorBoundary resetKey={location}>
       <Suspense fallback={<PageFallback />}>
@@ -171,9 +174,6 @@ function App() {
   const [location] = useLocation();
 
   useEffect(() => {
-    // Set the document title
-    document.title = "WhatCyber - ThreatFeed";
-
     // Handle OAuth redirect parameters
     const urlParams = new URLSearchParams(window.location.search);
     const userParam = urlParams.get('user');

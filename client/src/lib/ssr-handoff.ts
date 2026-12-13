@@ -15,6 +15,11 @@ import { useEffect } from 'react';
 
 const SSR_ID = 'ssr-content';
 
+/** The address the server copy was written for. */
+const SSR_PATH = typeof window === 'undefined' ? '' : window.location.pathname;
+/** Set once a page has shown its own content; from then on the server copy is not brought back. */
+let pageTookOver = false;
+
 export function removeSsrContent() {
   if (typeof document === 'undefined') return;
   document.getElementById(SSR_ID)?.remove();
@@ -24,7 +29,7 @@ export function removeSsrContent() {
 export function hideSsrContent() {
   if (typeof document === 'undefined') return;
   const el = document.getElementById(SSR_ID);
-  if (!el || el.hasAttribute('data-handed-off')) return;
+  if (!el || el.hasAttribute('data-handed-off') || el.hasAttribute('data-kept')) return;
   el.setAttribute('data-handed-off', '');
   el.setAttribute('aria-hidden', 'true');
 }
@@ -32,8 +37,28 @@ export function hideSsrContent() {
 /** Call from a page with `ready` true once its main content has loaded (or failed to load). */
 export function useSsrHandoff(ready: boolean) {
   useEffect(() => {
-    if (ready) hideSsrContent();
+    if (!ready) return;
+    pageTookOver = true;
+    hideSsrContent();
   }, [ready]);
+}
+
+/** True when there is a server copy of this page and the app never managed to show its own. */
+export function canKeepSsrContent() {
+  if (typeof document === 'undefined' || pageTookOver) return false;
+  return window.location.pathname === SSR_PATH && Boolean(document.getElementById(SSR_ID));
+}
+
+/**
+ * For a page whose code failed to load or crashed: the server copy stays in view (or comes back, if
+ * the safety timer had already hidden it) instead of being replaced by an error screen.
+ */
+export function keepSsrContent() {
+  const el = document.getElementById(SSR_ID);
+  if (!el) return;
+  el.setAttribute('data-kept', '');
+  el.removeAttribute('data-handed-off');
+  el.removeAttribute('aria-hidden');
 }
 
 /**
