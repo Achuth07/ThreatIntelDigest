@@ -63,7 +63,7 @@ export function createApp() {
   // wildcard origin is safe. Clients can read the rate-limit and caching headers.
   app.use('*', cors({
     origin: '*',
-    allowMethods: ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'X-API-Key', 'If-None-Match', 'Content-Type'],
     exposeHeaders: ['RateLimit', 'RateLimit-Policy', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After', 'ETag', 'X-Request-Id', 'Server-Timing'],
     maxAge: 86400,

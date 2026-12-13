@@ -1,7 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { getDb } from '../../db.js';
-import { KEY_ELIGIBILITY_MESSAGE, MAX_ACTIVE_KEYS, READ_SCOPES, KeyLimitError, canCreateKeys, createKey, listKeys, revokeKey, type ApiKeySummary } from '../api-keys.js';
+import { KEY_ELIGIBILITY_MESSAGE, MAX_ACTIVE_KEYS, READ_SCOPES, KeyLimitError, canCreateKeys, createKey, listKeys, renameKey, revokeKey, type ApiKeySummary } from '../api-keys.js';
 import { ErrorSchema, errorBody, validationDetails } from '../lib/responses.js';
 import type { ApiEnv } from '../app.js';
 
@@ -57,6 +57,15 @@ const createKeyRoute = createRoute({
   responses: { 201: json(CreatedKey, 'The new key, shown once'), 400: json(ErrorSchema, 'Invalid request'), 409: json(ErrorSchema, 'Too many active keys'), ...errors },
   // 403 verification_required: the account is not verified (WHA-44).
 });
+const renameRoute = createRoute({
+  method: 'patch', path: '/account/keys/{id}', tags: ['Account'], summary: 'Rename an API key',
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: { content: { 'application/json': { schema: z.object({ name: CreateKeyBody.shape.name }) } }, required: true },
+  },
+  responses: { 200: json(KeySummary, 'The renamed key'), 400: json(ErrorSchema, 'Invalid name'), 404: json(ErrorSchema, 'No such active key'), ...errors },
+});
+
 const revokeRoute = createRoute({
   method: 'delete', path: '/account/keys/{id}', tags: ['Account'], summary: 'Revoke an API key',
   request: { params: z.object({ id: z.string().uuid() }) },
@@ -98,6 +107,21 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
     }
   }, (result, c) => {
     if (!result.success) return c.json(errorBody(c, 'validation_error', 'The request body is not valid.', validationDetails(result.error.issues)), 400);
+  });
+
+  v1.openapi(renameRoute, async c => {
+    const denied = requireSession(c); if (denied) return denied as any;
+    c.header('Cache-Control', 'no-store');
+    const renamed = await renameKey(getDb(), c.get('admin').userId, c.req.valid('param').id, c.req.valid('json').name);
+    if (!renamed) return c.json(errorBody(c, 'not_found', 'No active key with that id.'), 404);
+    return c.json(serialize(renamed), 200);
+  }, (result, c) => {
+    if (!result.success) {
+      const badId = result.error.issues.some(issue => issue.path[0] === 'id');
+      return badId
+        ? c.json(errorBody(c, 'not_found', 'No active key with that id.'), 404)
+        : c.json(errorBody(c, 'validation_error', 'The request body is not valid.', validationDetails(result.error.issues)), 400);
+    }
   });
 
   v1.openapi(revokeRoute, async c => {

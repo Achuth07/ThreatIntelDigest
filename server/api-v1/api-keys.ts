@@ -108,6 +108,17 @@ export async function revokeKey(db: Executor, userId: number, id: string): Promi
   return rows.length === 1;
 }
 
+// Renames one of the user's active keys. Returns the updated summary, or null when the key is not
+// theirs or not active (the same answer either way, so other users' key ids reveal nothing).
+export async function renameKey(db: Executor, userId: number, id: string, name: string): Promise<ApiKeySummary | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { rows } = await db.execute(sql`
+    UPDATE api_keys SET name = ${name.trim()} WHERE id = ${id}::uuid AND user_id = ${userId} AND revoked_at IS NULL
+    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at
+  `);
+  return rows[0] ? toSummary(rows[0]) : null;
+}
+
 // Finds the owner of an active key, or null. Compares hashes in constant time.
 export async function lookupKey(db: Executor, value: string): Promise<KeyOwner | null> {
   const parsed = parseKey(value);
