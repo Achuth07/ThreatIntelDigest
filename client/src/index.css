@@ -6,10 +6,11 @@
   Fallback fonts sized to match the web fonts (Inter, Space Grotesk, JetBrains Mono). The web fonts
   load without blocking the page, and while they load the text uses these, so when the real font
   arrives the text does not change size or move (layout shift). Values measured from the fonts.
+  Arimo and Liberation Sans have Arial's metrics, for Linux where Arial is not installed.
 */
 @font-face {
   font-family: 'Inter Fallback';
-  src: local('Arial');
+  src: local('Arial'), local('Arimo'), local('Liberation Sans');
   size-adjust: 107.32%;
   ascent-override: 90.29%;
   descent-override: 22.46%;
@@ -17,7 +18,7 @@
 }
 @font-face {
   font-family: 'Space Grotesk Fallback';
-  src: local('Arial');
+  src: local('Arial'), local('Arimo'), local('Liberation Sans');
   size-adjust: 109.59%;
   ascent-override: 89.79%;
   descent-override: 26.65%;

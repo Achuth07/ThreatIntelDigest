@@ -85,7 +85,12 @@ describe('blog cover images in the server copy', () => {
   it('fetches the first cover at once and escapes its address', async () => {
     const head = await resolvePageHead('/blog', data({ listPosts: async () => [{ slug: 'a', title: 'A "b"', coverUrl }, { slug: 'c', title: 'C', coverUrl: null }] }));
     expect(head.body?.match(/<img /g)).toHaveLength(1);
-    expect(head.body).toContain('src="https://cdn.sanity.io/images/x/a.png?w=800&amp;auto=format" alt="A &quot;b&quot;" width="800" height="450" fetchpriority="high"');
+    expect(head.body).toContain('src="https://cdn.sanity.io/images/x/a.png?w=800&amp;auto=format" alt="A &quot;b&quot;" width="800" height="450" style="aspect-ratio:800/450" fetchpriority="high"');
+  });
+
+  it('sets the text in the fallback sized to match the web font', async () => {
+    const head = await resolvePageHead('/blog', data({ listPosts: async () => [] }));
+    expect(head.body).toContain("Inter,'Inter Fallback',system-ui");
   });
 
   it('asks for the same address as the app, in a modern format', () => {

@@ -86,7 +86,7 @@ const NAV = [
 // this block is on screen the empty app container is parked off-screen (it still lays out normally).
 // Once the app takes over, the block is hidden (not removed), see client/src/lib/ssr-handoff.ts.
 const STYLE = `
-#ssr-content{min-height:100vh;background:#0b1220;color:#cbd5e1;font:16px/1.6 Inter,system-ui,-apple-system,sans-serif}
+#ssr-content{min-height:100vh;background:#0b1220;color:#cbd5e1;font:16px/1.6 Inter,'Inter Fallback',system-ui,-apple-system,sans-serif}
 #ssr-content a{color:#2dd4bf}
 #ssr-content header{border-bottom:1px solid #1e293b;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
 #ssr-content header strong{color:#f1f5f9;font-size:18px;margin-right:12px}
@@ -918,7 +918,7 @@ const byline = (date: unknown, author?: string | null) =>
 
 function coverImage(url: string | null | undefined, alt: string, size: { width: number; height: number }) {
   if (!url) return '';
-  return `<div class="cover"><img src="${esc(url)}" alt="${esc(alt)}" width="${size.width}" height="${size.height}" fetchpriority="high"></div>`;
+  return `<div class="cover"><img src="${esc(url)}" alt="${esc(alt)}" width="${size.width}" height="${size.height}" style="aspect-ratio:${size.width}/${size.height}" fetchpriority="high"></div>`;
 }
 
 export function renderBlogIndexBody(posts: BlogListItem[]): string {

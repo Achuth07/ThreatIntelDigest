@@ -358,6 +358,8 @@ export default function BlogPost() {
                                 <img
                                     src={coverImageUrl(urlFor(post.mainImage), POST_COVER)}
                                     alt={post.title}
+                                    width={POST_COVER.width}
+                                    height={POST_COVER.height}
                                     {...{ fetchpriority: "high" }}
                                     className="w-full h-auto object-cover"
                                 />
