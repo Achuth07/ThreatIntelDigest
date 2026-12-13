@@ -43,6 +43,11 @@ describe('the OpenAPI document', () => {
     expect(operations.map(o => o.key).sort()).toEqual(Object.keys(OPERATION_IDS).sort());
   });
 
+  it('declares every tag the operations use, so docs tools group them all', () => {
+    const declared = spec.tags.map((t: any) => t.name);
+    for (const { key, op } of operations) for (const tag of op.tags ?? []) expect(declared, key).toContain(tag);
+  });
+
   it('documents the middleware errors and rate-limit headers on every operation', () => {
     for (const { key, op } of operations) {
       for (const status of ['401', '429', '500', '503']) expect(op.responses[status], `${key} ${status}`).toBeDefined();

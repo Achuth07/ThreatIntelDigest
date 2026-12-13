@@ -43,7 +43,7 @@ export const OPERATION_IDS: Record<string, string> = {
 const TAGS = [
   { name: 'CVEs', description: 'Vulnerabilities from NVD and the CVE List, with CVSS, EPSS, KEV status, SSVC and affected products.' },
   { name: 'KEV', description: "CISA's Known Exploited Vulnerabilities catalog." },
-  { name: 'Vendors', description: 'Vendors and products from CPE data, with CVE counts.' },
+  { name: 'Vendors and products', description: 'Vendors and products from CPE data, with CVE counts.' },
   { name: 'Threat actors', description: 'MITRE ATT&CK groups with techniques, linked CVEs and news coverage.' },
   { name: 'News', description: 'Security news from curated sources, linked to CVEs and threat actors.' },
   { name: 'Sync', description: 'Keep a copy of the data up to date: walk a list once with cursor=start, then poll /changes.' },

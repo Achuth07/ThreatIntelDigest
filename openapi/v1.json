@@ -38,7 +38,7 @@
       "description": "CISA's Known Exploited Vulnerabilities catalog."
     },
     {
-      "name": "Vendors",
+      "name": "Vendors and products",
       "description": "Vendors and products from CPE data, with CVE counts."
     },
     {
