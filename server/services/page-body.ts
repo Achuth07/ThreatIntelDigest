@@ -101,7 +101,7 @@ const STYLE = `
 #ssr-content blockquote{border-left:4px solid #2dd4bf;margin:16px 0;padding:4px 16px}
 #ssr-content dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:8px 0}
 #ssr-content dt{color:#94a3b8}
-#ssr-content img.cover{display:block;width:calc(100% + 8px);margin:12px -4px;height:auto}
+#ssr-content img.cover{display:block;width:calc(100% + 8px);max-width:none;margin:12px -4px;height:auto}
 #ssr-content .lede{font-size:20px}
 #ssr-content .crumbs{font-size:14px;color:#94a3b8}
 #ssr-content .tag{display:inline-block;border:1px solid #475569;border-radius:999px;padding:1px 10px;font-size:13px;margin-right:6px;color:#e2e8f0}
