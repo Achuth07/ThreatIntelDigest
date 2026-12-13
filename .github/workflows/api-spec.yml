@@ -2,13 +2,14 @@ name: API spec
 
 # Breaking-change check for the published v1 OpenAPI document (WHA-70). Compares openapi/v1.json
 # on this branch with the base branch using oasdiff. A breaking change fails the check unless the
-# PR also adds a "Breaking" entry to openapi/CHANGELOG.md, which is the version note the policy
+# PR also adds a "Breaking" entry to docs/api/changelog.md, which is the version note the policy
 # asks for. tests/api-v1/openapi.test.ts already fails when openapi/v1.json is out of date.
 
 on:
   pull_request:
     paths:
       - 'openapi/**'
+      - 'docs/api/changelog.md'
       - 'server/api-v1/**'
       - '.github/workflows/api-spec.yml'
   workflow_dispatch:
@@ -61,10 +62,10 @@ jobs:
             exit 0
           fi
 
-          if git diff "origin/${BASE_REF}...HEAD" -- openapi/CHANGELOG.md | grep -qiE '^\+.*breaking'; then
-            echo "Breaking changes found, and openapi/CHANGELOG.md has a Breaking entry." >> "$GITHUB_STEP_SUMMARY"
+          if git diff "origin/${BASE_REF}...HEAD" -- docs/api/changelog.md | grep -qiE '^\+.*breaking'; then
+            echo "Breaking changes found, and docs/api/changelog.md has a Breaking entry." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          echo "::error file=openapi/v1.json::This PR makes breaking changes to the v1 API. Avoid them (see openapi/CHANGELOG.md for the policy), or add a dated 'Breaking' entry to openapi/CHANGELOG.md explaining the change."
+          echo "::error file=openapi/v1.json::This PR makes breaking changes to the v1 API. Avoid them (see docs/api/changelog.md for the policy), or add a dated 'Breaking' entry to docs/api/changelog.md explaining the change."
           exit 1

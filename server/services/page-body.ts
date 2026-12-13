@@ -14,6 +14,10 @@ import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
 import { CARD_COVER, POST_COVER } from '../../client/src/lib/cover-image.js';
 import type { CweHub, CweIndexRow, HubCve, HubKev, HubNews, ProductHub, SeverityCounts, VendorHub, VendorIndexRow } from './hub-data.js';
 import { cveSummary, cveTimeline } from '../../client/src/lib/cve-summary.js';
+import { DOC_PAGES, type DocPage } from '../../client/src/lib/docs/content.js';
+import { API_TAGS, ENDPOINTS } from '../../client/src/lib/docs/endpoints.js';
+import { markdownToHtml } from '../../client/src/lib/docs/markdown.js';
+import { REFERENCE_PATH } from '../../client/src/lib/docs/meta.js';
 import { KEV_ANSWER, KEV_FAQ } from '../../client/src/lib/kev-content.js';
 import { EXPOSURE_ANSWER, EXPOSURE_FAQ } from '../../client/src/lib/exposure-content.js';
 import { PRIORITISE_ANSWER, PRIORITISE_FAQ, PRIORITISE_RULES } from '../../client/src/lib/prioritise-content.js';
@@ -107,6 +111,8 @@ const STYLE = `
 #ssr-content .crumbs{font-size:14px;color:#94a3b8}
 #ssr-content .tag{display:inline-block;border:1px solid #475569;border-radius:999px;padding:1px 10px;font-size:13px;margin-right:6px;color:#e2e8f0}
 #ssr-content .warn{border-color:#ef4444;color:#fca5a5}
+#ssr-content pre{background:#020617;border:1px solid #1e293b;border-radius:6px;padding:12px;overflow:auto;font-size:13px;line-height:1.5}
+#ssr-content code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em}
 #ssr-content footer{border-top:1px solid #1e293b;padding:16px 20px;font-size:14px;color:#94a3b8}
 #ssr-content:not([data-handed-off]) ~ #root{position:absolute;left:-99999px;top:0;width:100%}
 #ssr-content[data-handed-off]{visibility:hidden;position:absolute;left:-99999px;top:0;height:0;min-height:0;overflow:hidden}
@@ -125,7 +131,7 @@ function shell(title: string, inner: string): string {
   return `<div id="ssr-content"><style>${STYLE}</style>
 <header><strong>WhatCyber</strong><nav>${NAV.map((n) => `<a href="${esc(n.href)}">${esc(n.label)}</a>`).join(' &middot; ')}</nav></header>
 <main>${inner}</main>
-<footer>WhatCyber threat intelligence &middot; <a href="/about">About</a> &middot; <a href="/sources">Sources</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/contact">Contact</a></footer>
+<footer>WhatCyber threat intelligence &middot; <a href="/docs">Developers</a> &middot; <a href="/about">About</a> &middot; <a href="/sources">Sources</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/contact">Contact</a></footer>
 </div>`;
 }
 
@@ -1010,4 +1016,37 @@ export function renderSourcesBody(sources: { name: string; url: string }[]): str
     })
     .join('')}</ul>`;
   return shell('Our Cybersecurity Sources', inner);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Developer docs (WHA-71)
+
+const docsNav = (current: string) =>
+  `<nav aria-label="Developer docs"><h2>Developer docs</h2><ul>${[...DOC_PAGES.map((p) => ({ path: p.path, nav: p.nav })), { path: REFERENCE_PATH, nav: 'API reference' }]
+    .map((p) => (p.path === current ? `<li><strong>${esc(p.nav)}</strong></li>` : `<li><a href="${esc(p.path)}">${esc(p.nav)}</a></li>`))
+    .join('')}</ul></nav>`;
+
+/** A guide from docs/api/*.md: the same Markdown the app renders. */
+export function renderDocBody(page: DocPage): string {
+  const crumbs = page.slug === 'index' ? '' : `<p class="crumbs"><a href="/docs">Developers</a> / ${esc(page.nav)}</p>`;
+  return shell(page.title, `${crumbs}\n${markdownToHtml(page.markdown)}\n${docsNav(page.path)}`);
+}
+
+/** The reference page: the interactive part needs JavaScript, so crawlers get the endpoint index. */
+export function renderReferenceBody(): string {
+  // Declared tags first, in their order, then any tag the spec forgot to declare.
+  const tags = [...API_TAGS, ...[...new Set(ENDPOINTS.map((e) => e.tag))].filter((t) => !API_TAGS.some((d) => d.name === t)).map((name) => ({ name, description: '' }))];
+  const sections = tags.map((tag) => {
+    const rows = ENDPOINTS.filter((e) => e.tag === tag.name);
+    if (!rows.length) return '';
+    return `<h2>${esc(tag.name)}</h2>${tag.description ? `<p>${esc(tag.description)}</p>` : ''}<table><thead><tr><th>Endpoint</th><th>What it does</th></tr></thead><tbody>${rows
+      .map((e) => `<tr><td><code>${esc(e.method)} ${esc(e.path)}</code></td><td>${esc(e.summary)}</td></tr>`)
+      .join('')}</tbody></table>`;
+  }).join('\n');
+  const inner = `<p class="crumbs"><a href="/docs">Developers</a> / API reference</p>
+<h1>WhatCyber API reference</h1>
+<p>Every endpoint of the WhatCyber API at <code>https://api.whatcyber.com/v1</code>. The interactive reference, with parameters, response fields, errors and examples, needs JavaScript. The OpenAPI 3.1 document is at <a href="https://api.whatcyber.com/v1/openapi.json" rel="noopener">api.whatcyber.com/v1/openapi.json</a>.</p>
+${sections}
+${docsNav(REFERENCE_PATH)}`;
+  return shell('WhatCyber API reference', inner);
 }

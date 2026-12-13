@@ -11,6 +11,7 @@ import {
   Rss,
   ShieldAlert,
   Users,
+  Code2,
   Settings,
   Shield,
   PenTool,
@@ -34,13 +35,14 @@ import { CommandPalette } from '@/components/command-palette';
 import logoImage from '@/assets/logo/android-chrome-512x512.png';
 import type { Bookmark as BookmarkType } from '@shared/schema';
 
-export type AppTab = 'dashboard' | 'feeds' | 'vulnerabilities' | 'actors';
+export type AppTab = 'dashboard' | 'feeds' | 'vulnerabilities' | 'actors' | 'developers';
 
 export const APP_TABS: { id: AppTab; label: string; href: string; icon: typeof Rss }[] = [
   { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { id: 'feeds', label: 'Threat Feeds', href: '/threatfeed', icon: Rss },
   { id: 'vulnerabilities', label: 'Vulnerabilities', href: '/cve', icon: ShieldAlert },
   { id: 'actors', label: 'Threat Actors', href: '/threat-actors', icon: Users },
+  { id: 'developers', label: 'Developers', href: '/docs', icon: Code2 },
 ];
 
 interface TopNavProps {
@@ -127,7 +129,8 @@ export function TopNav({ activeTab, onSidebarToggle, isSidebarOpen }: TopNavProp
           mobile ? 'h-11 shrink-0' : 'h-16'
         } ${isActive ? 'text-slate-100' : 'text-slate-400 hover:text-slate-100'}`}
       >
-        <TabIcon className={`h-4 w-4 ${isActive ? 'text-whatcyber-teal' : ''}`} aria-hidden="true" />
+        {/* Desktop tabs drop their icons between lg and xl so five tabs fit beside the toolbar. */}
+        <TabIcon className={`h-4 w-4 ${mobile ? '' : 'hidden xl:block'} ${isActive ? 'text-whatcyber-teal' : ''}`} aria-hidden="true" />
         {tab.label}
         {tab.id === 'feeds' && <span className="live-dot" aria-hidden="true" />}
         {isActive && (
@@ -173,11 +176,11 @@ export function TopNav({ activeTab, onSidebarToggle, isSidebarOpen }: TopNavProp
 
         <div className="flex-1" />
 
-        {/* Search */}
+        {/* Search: the full box where it fits (no tabs below lg, room again from 2xl), else the icon. */}
         <button
           type="button"
           onClick={() => setIsCommandPaletteOpen(true)}
-          className="hidden h-9 w-64 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 text-sm text-slate-400 transition-colors hover:border-whatcyber-teal/50 hover:text-slate-300 md:flex xl:w-80"
+          className="hidden h-9 w-64 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 text-sm text-slate-400 transition-colors hover:border-whatcyber-teal/50 hover:text-slate-300 md:flex lg:hidden 2xl:flex 2xl:w-80"
           data-testid="button-search"
         >
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -189,7 +192,7 @@ export function TopNav({ activeTab, onSidebarToggle, isSidebarOpen }: TopNavProp
         <Button
           variant="ghost"
           size="sm"
-          className="p-2 text-slate-400 hover:text-slate-100 md:hidden"
+          className="p-2 text-slate-400 hover:text-slate-100 md:hidden lg:inline-flex 2xl:hidden"
           onClick={() => setIsCommandPaletteOpen(true)}
           aria-label="Search"
           data-testid="button-mobile-search"

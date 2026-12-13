@@ -32,10 +32,16 @@ interface UserSettings {
   emailWatchlistAlerts?: boolean;
 }
 
+const SETTINGS_TABS = ['Profile', 'Password', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'];
+const tabValue = (tab: string) => tab.toLowerCase().replace(' & ', '-').replace(/ /g, '-');
+
 export default function Settings() {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
   const user = getAuthenticatedUser();
+  // ?tab=api-integrations opens that tab, so the developer docs can link straight to API keys.
+  const requestedTab = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
+  const initialTab = SETTINGS_TABS.map(tabValue).find((value) => value === requestedTab) ?? 'profile';
 
   const [settings, setSettings] = useState<UserSettings>({
     displayName: '',
@@ -244,12 +250,12 @@ export default function Settings() {
           <p className="text-slate-400">Manage your account settings and preferences.</p>
         </div>
 
-        <Tabs defaultValue="profile" className="space-y-6">
+        <Tabs defaultValue={initialTab} className="space-y-6">
           <TabsList className="bg-slate-900 border border-slate-800 w-full justify-start overflow-x-auto h-auto p-1 text-slate-400">
-            {['Profile', 'Password', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'].map((tab) => (
+            {SETTINGS_TABS.map((tab) => (
               <TabsTrigger
                 key={tab}
-                value={tab.toLowerCase().replace(' & ', '-').replace(/ /g, '-')}
+                value={tabValue(tab)}
                 className="shrink-0 data-[state=active]:bg-slate-800 data-[state=active]:text-cyan-400 text-slate-400 hover:text-slate-200 whitespace-nowrap"
               >
                 {tab}
