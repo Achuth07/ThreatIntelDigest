@@ -1,6 +1,7 @@
 
 import { Link } from "wouter";
 import { urlFor } from "@/lib/sanity";
+import { CARD_COVER, coverImageUrl } from "@/lib/cover-image";
 import { Calendar, User, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,18 +24,21 @@ export interface BlogPost {
 
 interface BlogCardProps {
     post: BlogPost;
+    /** The first card's cover is above the fold: fetch it at once. */
+    priority?: boolean;
 }
 
-export function BlogCard({ post }: BlogCardProps) {
+export function BlogCard({ post, priority = false }: BlogCardProps) {
     return (
         <Card className="flex flex-col h-full bg-slate-800 border-slate-700 overflow-hidden hover:border-whatcyber-teal/50 transition-colors duration-300">
             <div className="relative aspect-video overflow-hidden bg-slate-900">
                 {post.mainImage ? (
                     <img
-                        src={urlFor(post.mainImage).width(800).height(450).url()}
+                        src={coverImageUrl(urlFor(post.mainImage), CARD_COVER)}
                         alt={post.title}
                         className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                        loading="lazy"
+                        loading={priority ? "eager" : "lazy"}
+                        {...(priority ? { fetchpriority: "high" } : {})}
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center bg-slate-700 text-slate-500">

@@ -11,6 +11,7 @@
 
 import { ACTORS_HUB, CVE_HUB, CWE_HUB, KEV_HUB, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
+import { CARD_COVER, POST_COVER } from '../../client/src/lib/cover-image.js';
 import type { CweHub, CweIndexRow, HubCve, HubKev, HubNews, ProductHub, SeverityCounts, VendorHub, VendorIndexRow } from './hub-data.js';
 import { cveSummary, cveTimeline } from '../../client/src/lib/cve-summary.js';
 import { KEV_ANSWER, KEV_FAQ } from '../../client/src/lib/kev-content.js';
@@ -100,6 +101,8 @@ const STYLE = `
 #ssr-content blockquote{border-left:4px solid #2dd4bf;margin:16px 0;padding:4px 16px}
 #ssr-content dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:8px 0}
 #ssr-content dt{color:#94a3b8}
+#ssr-content img.cover{display:block;width:calc(100% + 8px);margin:12px -4px;height:auto}
+#ssr-content .lede{font-size:20px}
 #ssr-content .crumbs{font-size:14px;color:#94a3b8}
 #ssr-content .tag{display:inline-block;border:1px solid #475569;border-radius:999px;padding:1px 10px;font-size:13px;margin-right:6px;color:#e2e8f0}
 #ssr-content .warn{border-color:#ef4444;color:#fca5a5}
@@ -837,7 +840,7 @@ const LANDING_SECTIONS = [
 export function renderLandingBody(): string {
   const inner = `
 <h1>Threat intelligence for security teams</h1>
-<p>Track exploited vulnerabilities from the CISA KEV catalog, 215,000+ CVEs and threat actor profiles, with cybersecurity news from trusted sources, in one dashboard.</p>
+<p class="lede">Track exploited vulnerabilities from the CISA KEV catalog, 215,000+ CVEs and threat actor profiles, with cybersecurity news from trusted sources, in one dashboard.</p>
 <p><a href="/threatfeed">Open the threat feed</a> &middot; <a href="/register">Create a free account</a></p>
 <h2>What you can track</h2>
 <ul>${LANDING_SECTIONS.map((section) => `<li><a href="${esc(section.href)}">${esc(section.title)}</a>: ${esc(section.text)}</li>`).join('')}</ul>
@@ -896,10 +899,12 @@ export interface BlogListItem {
   excerpt?: string | null;
   publishedAt?: string | null;
   authorName?: string | null;
+  coverUrl?: string | null;
 }
 
 export interface BlogPostBodyData {
   title: string;
+  coverUrl?: string | null;
   excerpt?: string | null;
   publishedAt?: string | null;
   authorName?: string | null;
@@ -910,12 +915,17 @@ export interface BlogPostBodyData {
 const byline = (date: unknown, author?: string | null) =>
   [formatDate(date), author ? `by ${author}` : ''].filter(Boolean).join(', ');
 
+function coverImage(url: string | null | undefined, alt: string, size: { width: number; height: number }) {
+  if (!url) return '';
+  return `<img class="cover" src="${esc(url)}" alt="${esc(alt)}" width="${size.width}" height="${size.height}" fetchpriority="high">`;
+}
+
 export function renderBlogIndexBody(posts: BlogListItem[]): string {
   const inner = `
 <p class="crumbs"><a href="/">WhatCyber</a> / Blog</p>
 <h1>Latest Security Insights</h1>
 <p>Expert analysis, industry news, and updates from the WhatCyber team.</p>
-${posts.map((post) => `<h2><a href="/blog/${esc(encodeURIComponent(post.slug))}">${esc(post.title)}</a></h2>
+${posts.map((post) => `${coverImage(post.coverUrl, post.title, CARD_COVER)}<h2><a href="/blog/${esc(encodeURIComponent(post.slug))}">${esc(post.title)}</a></h2>
 <p class="crumbs">${esc(byline(post.publishedAt, post.authorName))}</p>
 ${post.excerpt ? `<p>${esc(post.excerpt)}</p>` : ''}`).join('\n')}`;
   return shell('WhatCyber Blog', inner);
@@ -928,6 +938,7 @@ export function renderBlogPostBody(post: BlogPostBodyData): string {
 ${categories.map((name) => `<span class="tag">${esc(name)}</span>`).join('')}
 <h1>${esc(post.title)}</h1>
 <p class="crumbs">${esc(byline(post.publishedAt, post.authorName))}</p>
+${coverImage(post.coverUrl, post.title, POST_COVER)}
 ${portableTextToHtml(post.body)}`;
   return shell(post.title, inner);
 }

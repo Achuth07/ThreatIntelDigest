@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useRoute } from 'wouter';
 import { blogPostJsonLd } from '@/lib/jsonld';
 import { client, urlFor } from '@/lib/sanity';
+import { POST_COVER, coverImageUrl } from '@/lib/cover-image';
 import { Header } from '@/components/header';
 import { SEO } from '@/components/seo';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
@@ -355,8 +356,9 @@ export default function BlogPost() {
                         {post.mainImage && (
                             <div className="mb-12 rounded-xl overflow-hidden shadow-2xl border border-slate-700/50">
                                 <img
-                                    src={urlFor(post.mainImage).width(1200).height(600).url()}
+                                    src={coverImageUrl(urlFor(post.mainImage), POST_COVER)}
                                     alt={post.title}
+                                    {...{ fetchpriority: "high" }}
                                     className="w-full h-auto object-cover"
                                 />
                             </div>

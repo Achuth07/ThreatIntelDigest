@@ -4,6 +4,7 @@ import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, canonicalFor, isNoindexPath } from '../client/src/lib/seo-core.js';
 import { UUID_PATTERN } from '../client/src/lib/urls.js';
+import { CARD_COVER, POST_COVER, coverImageUrl } from '../client/src/lib/cover-image.js';
 import { actorSnippet, publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
 import { loadActorFacts } from '../server/services/actor-facts.js';
 import { getRansomwareHub } from '../server/services/ransomware-hub.js';
@@ -334,9 +335,14 @@ function createDataSource(): PageData {
 
     async listPosts() {
       const sanity = await cms();
-      return sanity.client.fetch(
-        `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) [0...50] { title, "slug": slug.current, excerpt, publishedAt, "authorName": author->name }`
+      const posts = await sanity.client.fetch(
+        `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) [0...50] { title, "slug": slug.current, excerpt, mainImage, publishedAt, "authorName": author->name }`
       );
+      // Only the first post's cover is shown in the server copy: it is what a visitor sees first.
+      return posts.map(({ mainImage, ...post }: any, index: number) => ({
+        ...post,
+        coverUrl: index === 0 && mainImage ? coverImageUrl(sanity.imageBuilder.image(mainImage), CARD_COVER) : null,
+      }));
     },
 
     async getPost(slug) {
@@ -352,6 +358,7 @@ function createDataSource(): PageData {
         seoDescription: post.seoDescription,
         excerpt: post.excerpt,
         imageUrl: post.mainImage ? imageBuilder.image(post.mainImage).width(1200).height(630).url() : null,
+        coverUrl: post.mainImage ? coverImageUrl(imageBuilder.image(post.mainImage), POST_COVER) : null,
         publishedAt: post.publishedAt,
         updatedAt: post._updatedAt,
         authorName: post.authorName,
