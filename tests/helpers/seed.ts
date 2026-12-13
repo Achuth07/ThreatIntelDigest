@@ -12,9 +12,10 @@ export const OTHER_ACTOR_ID = '55555555-5555-4555-8555-555555555555';
 export const LONG_SUMMARY = '<p>Attackers &amp; partners exploited <b>FortiOS</b>.</p> ' + 'Full article text that must never be served in full. '.repeat(40);
 
 export const SEED_SQL = `
-INSERT INTO users (id, name, email) VALUES
-  (1, 'Admin', '${ADMIN.email}'),
-  (2, 'Member', '${OTHER_USER.email}');
+-- The admin signs in with Google, as in production; the member is an email sign-up.
+INSERT INTO users (id, name, email, google_id) VALUES
+  (1, 'Admin', '${ADMIN.email}', 'google-test-admin'),
+  (2, 'Member', '${OTHER_USER.email}', NULL);
 
 INSERT INTO vulnerabilities (id, published_date, last_modified_date, vuln_status, cvss_v3_score, cvss_v3_severity,
   cvss_v2_score, cvss_v2_severity, cvss_vector, weaknesses, vendors, search_vector, epss_score, epss_percentile) VALUES

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useTestDb } from '../helpers/db.js';
-import { SITE_LIMITS, checkSiteRateLimit, clientIp, isExemptFromSiteLimit } from '../../server/services/site-rate-limit.js';
+import { SIGNUP_LIMITS, SITE_LIMITS, checkSiteRateLimit, clientIp, isExemptFromSiteLimit, limitsFor } from '../../server/services/site-rate-limit.js';
 
 // Per-IP throttling for the site's internal API (WHA-41).
 
@@ -67,6 +67,29 @@ describe('site rate limit without a database', () => {
       expect(result.blocked).toBe(false);
     } finally {
       logged.mockRestore();
+    }
+  });
+});
+
+describe('email sign-up limit (WHA-44)', () => {
+  it('applies only to POST /api/auth/email/register', () => {
+    expect(limitsFor('/api/auth/email/register', 'POST')).toEqual([...SITE_LIMITS, ...SIGNUP_LIMITS]);
+    expect(limitsFor('/api/auth/email/register/', 'POST')).toEqual([...SITE_LIMITS, ...SIGNUP_LIMITS]);
+    expect(limitsFor('/api/auth/email/login', 'POST')).toEqual(SITE_LIMITS);
+    expect(limitsFor('/api/auth/email/register', 'GET')).toEqual(SITE_LIMITS);
+  });
+
+  it('blocks the sixth sign-up from one IP in an hour', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const limits = limitsFor('/api/auth/email/register', 'POST');
+      for (let i = 0; i < 5; i++) expect((await checkSiteRateLimit(testDb.db, '203.0.113.40', limits)).blocked).toBe(false);
+      expect((await checkSiteRateLimit(testDb.db, '203.0.113.40', limits)).blocked).toBe(true);
+      expect(warned).toHaveBeenCalledWith(expect.stringContaining('signup-ip-hour'));
+      // Other requests from the same address are not affected by the sign-up limit.
+      expect((await checkSiteRateLimit(testDb.db, '203.0.113.40')).blocked).toBe(false);
+    } finally {
+      warned.mockRestore();
     }
   });
 });
