@@ -1,0 +1,70 @@
+name: API spec
+
+# Breaking-change check for the published v1 OpenAPI document (WHA-70). Compares openapi/v1.json
+# on this branch with the base branch using oasdiff. A breaking change fails the check unless the
+# PR also adds a "Breaking" entry to openapi/CHANGELOG.md, which is the version note the policy
+# asks for. tests/api-v1/openapi.test.ts already fails when openapi/v1.json is out of date.
+
+on:
+  pull_request:
+    paths:
+      - 'openapi/**'
+      - 'server/api-v1/**'
+      - '.github/workflows/api-spec.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: api-spec-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  OASDIFF_VERSION: '1.44.0'
+  OASDIFF_SHA256: 'd718efa02a133d67b3615a877f606be45ca413707ddc7bd86ea886c32700f680'
+
+jobs:
+  breaking-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install oasdiff
+        run: |
+          curl -sSfL -o oasdiff.tar.gz "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf oasdiff.tar.gz oasdiff
+          sudo mv oasdiff /usr/local/bin/
+
+      - name: Compare with the base branch
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: |
+          if ! git show "origin/${BASE_REF}:openapi/v1.json" > base.json 2>/dev/null; then
+            echo "The base branch has no openapi/v1.json yet; nothing to compare." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "## API changes"
+            echo '```'
+            oasdiff changelog base.json openapi/v1.json || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if oasdiff breaking base.json openapi/v1.json --fail-on ERR; then
+            echo "No breaking changes." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if git diff "origin/${BASE_REF}...HEAD" -- openapi/CHANGELOG.md | grep -qiE '^\+.*breaking'; then
+            echo "Breaking changes found, and openapi/CHANGELOG.md has a Breaking entry." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "::error file=openapi/v1.json::This PR makes breaking changes to the v1 API. Avoid them (see openapi/CHANGELOG.md for the policy), or add a dated 'Breaking' entry to openapi/CHANGELOG.md explaining the change."
+          exit 1

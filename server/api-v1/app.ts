@@ -14,6 +14,7 @@ import { registerNewsRoutes } from './routes/news.js';
 import { registerVendorRoutes } from './routes/vendors.js';
 import { registerChangeRoutes } from './routes/changes.js';
 import { errorBody } from './lib/responses.js';
+import { specJson } from './openapi.js';
 import { ADMIN_LIMITS, IP_LIMITS, hashIp, hit, pruneOldWindows, rateLimitHeaders } from './rate-limit.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
@@ -24,6 +25,8 @@ function clientIp(c: Context): string {
 // The public v1 API (WHA-38): its own Vercel function (api/v1.ts), separate from the action-based
 // handlers in api/index.ts. Routes, validation and the OpenAPI spec share one definition through
 // @hono/zod-openapi. Route modules live in server/api-v1/routes/.
+
+const PUBLIC_SPEC_PATH = /^\/(api\/)?v1\/openapi\.json$/;
 
 export type ApiEnv = { Variables: { requestId: string; admin: AdminIdentity } };
 
@@ -40,17 +43,10 @@ export function createV1() {
   registerNewsRoutes(v1);
   registerVendorRoutes(v1);
   registerChangeRoutes(v1);
-  v1.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', { type: 'http', scheme: 'bearer' });
-  v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKeyHeader', { type: 'apiKey', in: 'header', name: 'X-API-Key' });
-  v1.doc('/openapi.json', {
-    openapi: '3.1.0',
-    info: {
-      title: 'WhatCyber API',
-      version: '1.0.0',
-      description: 'CVE, KEV, threat actor and news data from WhatCyber. Authenticate with an API key from Settings, as "Authorization: Bearer wc_live_..." or the X-API-Key header. Admin-only for now; limited to 30 requests a minute per IP, and 60 a minute and 1,000 a day per account.',
-    },
-    servers: [{ url: 'https://api.whatcyber.com/v1' }],
-    security: [{ bearerAuth: [] }, { apiKeyHeader: [] }],
+  // Public, so docs sites, Postman and SDK generators can fetch it without a key (WHA-70).
+  v1.get('/openapi.json', c => {
+    c.header('Cache-Control', 'public, max-age=300, s-maxage=3600');
+    return c.body(specJson(v1), 200, { 'Content-Type': 'application/json; charset=utf-8' });
   });
   return v1;
 }
@@ -80,8 +76,10 @@ export function createApp() {
     c.header('Server-Timing', `app;dur=${(performance.now() - started).toFixed(1)}`);
   });
 
-  // Strict rate limiting, then admin-only access. CORS preflights were answered above.
+  // Strict rate limiting, then admin-only access. CORS preflights were answered above. The
+  // OpenAPI document is public and static, so it skips both and never touches the database.
   app.use('*', async (c, next) => {
+    if (PUBLIC_SPEC_PATH.test(c.req.path)) return next();
     const db = getDb();
     const send = (headers: Record<string, string>) => { for (const [key, value] of Object.entries(headers)) c.header(key, value); };
     try {
