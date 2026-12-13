@@ -7,6 +7,7 @@ const FOOTER_LINKS = [
   { href: '/cisa-kev', label: 'CISA KEV Catalog' },
   { href: '/threat-actors', label: 'Threat Actors' },
   { href: '/blog', label: 'Blog' },
+  { href: '/docs', label: 'Developers' },
   { href: '/sources', label: 'Sources' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },

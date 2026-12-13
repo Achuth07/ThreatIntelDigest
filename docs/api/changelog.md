@@ -1,7 +1,13 @@
-# WhatCyber API changelog
+---
+title: API changelog and versioning policy
+nav: Changelog
+description: Dated changes to the WhatCyber API, and the versioning policy that decides what counts as a breaking change.
+---
 
-Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The full spec is
-[`openapi/v1.json`](v1.json), also served at `https://api.whatcyber.com/v1/openapi.json`.
+# Changelog
+
+Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenAPI document is at
+`https://api.whatcyber.com/v1/openapi.json`; the [API reference](/docs/reference) renders it.
 
 ## Versioning policy
 
@@ -17,7 +23,7 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The full 
   `Sunset` header (when it stops), and the change is announced here first.
 - **Fixes are not breaking** when the old behaviour contradicted the documentation.
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
-  unless they add an entry below marked **Breaking**.
+  unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
 ## 2026-12-13
 

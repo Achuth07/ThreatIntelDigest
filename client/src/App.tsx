@@ -56,6 +56,8 @@ const CweDetailPage = lazy(() => import("@/pages/cwe-detail"));
 const Blog = lazy(() => import("@/pages/blog"));
 const BlogPost = lazy(() => import("@/pages/blog-post"));
 const WatchlistPage = lazy(() => import("@/pages/watchlist"));
+const DocsPage = lazy(() => import("@/pages/docs"));
+const DocsReferencePage = lazy(() => import("@/pages/docs-reference"));
 const AdminDashboard = lazy(() => import("@/components/admin-dashboard").then((m) => ({ default: m.AdminDashboard })));
 const LoginPopup = lazy(() => import("@/components/login-popup").then((m) => ({ default: m.LoginPopup })));
 
@@ -158,6 +160,9 @@ function Router() {
         <Route path="/vulnerabilities/:id">{(params) => <Redirect to={`/cve/${params.id}`} replace />}</Route>
         <Route path="/blog" component={Blog} />
         <Route path="/blog/:slug" component={BlogPost} />
+        <Route path="/docs" component={DocsPage} />
+        <Route path="/docs/reference" component={DocsReferencePage} />
+        <Route path="/docs/:slug" component={DocsPage} />
         <Route component={NotFound} />
       </Switch>
       {/* Inside the Suspense so the footer appears together with the page, not before it. */}

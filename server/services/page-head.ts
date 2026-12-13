@@ -30,7 +30,8 @@ import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../cli
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -124,6 +125,16 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
   const pathname = rawPathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   const segments = pathname.split('/').filter(Boolean);
   const [section, id] = segments;
+
+  // Developer docs (WHA-71): guides from docs/api/*.md and the API reference.
+  if (section === 'docs') {
+    if (pathname === REFERENCE_PATH) {
+      return { status: 200, ...REFERENCE_META, canonical: canonicalFor(pathname), body: renderReferenceBody() };
+    }
+    const page = findDocPage(pathname);
+    if (!page) return notFound('Page Not Found | WhatCyber API docs', 'This page of the developer docs could not be found.');
+    return { status: 200, title: docTitle(page), description: page.description, canonical: canonicalFor(pathname), body: renderDocBody(page) };
+  }
 
   // Fixed pages with their own title and description.
   const fixed = STATIC_PAGE_META[pathname];
