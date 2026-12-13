@@ -19,6 +19,7 @@ export const OPERATION_IDS: Record<string, string> = {
   'POST /account/keys': 'createApiKey',
   'PATCH /account/keys/{id}': 'renameApiKey',
   'DELETE /account/keys/{id}': 'revokeApiKey',
+  'GET /account/api-usage': 'getApiUsage',
   'GET /cves': 'listCves',
   'GET /cves/{id}': 'getCve',
   'GET /kev': 'listKev',
@@ -90,6 +91,7 @@ const KEY_SUMMARY = {
   created_at: '2026-12-01T09:30:00.000Z',
   last_used_at: '2026-12-13T08:12:44.000Z',
   expires_at: null,
+  suspended_at: null,
 };
 
 // Success examples for routes that have no production capture (account data is private).
@@ -98,6 +100,20 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
   'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },
   'PATCH /account/keys/{id}': KEY_SUMMARY,
+  'GET /account/api-usage': {
+    days: [
+      { date: '2026-12-11', requests: 412, errors: 3, rate_limited: 0 },
+      { date: '2026-12-12', requests: 388, errors: 1, rate_limited: 2 },
+      { date: '2026-12-13', requests: 157, errors: 0, rate_limited: 0 },
+    ],
+    totals: { requests: 957, errors: 4, rate_limited: 2 },
+    keys: [{ key_id: 'Ab3dEf6hJk9mNp2q', name: 'Splunk integration', requests: 957, errors: 4, rate_limited: 2 }],
+    routes: [{ route_group: 'changes', requests: 610 }, { route_group: 'cves', requests: 347 }],
+    quota: [
+      { name: 'minute', limit: 60, window_seconds: 60, used: 4, remaining: 56, resets_at: '2026-12-13T08:01:00.000Z' },
+      { name: 'day', limit: 1000, window_seconds: 86400, used: 157, remaining: 843, resets_at: '2026-12-14T00:00:00.000Z' },
+    ],
+  },
 };
 
 export const SUCCESS_EXAMPLES: Record<string, unknown> = { ...EXAMPLES, ...STATIC_EXAMPLES };

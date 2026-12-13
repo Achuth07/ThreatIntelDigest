@@ -25,6 +25,13 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
+## 2026-12-14
+
+- Added `GET /account/api-usage`: your requests per day, per key and per endpoint group, and your
+  standing against each rate limit. Signed-in Settings only; API keys cannot call it.
+- Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an
+  administrator lifts the suspension.
+
 ## 2026-12-13
 
 - Added `GET /changes`: every change to every CVE, in the order recorded, with a signed cursor.

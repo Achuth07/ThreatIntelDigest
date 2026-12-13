@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ArrowLeft } from 'lucide-react';
+import { AdminApiUsage } from '@/components/api-usage/admin-api-usage';
 
 interface User {
   id: number;
@@ -595,6 +596,9 @@ export function AdminDashboard() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* API usage and key controls (WHA-47) */}
+              <AdminApiUsage />
 
               {/* Tabs Section */}
               {(() => {

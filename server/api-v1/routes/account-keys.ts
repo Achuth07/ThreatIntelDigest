@@ -16,6 +16,7 @@ const KeySummary = z.object({
   created_at: z.string().datetime(),
   last_used_at: z.string().datetime().nullable(),
   expires_at: z.string().datetime().nullable(),
+  suspended_at: z.string().datetime().nullable().openapi({ description: 'Set while an administrator has suspended the key. A suspended key is refused until the suspension is lifted.' }),
 }).openapi('ApiKey');
 
 const serialize = (key: ApiKeySummary) => ({
@@ -26,6 +27,7 @@ const serialize = (key: ApiKeySummary) => ({
   created_at: key.createdAt,
   last_used_at: key.lastUsedAt,
   expires_at: key.expiresAt,
+  suspended_at: key.suspendedAt,
 });
 
 const CreateKeyBody = z.object({

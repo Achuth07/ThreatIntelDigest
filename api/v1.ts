@@ -47,9 +47,25 @@ export async function toRequest(req: VercelIncoming): Promise<Request> {
   return new Request(`${proto}://${host}${req.url ?? '/'}`, { method: req.method, headers, body: body?.length ? body : undefined });
 }
 
+// Vercel's own waitUntil, which keeps the function alive after the response for work it was given.
+// This is what @vercel/functions reads; using it directly avoids that package's optional peer
+// dependencies, which npm 10 on Vercel requires in the lock file.
+function vercelWaitUntil(): ((promise: Promise<unknown>) => void) | undefined {
+  const context = (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.();
+  return typeof context?.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
+}
+
 export default async function handler(req: VercelIncoming, res: ServerResponse) {
-  const response = await app.fetch(await toRequest(req));
+  // Work the app defers until after the response, such as counting API usage (WHA-47).
+  const pending: Promise<unknown>[] = [];
+  const executionCtx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); }, passThroughOnException() {}, props: {} };
+  const response = await app.fetch(await toRequest(req), undefined, executionCtx);
   res.statusCode = response.status;
   response.headers.forEach((value, key) => res.appendHeader(key, value));
   res.end(Buffer.from(await response.arrayBuffer()));
+  if (!pending.length) return;
+  const settled = Promise.allSettled(pending);
+  const waitUntil = vercelWaitUntil();
+  if (waitUntil) waitUntil(settled);
+  else await settled;
 }
