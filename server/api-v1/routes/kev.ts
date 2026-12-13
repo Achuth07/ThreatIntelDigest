@@ -3,8 +3,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db.js';
 import { requireScope } from '../lib/scopes.js';
 import {
-  ErrorSchema, PageQuery, authErrors, csvValues, errorBody, isoDate, jsonContent, listEnvelope, listSchema, offsetOf,
-  pageTooDeep, queryBool, validationDetails, MAX_OFFSET,
+  CURSOR_PARAM_DESCRIPTION, ErrorSchema, PageQuery, authErrors, csvValues, errorBody, isoDate, jsonContent, listEnvelope, listSchema, offsetOf,
+  pageTooDeep, queryBool, readWalkCursor, validationDetails, walkEnvelope, MAX_OFFSET,
 } from '../lib/responses.js';
 import { BEST_SEVERITY, SCORE_COLUMNS, linkedActors, linkedArticles } from '../lib/cve-sql.js';
 import { KevDetailSchema, KevItemSchema, serializeKevDetail, serializeKevItem } from '../serializers/kev.js';
@@ -27,6 +27,7 @@ const ListQuery = PageQuery.extend({
   due_before: isoDate.optional().openapi({ description: 'Federal remediation due date before this date.' }),
   overdue: queryBool.optional().openapi({ description: 'true: the due date has passed. false: it has not, or there is none.' }),
   sort: z.enum(SORTS).default('-date_added').openapi({ description: 'Prefix with - for descending.' }),
+  cursor: z.string().max(500).optional().openapi({ description: CURSOR_PARAM_DESCRIPTION }),
 });
 const LIST_PARAMS = Object.keys(ListQuery.shape);
 
@@ -100,14 +101,30 @@ export function registerKevRoutes(v1: OpenAPIHono<ApiEnv>) {
   v1.openapi(listRoute, async c => {
     const q = c.req.valid('query');
     const page = { page: q.page, page_size: q.page_size };
-    if (pageTooDeep(page)) return badRequest(c, `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results.`, 'page') as any;
+    // cursor walks every entry in CVE id order (WHA-67); page and sort do not apply.
+    let walk: { after: string | null; fk: string } | null = null;
+    if (q.cursor !== undefined) {
+      const read = readWalkCursor(q.cursor, 'kev', q);
+      if ('error' in read) return badRequest(c, read.error, 'cursor') as any;
+      walk = read;
+    } else if (pageTooDeep(page)) {
+      return badRequest(c, `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results. Page with cursor=start to see every result.`, 'page') as any;
+    }
     const db = getDb();
     const where = filters(q);
     const whereSql = where.length ? sql`WHERE ${sql.join(where, sql` AND `)}` : sql``;
+    const rowWhere = walk?.after ? [...where, sql`k.cve_id > ${walk.after}`] : where;
+    const rowWhereSql = rowWhere.length ? sql`WHERE ${sql.join(rowWhere, sql` AND `)}` : sql``;
     const [{ rows }, { rows: counted }] = await Promise.all([
-      db.execute(sql`SELECT ${COLUMNS} FROM ${FROM} ${whereSql} ORDER BY ${orderBy(q.sort)} LIMIT ${q.page_size} OFFSET ${offsetOf(page)}`),
+      walk
+        ? db.execute(sql`SELECT ${COLUMNS} FROM ${FROM} ${rowWhereSql} ORDER BY k.cve_id LIMIT ${q.page_size + 1}`)
+        : db.execute(sql`SELECT ${COLUMNS} FROM ${FROM} ${whereSql} ORDER BY ${orderBy(q.sort)} LIMIT ${q.page_size} OFFSET ${offsetOf(page)}`),
       db.execute(sql`SELECT count(*)::int AS n FROM known_exploited_vulnerabilities k ${whereSql}`),
     ]);
+    if (walk) {
+      c.header('Cache-Control', 'no-store');
+      return c.json(walkEnvelope(c, 'kev', walk.fk, q.page_size, LIST_PARAMS, Number(counted[0].n), rows.map(serializeKevItem), item => item.cve_id), 200);
+    }
     c.header('Cache-Control', 'private, max-age=300');
     return c.json(listEnvelope(c, page, LIST_PARAMS, Number(counted[0].n), rows.map(serializeKevItem)), 200);
   }, (result, c) => {
