@@ -855,6 +855,8 @@ function getPrivilegedRouteFailure(
 }
 
 const MAX_LIST_LIMIT = 100;
+// CDN caching for the public CVE and KEV lists, which every visit to those pages requests.
+const LIST_CACHE = 'public, s-maxage=300, stale-while-revalidate=3600';
 const MAX_STATS_DAYS = 366;
 
 function parseBoundedInt(value: unknown, fallback: number, max: number): number {
@@ -3561,6 +3563,9 @@ async function handleVulnerabilitiesEndpoints(req: VercelRequest, res: VercelRes
 
     console.log(`Found ${vulnerabilities.length} vulnerabilities`);
 
+    // Public data that changes a few times a day. Each uncached request wakes the Neon compute and
+    // counts every CVE, so the CDN serves repeats for 5 minutes (and stale copies while it refreshes).
+    res.setHeader('Cache-Control', LIST_CACHE);
     res.json({
       vulnerabilities,
       pagination: {
@@ -5361,6 +5366,8 @@ async function handleKevEndpoints(req: VercelRequest, res: VercelResponse, actio
 
       const total = await storage.countKnownExploitedVulnerabilities({ vendorProject, knownRansomwareCampaignUse });
 
+      // KEV changes once a day; repeats come from the CDN instead of waking the database.
+      res.setHeader('Cache-Control', LIST_CACHE);
       return res.json({
         data: kevs,
         page,
@@ -5378,6 +5385,7 @@ async function handleKevEndpoints(req: VercelRequest, res: VercelResponse, actio
   if ((pathname === '/api/kev/vendors' || pathname === '/api/kev/vendors/') && method === 'GET') {
     try {
       const vendors = await storage.getKevVendors();
+      res.setHeader('Cache-Control', LIST_CACHE);
       return res.json(vendors);
     } catch (error) {
       console.error('Error fetching KEV vendors:', error);
