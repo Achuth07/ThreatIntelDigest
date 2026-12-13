@@ -75,6 +75,13 @@ export const ENDPOINTS: EndpointSummary[] = [
     "tag": "Account"
   },
   {
+    "operationId": "getApiUsage",
+    "method": "GET",
+    "path": "/account/api-usage",
+    "summary": "Your API usage",
+    "tag": "Account"
+  },
+  {
     "operationId": "listCves",
     "method": "GET",
     "path": "/cves",

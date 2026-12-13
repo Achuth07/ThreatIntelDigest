@@ -70,3 +70,9 @@ A `503 unavailable` means we could not check your limits at that moment, so the 
 - Filter on the server (`kev=true`, `severity=critical`, `vendor=...`) instead of downloading everything and filtering yourself.
 - To keep a copy of the data, walk it once with a cursor and then poll [`/changes`](/docs/sync) every hour or so. That costs a handful of requests a day.
 - Cache responses. CVE records change at most a few times a day.
+
+## Seeing your usage
+
+Settings shows requests per day for the last 30 days, per key and per endpoint group, and where you stand against each limit right now. Usage counts requests made with your API keys, by UTC day, and is kept for 13 months. We record only the endpoint group and the response status, never paths, query strings or request bodies.
+
+An administrator can suspend a key that is causing problems. A suspended key is refused with `401` like a revoked one, and shows as suspended in Settings until the suspension is lifted.

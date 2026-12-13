@@ -24,6 +24,7 @@ export interface ApiKeySummary {
   createdAt: string;
   lastUsedAt: string | null;
   expiresAt: string | null;
+  suspendedAt: string | null;
 }
 
 export interface KeyOwner { keyId: string; userId: number; email: string; scopes: Scope[] }
@@ -56,6 +57,7 @@ const toSummary = (row: any): ApiKeySummary => ({
   createdAt: new Date(row.created_at).toISOString(),
   lastUsedAt: row.last_used_at ? new Date(row.last_used_at).toISOString() : null,
   expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+  suspendedAt: row.suspended_at ? new Date(row.suspended_at).toISOString() : null,
 });
 
 export class KeyLimitError extends Error {}
@@ -85,14 +87,14 @@ export async function createKey(db: Executor, userId: number, input: { name: str
     INSERT INTO api_keys (key_id, secret_hash, user_id, name, scopes, expires_at)
     VALUES (${keyId}, ${secretHash}, ${userId}, ${input.name.trim()}, ${JSON.stringify(scopes)}::jsonb,
             ${input.expiresInDays ? sql`now() + make_interval(days => ${input.expiresInDays})` : sql`NULL`})
-    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at
+    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at
   `);
   return { key, summary: toSummary(rows[0]) };
 }
 
 export async function listKeys(db: Executor, userId: number): Promise<ApiKeySummary[]> {
   const { rows } = await db.execute(sql`
-    SELECT id, key_id, name, scopes, created_at, last_used_at, expires_at FROM api_keys
+    SELECT id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at FROM api_keys
     WHERE user_id = ${userId} AND revoked_at IS NULL
     ORDER BY created_at DESC
   `);
@@ -114,7 +116,7 @@ export async function renameKey(db: Executor, userId: number, id: string, name: 
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { rows } = await db.execute(sql`
     UPDATE api_keys SET name = ${name.trim()} WHERE id = ${id}::uuid AND user_id = ${userId} AND revoked_at IS NULL
-    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at
+    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at
   `);
   return rows[0] ? toSummary(rows[0]) : null;
 }
@@ -126,7 +128,9 @@ export async function lookupKey(db: Executor, value: string): Promise<KeyOwner |
   const { rows } = await db.execute(sql`
     SELECT k.key_id, k.secret_hash, k.user_id, k.scopes, u.email, (k.last_used_at IS NULL OR k.last_used_at < now() - interval '5 minutes') AS stale
     FROM api_keys k JOIN users u ON u.id = k.user_id
-    WHERE k.key_id = ${parsed.keyId} AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())
+    WHERE k.key_id = ${parsed.keyId} AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())
+      -- An admin can suspend a key or a whole user (WHA-47); both are refused like a revoked key.
+      AND NOT EXISTS (SELECT 1 FROM api_user_suspensions s WHERE s.user_id = k.user_id)
   `);
   const row = rows[0];
   if (!row) return null;

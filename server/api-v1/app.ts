@@ -16,10 +16,22 @@ import { registerChangeRoutes } from './routes/changes.js';
 import { errorBody } from './lib/responses.js';
 import { specJson } from './openapi.js';
 import { ADMIN_LIMITS, IP_LIMITS, hashIp, hit, pruneOldWindows, rateLimitHeaders } from './rate-limit.js';
+import { pruneOldUsage, recordUsage } from './usage.js';
+import { registerAccountUsageRoutes } from './routes/account-usage.js';
+import { registerAdminRoutes } from './routes/admin.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
 function clientIp(c: Context): string {
   return c.req.header('x-real-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+}
+
+// Runs work after the response is sent where the platform allows it (api/v1.ts passes a
+// waitUntil), and inline otherwise, as in tests, so nothing is lost.
+async function afterResponse(c: Context, task: Promise<unknown>): Promise<void> {
+  let ctx: { waitUntil(promise: Promise<unknown>): void } | undefined;
+  try { ctx = c.executionCtx; } catch { ctx = undefined; }
+  if (ctx) ctx.waitUntil(task);
+  else await task;
 }
 
 // The public v1 API (WHA-38): its own Vercel function (api/v1.ts), separate from the action-based
@@ -37,6 +49,7 @@ export function createV1() {
   const v1 = new OpenAPIHono<ApiEnv>();
   v1.openapi(pingRoute, pingHandler);
   registerAccountKeyRoutes(v1);
+  registerAccountUsageRoutes(v1);
   registerCveRoutes(v1);
   registerKevRoutes(v1);
   registerThreatActorRoutes(v1);
@@ -48,7 +61,19 @@ export function createV1() {
     c.header('Cache-Control', 'public, max-age=300, s-maxage=3600');
     return c.body(specJson(v1), 200, { 'Content-Type': 'application/json; charset=utf-8' });
   });
+  // Admin-only controls for the admin dashboard. Plain routes, so they stay out of the public spec.
+  registerAdminRoutes(v1);
   return v1;
+}
+
+// Counts a request against its API key (WHA-47). Requests made with the site's session token are
+// not counted: they come from Settings and the admin dashboard, not from integrations.
+async function countUsage(c: Context<ApiEnv>, status: number): Promise<void> {
+  const admin = c.get('admin');
+  if (admin?.via !== 'key' || !admin.keyId) return;
+  const task = recordUsage(getDb(), { keyId: admin.keyId, userId: admin.userId, path: c.req.path, status })
+    .catch(error => console.error(`[api-v1] ${c.get('requestId')} usage not recorded`, error));
+  await afterResponse(c, task);
 }
 
 export function createApp() {
@@ -97,15 +122,20 @@ export function createApp() {
       const all = [...ipResults, ...adminResults];
       send(rateLimitHeaders(all));
       if (all.some(r => r.exceeded)) {
-        return c.json(errorBody(c, 'rate_limited', 'Too many requests. Wait for the time in Retry-After.'), 429);
+        const limited = c.json(errorBody(c, 'rate_limited', 'Too many requests. Wait for the time in Retry-After.'), 429);
+        await countUsage(c, 429);
+        return limited;
       }
-      if (Math.random() < 0.01) pruneOldWindows(db).catch(error => console.error('[api-v1] rate limit cleanup failed', error));
+      if (Math.random() < 0.01) {
+        Promise.all([pruneOldWindows(db), pruneOldUsage(db)]).catch(error => console.error('[api-v1] counter cleanup failed', error));
+      }
     } catch (error) {
       // Without the counters there is no limit to enforce, so refuse rather than let requests through.
       console.error(`[api-v1] ${c.get('requestId')} access check failed`, error);
       return c.json(errorBody(c, 'unavailable', 'The API is not accepting requests right now.'), 503);
     }
     await next();
+    await countUsage(c, c.res.status);
   });
 
   // api.whatcyber.com/v1/... in production; /api/v1/... on the main domain and in previews.

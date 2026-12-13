@@ -135,6 +135,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "suspended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Set while an administrator has suspended the key. A suspended key is refused until the suspension is lifted."
           }
         },
         "required": [
@@ -144,7 +152,8 @@
           "scopes",
           "created_at",
           "last_used_at",
-          "expires_at"
+          "expires_at",
+          "suspended_at"
         ]
       },
       "Error": {
@@ -192,6 +201,172 @@
         "required": [
           "key",
           "api_key"
+        ]
+      },
+      "ApiUsage": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "example": "2026-12-13"
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "errors": {
+                  "type": "integer",
+                  "description": "4xx and 5xx responses, not counting 429."
+                },
+                "rate_limited": {
+                  "type": "integer",
+                  "description": "429 responses."
+                }
+              },
+              "required": [
+                "date",
+                "requests",
+                "errors",
+                "rate_limited"
+              ]
+            },
+            "description": "One entry per UTC day, oldest first, including days with no requests."
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "requests": {
+                "type": "integer"
+              },
+              "errors": {
+                "type": "integer",
+                "description": "4xx and 5xx responses, not counting 429."
+              },
+              "rate_limited": {
+                "type": "integer",
+                "description": "429 responses."
+              }
+            },
+            "required": [
+              "requests",
+              "errors",
+              "rate_limited"
+            ]
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requests": {
+                  "type": "integer"
+                },
+                "errors": {
+                  "type": "integer",
+                  "description": "4xx and 5xx responses, not counting 429."
+                },
+                "rate_limited": {
+                  "type": "integer",
+                  "description": "429 responses."
+                }
+              },
+              "required": [
+                "key_id",
+                "name",
+                "requests",
+                "errors",
+                "rate_limited"
+              ]
+            },
+            "description": "Keys used in the period, busiest first. name is null for a key that no longer exists."
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "route_group": {
+                  "type": "string",
+                  "enum": [
+                    "cves",
+                    "kev",
+                    "vendors",
+                    "threat-actors",
+                    "news",
+                    "changes",
+                    "sources",
+                    "account",
+                    "ping",
+                    "other"
+                  ]
+                },
+                "requests": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "route_group",
+                "requests"
+              ]
+            }
+          },
+          "quota": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "day"
+                },
+                "limit": {
+                  "type": "integer"
+                },
+                "window_seconds": {
+                  "type": "integer"
+                },
+                "used": {
+                  "type": "integer"
+                },
+                "remaining": {
+                  "type": "integer"
+                },
+                "resets_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "name",
+                "limit",
+                "window_seconds",
+                "used",
+                "remaining",
+                "resets_at"
+              ]
+            },
+            "description": "Where the account stands against each rate limit now. Counts every request, including those not made with a key."
+          }
+        },
+        "required": [
+          "days",
+          "totals",
+          "keys",
+          "routes",
+          "quota"
         ]
       },
       "CvssScore": {
@@ -2346,7 +2521,8 @@
                       ],
                       "created_at": "2026-12-01T09:30:00.000Z",
                       "last_used_at": "2026-12-13T08:12:44.000Z",
-                      "expires_at": null
+                      "expires_at": null,
+                      "suspended_at": null
                     }
                   ],
                   "max_active_keys": 5,
@@ -2531,7 +2707,8 @@
                     ],
                     "created_at": "2026-12-01T09:30:00.000Z",
                     "last_used_at": null,
-                    "expires_at": null
+                    "expires_at": null,
+                    "suspended_at": null
                   }
                 }
               }
@@ -2775,7 +2952,8 @@
                   ],
                   "created_at": "2026-12-01T09:30:00.000Z",
                   "last_used_at": "2026-12-13T08:12:44.000Z",
-                  "expires_at": null
+                  "expires_at": null,
+                  "suspended_at": null
                 }
               }
             },
@@ -3108,6 +3286,248 @@
           }
         },
         "operationId": "revokeApiKey",
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/account/api-usage": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Your API usage",
+        "description": "Requests made with your API keys per UTC day, per key and per endpoint group, and where you stand against your rate limits now. Usage is kept for 13 months.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
+              "description": "Days to include, ending today (UTC).",
+              "example": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your usage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiUsage"
+                },
+                "example": {
+                  "days": [
+                    {
+                      "date": "2026-12-11",
+                      "requests": 412,
+                      "errors": 3,
+                      "rate_limited": 0
+                    },
+                    {
+                      "date": "2026-12-12",
+                      "requests": 388,
+                      "errors": 1,
+                      "rate_limited": 2
+                    },
+                    {
+                      "date": "2026-12-13",
+                      "requests": 157,
+                      "errors": 0,
+                      "rate_limited": 0
+                    }
+                  ],
+                  "totals": {
+                    "requests": 957,
+                    "errors": 4,
+                    "rate_limited": 2
+                  },
+                  "keys": [
+                    {
+                      "key_id": "Ab3dEf6hJk9mNp2q",
+                      "name": "Splunk integration",
+                      "requests": 957,
+                      "errors": 4,
+                      "rate_limited": 2
+                    }
+                  ],
+                  "routes": [
+                    {
+                      "route_group": "changes",
+                      "requests": 610
+                    },
+                    {
+                      "route_group": "cves",
+                      "requests": 347
+                    }
+                  ],
+                  "quota": [
+                    {
+                      "name": "minute",
+                      "limit": 60,
+                      "window_seconds": 60,
+                      "used": 4,
+                      "remaining": 56,
+                      "resets_at": "2026-12-13T08:01:00.000Z"
+                    },
+                    {
+                      "name": "day",
+                      "limit": 1000,
+                      "window_seconds": 86400,
+                      "used": 157,
+                      "remaining": 843,
+                      "resets_at": "2026-12-14T00:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "The request is not valid.",
+                    "details": {
+                      "fields": [
+                        {
+                          "field": "page_size",
+                          "message": "Number must be less than or equal to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "invalid_token",
+                    "message": "The API key or token is invalid, revoked or expired."
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "403": {
+            "description": "Needs a session token, not an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "session_required",
+                    "message": "Manage keys from Settings while signed in. API keys cannot manage keys."
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "getApiUsage",
         "security": [
           {
             "sessionToken": []
