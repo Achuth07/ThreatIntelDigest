@@ -1,7 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { getDb } from '../../db.js';
-import { MAX_ACTIVE_KEYS, READ_SCOPES, KeyLimitError, createKey, listKeys, revokeKey, type ApiKeySummary } from '../api-keys.js';
+import { KEY_ELIGIBILITY_MESSAGE, MAX_ACTIVE_KEYS, READ_SCOPES, KeyLimitError, canCreateKeys, createKey, listKeys, revokeKey, type ApiKeySummary } from '../api-keys.js';
 import { ErrorSchema, errorBody, validationDetails } from '../lib/responses.js';
 import type { ApiEnv } from '../app.js';
 
@@ -44,12 +44,18 @@ const errors = { 401: json(ErrorSchema, 'Not signed in'), 403: json(ErrorSchema,
 
 const listRoute = createRoute({
   method: 'get', path: '/account/keys', tags: ['Account'], summary: 'List your active API keys',
-  responses: { 200: json(z.object({ keys: z.array(KeySummary), max_active_keys: z.number() }), 'Your active keys'), ...errors },
+  responses: { 200: json(z.object({
+    keys: z.array(KeySummary),
+    max_active_keys: z.number(),
+    can_create_keys: z.boolean().openapi({ description: 'false while the account cannot create keys; create_blocked_reason says why.' }),
+    create_blocked_reason: z.string().nullable(),
+  }), 'Your active keys'), ...errors },
 });
 const createKeyRoute = createRoute({
   method: 'post', path: '/account/keys', tags: ['Account'], summary: 'Create an API key',
   request: { body: { content: { 'application/json': { schema: CreateKeyBody } }, required: true } },
   responses: { 201: json(CreatedKey, 'The new key, shown once'), 400: json(ErrorSchema, 'Invalid request'), 409: json(ErrorSchema, 'Too many active keys'), ...errors },
+  // 403 verification_required: the account is not verified (WHA-44).
 });
 const revokeRoute = createRoute({
   method: 'delete', path: '/account/keys/{id}', tags: ['Account'], summary: 'Revoke an API key',
@@ -66,14 +72,22 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
   v1.openapi(listRoute, async c => {
     const denied = requireSession(c); if (denied) return denied as any;
     c.header('Cache-Control', 'no-store');
-    const keys = await listKeys(getDb(), c.get('admin').userId);
-    return c.json({ keys: keys.map(serialize), max_active_keys: MAX_ACTIVE_KEYS }, 200);
+    const [keys, eligible] = await Promise.all([listKeys(getDb(), c.get('admin').userId), canCreateKeys(getDb(), c.get('admin').userId)]);
+    return c.json({
+      keys: keys.map(serialize),
+      max_active_keys: MAX_ACTIVE_KEYS,
+      can_create_keys: eligible,
+      create_blocked_reason: eligible ? null : KEY_ELIGIBILITY_MESSAGE,
+    }, 200);
   });
 
   v1.openapi(createKeyRoute, async c => {
     const denied = requireSession(c); if (denied) return denied as any;
     c.header('Cache-Control', 'no-store');
     const body = c.req.valid('json');
+    if (!(await canCreateKeys(getDb(), c.get('admin').userId))) {
+      return c.json(errorBody(c, 'verification_required', KEY_ELIGIBILITY_MESSAGE), 403);
+    }
     try {
       const { key, summary } = await createKey(getDb(), c.get('admin').userId, { name: body.name, scopes: body.scopes, expiresInDays: body.expires_in_days });
       console.log(`[api-v1] key ${summary.keyId} created for user ${c.get('admin').userId}`);

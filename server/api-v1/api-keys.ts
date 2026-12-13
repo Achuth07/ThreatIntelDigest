@@ -60,6 +60,17 @@ const toSummary = (row: any): ApiKeySummary => ({
 
 export class KeyLimitError extends Error {}
 
+// Only accounts with a verified address may create keys (WHA-44). Email sign-up currently marks
+// accounts verified without sending anything (WHA-36), so email_verified cannot be trusted. Until
+// verification emails work again, only Google sign-in accounts qualify: Google has verified the
+// address. When WHA-36 lands, accept email accounts verified through the link as well.
+export const KEY_ELIGIBILITY_MESSAGE = 'API keys need an account that signs in with Google for now, because email sign-ups are not verified yet. Sign in with Google using the same address to create keys.';
+
+export async function canCreateKeys(db: Executor, userId: number): Promise<boolean> {
+  const { rows } = await db.execute(sql`SELECT google_id IS NOT NULL AS google FROM users WHERE id = ${userId}`);
+  return rows[0]?.google === true;
+}
+
 // Creates a key and returns it once, in full. Only the summary can be read back later.
 export async function createKey(db: Executor, userId: number, input: { name: string; scopes?: Scope[]; expiresInDays?: number | null }): Promise<{ key: string; summary: ApiKeySummary }> {
   const { rows: active } = await db.execute(sql`

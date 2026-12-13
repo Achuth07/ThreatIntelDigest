@@ -16,6 +16,18 @@ export const SITE_LIMITS: Limit[] = [
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
+// Email sign-ups get a much tighter limit on top (WHA-44): enough for a household or an office,
+// too few to mass-create throwaway accounts.
+export const SIGNUP_LIMITS: Limit[] = [
+  { name: 'signup-ip-hour', max: 5, windowSeconds: 3600 },
+  { name: 'signup-ip-day', max: 20, windowSeconds: 86_400 },
+];
+
+export function limitsFor(pathname: string, method: string | undefined): Limit[] {
+  const isSignup = method === 'POST' && /^\/api\/auth\/email\/register\/?$/.test(pathname);
+  return isSignup ? [...SITE_LIMITS, ...SIGNUP_LIMITS] : SITE_LIMITS;
+}
+
 // Requests that are never counted: CORS preflights, scheduled jobs (they carry CRON_SECRET and
 // are checked separately), feeds or sitemaps that crawlers and feed readers poll, and routes that
 // never use the database. Counting those would write to Postgres for nothing and wake the Neon
@@ -48,13 +60,16 @@ export type SiteLimitResult = { blocked: false } | { blocked: true; retryAfter: 
 // request is let through: the site staying up matters more than throttling (the v1 API, which
 // sells quotas, fails closed instead).
 // db may be a function, so that failing to open the connection is also caught and allowed.
-export async function checkSiteRateLimit(dbOrGetDb: Executor | (() => Executor), ip: string): Promise<SiteLimitResult> {
+export async function checkSiteRateLimit(dbOrGetDb: Executor | (() => Executor), ip: string, limits: Limit[] = SITE_LIMITS): Promise<SiteLimitResult> {
   try {
     const db = typeof dbOrGetDb === 'function' ? dbOrGetDb() : dbOrGetDb;
-    const results = await hit(db, `ip:${hashIp(ip)}`, SITE_LIMITS);
+    const results = await hit(db, `ip:${hashIp(ip)}`, limits);
     if (Math.random() < 0.005) pruneOldWindows(db).catch(error => console.error('[site-rate-limit] cleanup failed', error));
     const blocked = results.filter(r => r.exceeded);
     if (blocked.length === 0) return { blocked: false };
+    // Sign-up floods are worth seeing in the logs (no raw IP: the bucket uses its hash).
+    const signup = blocked.find(r => r.limit.name.startsWith('signup-'));
+    if (signup) console.warn(`[site-rate-limit] sign-up limit ${signup.limit.name} reached (${signup.hits} attempts)`);
     return { blocked: true, retryAfter: Math.max(...blocked.map(r => r.resetSeconds)) };
   } catch (error) {
     console.error('[site-rate-limit] counters unavailable, allowing request', error);

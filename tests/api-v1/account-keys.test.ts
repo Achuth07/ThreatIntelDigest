@@ -72,4 +72,24 @@ describe('/v1/account/keys', () => {
     const res = await call('/v1/account/keys/123', { method: 'DELETE', token: token() });
     expect(res.status).toBe(404);
   });
+
+  it('lists can_create_keys as true for a Google sign-in account', async () => {
+    const body = await expectContract(await call('/v1/account/keys', { token: token() }), 'GET', '/account/keys');
+    expect(body).toMatchObject({ can_create_keys: true, create_blocked_reason: null });
+  });
+
+  it('refuses keys for an account without Google sign-in (WHA-44)', async () => {
+    await testDb.pg.exec(`UPDATE users SET google_id = NULL, password_hash = 'x', email_verified = true WHERE id = 1`);
+    try {
+      const listed = await expectContract(await call('/v1/account/keys', { token: token() }), 'GET', '/account/keys');
+      expect(listed.can_create_keys).toBe(false);
+      expect(listed.create_blocked_reason).toMatch(/Google/);
+      // email_verified is not trusted: it was set without sending anything.
+      const res = await call('/v1/account/keys', { method: 'POST', token: token(), body: { name: 'blocked' } });
+      expect(res.status).toBe(403);
+      expect((await expectContract(res, 'POST', '/account/keys')).error.code).toBe('verification_required');
+    } finally {
+      await testDb.pg.exec(`UPDATE users SET google_id = 'google-test-admin', password_hash = NULL WHERE id = 1`);
+    }
+  });
 });

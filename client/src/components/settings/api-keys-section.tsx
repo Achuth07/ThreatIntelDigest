@@ -63,6 +63,8 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
   const [maxKeys, setMaxKeys] = useState(5);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  // Why this account cannot create keys, if it cannot (WHA-44): set by the server.
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -80,9 +82,10 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number }>('GET');
+      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null }>('GET');
       setKeys(data?.keys ?? []);
       setMaxKeys(data?.max_active_keys ?? 5);
+      setBlockedReason(data?.can_create_keys === false ? data.create_blocked_reason ?? 'This account cannot create API keys yet.' : null);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load your keys.');
     } finally {
@@ -160,12 +163,18 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
           variant="outline"
           className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10"
           onClick={openCreate}
-          disabled={loading || keys.length >= maxKeys}
+          disabled={loading || keys.length >= maxKeys || blockedReason !== null}
         >
           <Plus className="mr-2 h-4 w-4" />
           Create key
         </Button>
       </div>
+
+      {blockedReason && !loading && (
+        <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          {blockedReason}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center gap-2 py-6 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading keys…</div>
