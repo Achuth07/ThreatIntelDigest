@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePageHead, type PageData } from '../../server/services/page-head';
 import { portableTextToHtml } from '../../server/services/portable-text-html';
+import { CARD_COVER, coverImageUrl } from '../../client/src/lib/cover-image';
 
 const span = (text: string, marks: string[] = []) => ({ _type: 'span', text, marks });
 const block = (text: string, extra: object = {}) => ({ _type: 'block', style: 'normal', children: [span(text)], ...extra });
@@ -75,5 +76,26 @@ describe('server copy of the blog and fixed pages', () => {
     expect(head.body).toContain('<h1>A post</h1>');
     expect(head.body).toContain('<p>The text of the post.</p>');
     expect(head.body).toContain('<span class="tag">CVE</span>');
+  });
+});
+
+describe('blog cover images in the server copy', () => {
+  const coverUrl = 'https://cdn.sanity.io/images/x/a.png?w=800&auto=format';
+
+  it('fetches the first cover at once and escapes its address', async () => {
+    const head = await resolvePageHead('/blog', data({ listPosts: async () => [{ slug: 'a', title: 'A "b"', coverUrl }, { slug: 'c', title: 'C', coverUrl: null }] }));
+    expect(head.body?.match(/<img /g)).toHaveLength(1);
+    expect(head.body).toContain('src="https://cdn.sanity.io/images/x/a.png?w=800&amp;auto=format" alt="A &quot;b&quot;" width="800" height="450" fetchpriority="high"');
+  });
+
+  it('asks for the same address as the app, in a modern format', () => {
+    const calls: string[] = [];
+    const builder = {
+      width: (value: number) => (calls.push(`w=${value}`), builder),
+      height: (value: number) => (calls.push(`h=${value}`), builder),
+      auto: (value: 'format') => (calls.push(`auto=${value}`), builder),
+      url: () => calls.join('&'),
+    };
+    expect(coverImageUrl(builder, CARD_COVER)).toBe('w=800&h=450&auto=format');
   });
 });

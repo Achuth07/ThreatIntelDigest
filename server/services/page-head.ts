@@ -74,6 +74,7 @@ export interface PageData {
   getSources(): Promise<{ name: string; url: string }[]>;
   getPost(slug: string): Promise<{
     title: string;
+    coverUrl?: string | null;
     body?: BlogPostBodyData['body'];
     categories?: BlogPostBodyData['categories'];
     seoTitle?: string | null;
