@@ -2,20 +2,16 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { ABOUT } from '@/lib/static-page-content';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { Link } from 'wouter';
 import { Menu, X } from 'lucide-react';
 
 export default function AboutPage() {
+  useSsrHandoff(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
-  const teamMembers = [
-    {
-      name: "Achuth Chandra",
-      role: "Founder & Lead Developer",
-      description: "Cybersecurity expert with a passion for creating innovative solutions to protect digital assets.",
-      image: "/team/achuth.jpg" // Placeholder - you can add actual images later
-    }
-  ];
+  const teamMembers = ABOUT.team;
 
   const navItems = [
     { name: 'Home', href: '/' },
@@ -220,7 +216,7 @@ export default function AboutPage() {
             
             <div className="max-w-7xl mx-auto relative">
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 className="text-center mb-16"
@@ -231,70 +227,46 @@ export default function AboutPage() {
                     WhatCyber
                   </span>
                 </h1>
-                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">
-                  We're on a mission to make cybersecurity accessible and effective for everyone in the digital world.
-                </p>
+                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">{ABOUT.intro}</p>
               </motion.div>
 
               {/* Story Section */}
               <div className="grid lg:grid-cols-2 gap-12 items-center mb-20">
                 <motion.div
-                  initial={{ opacity: 0, x: -30 }}
+                  initial={false}
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.8 }}
                   viewport={{ once: true }}
                 >
                   <h2 className="text-3xl font-bold text-white mb-6">Our Story</h2>
                   <div className="space-y-4 text-[#ccc]">
-                    <p>
-                      WhatCyber was born from a simple idea: cybersecurity shouldn't be complex or intimidating. 
-                      In a world where digital threats are constantly evolving, we believe that staying protected 
-                      should be straightforward and accessible to everyone.
-                    </p>
-                    <p>
-                      Founded by cybersecurity professionals who have seen firsthand how confusing and overwhelming 
-                      security tools can be, we set out to create a platform that cuts through the noise and delivers 
-                      clear, actionable insights.
-                    </p>
-                    <p>
-                      Today, WhatCyber serves as a trusted cybersecurity news aggregator, helping individuals and 
-                      businesses stay informed about the latest threats and vulnerabilities without the technical jargon.
-                    </p>
+                    {ABOUT.story.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
                   </div>
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, x: 30 }}
+                  initial={false}
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.8 }}
                   viewport={{ once: true }}
                   className="bg-white/5 backdrop-blur-lg p-8 rounded-2xl border border-white/10"
                 >
                   <h3 className="text-xl font-bold text-white mb-4">Our Mission</h3>
-                  <p className="text-[#ccc] mb-6">
-                    To empower individuals and organizations with the knowledge and tools they need to navigate 
-                    the digital landscape safely and confidently.
-                  </p>
+                  <p className="text-[#ccc] mb-6">{ABOUT.mission}</p>
                   <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 bg-[#00ff88] rounded-full mt-2 flex-shrink-0"></div>
-                      <p className="text-[#888]">Demystify cybersecurity for everyone</p>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 bg-[#00ff88] rounded-full mt-2 flex-shrink-0"></div>
-                      <p className="text-[#888]">Provide real-time threat intelligence</p>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 bg-[#00ff88] rounded-full mt-2 flex-shrink-0"></div>
-                      <p className="text-[#888]">Make security accessible and actionable</p>
-                    </div>
+                    {ABOUT.missionPoints.map((point) => (
+                      <div key={point} className="flex items-start gap-3">
+                        <div className="w-2 h-2 bg-[#00ff88] rounded-full mt-2 flex-shrink-0"></div>
+                        <p className="text-[#888]">{point}</p>
+                      </div>
+                    ))}
                   </div>
                 </motion.div>
               </div>
 
               {/* Values Section */}
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 viewport={{ once: true }}
@@ -302,20 +274,7 @@ export default function AboutPage() {
               >
                 <h2 className="text-3xl font-bold text-white text-center mb-12">Our Values</h2>
                 <div className="grid md:grid-cols-3 gap-8">
-                  {[
-                    {
-                      title: "Transparency",
-                      description: "We believe in clear communication without technical jargon or hidden agendas."
-                    },
-                    {
-                      title: "Innovation",
-                      description: "Constantly evolving to stay ahead of emerging threats and technologies."
-                    },
-                    {
-                      title: "Accessibility",
-                      description: "Making cybersecurity understandable and achievable for everyone."
-                    }
-                  ].map((value, index) => (
+                  {ABOUT.values.map((value, index) => (
                     <div 
                       key={index}
                       className="bg-white/5 backdrop-blur-lg p-6 rounded-2xl border border-white/10 hover:border-[#00d4ff] transition-all duration-300"
@@ -329,7 +288,7 @@ export default function AboutPage() {
 
               {/* Our Curation & Sources Section */}
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 viewport={{ once: true }}
@@ -343,9 +302,7 @@ export default function AboutPage() {
                     Committed to Transparency
                   </h3>
                   <p className="text-[#ccc] text-lg leading-relaxed mb-6">
-                    Our goal is to provide a high-quality, trustworthy feed. We believe in 
-                    transparency, which is why we proudly share the full list of authoritative 
-                    sources we aggregate from.
+                    {ABOUT.curation}
                   </p>
                   {/* This is the new Wouter Link */}
                   <Link 
@@ -359,7 +316,7 @@ export default function AboutPage() {
 
               {/* Team Section */}
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 viewport={{ once: true }}

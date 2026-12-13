@@ -30,7 +30,7 @@ import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../cli
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -68,8 +68,14 @@ export interface PageData {
   getActorsPage(page: number, pageSize: number): Promise<ActorsHubData>;
   /** The newest CVEs and the total count. */
   getLatestCves(limit: number): Promise<CveHubData>;
+  /** Blog posts, newest first. */
+  listPosts(): Promise<BlogListItem[]>;
+  /** The news sources everyone's feed draws on. */
+  getSources(): Promise<{ name: string; url: string }[]>;
   getPost(slug: string): Promise<{
     title: string;
+    body?: BlogPostBodyData['body'];
+    categories?: BlogPostBodyData['categories'];
     seoTitle?: string | null;
     seoDescription?: string | null;
     excerpt?: string | null;
@@ -144,6 +150,20 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       body = renderActorsHubBody(await data.getActorsPage(Number.isFinite(requested) && requested > 1 ? requested : 1, ACTORS_PAGE_SIZE));
     } else if (pathname === '/feeds') {
       body = renderFeedsBody();
+    } else if (pathname === '/about') {
+      body = renderAboutBody();
+    } else if (pathname === '/contact') {
+      body = renderContactBody();
+    } else if (pathname === '/privacy') {
+      body = renderPrivacyBody();
+    } else if (pathname === '/terms') {
+      body = renderTermsBody();
+    } else if (pathname === '/sources') {
+      body = renderSourcesBody(await data.getSources());
+    } else if (pathname === '/blog') {
+      // The page's tags do not come from the CMS, so they are kept when it cannot be reached.
+      const posts = await data.listPosts().catch(() => null);
+      if (posts) body = renderBlogIndexBody(posts);
     } else if (pathname === '/ransomware-groups') {
       body = renderRansomwareHubBody(await data.getRansomwareHub());
     } else if (pathname === '/cve') {
@@ -445,6 +465,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       canonical: canonicalFor(pathname),
       type: 'article',
       image: post.imageUrl || undefined,
+      body: renderBlogPostBody(post),
       jsonLd: blogPostJsonLd({
         slug: id,
         title: post.seoTitle || post.title,

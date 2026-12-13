@@ -4,6 +4,8 @@ import { Link, useLocation } from 'wouter';
 import { Mail, Menu, X, Send } from 'lucide-react';
 import { SEO } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { CONTACT_INTRO } from '@/lib/static-page-content';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 
 interface FormData {
   name: string;
@@ -13,6 +15,7 @@ interface FormData {
 }
 
 export default function Contact() {
+  useSsrHandoff(true);
   const [formData, setFormData] = useState<FormData>({
     name: '',
     email: '',
@@ -247,7 +250,7 @@ export default function Contact() {
 
             <div className="max-w-7xl mx-auto relative">
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 className="text-center mb-16"
@@ -258,15 +261,13 @@ export default function Contact() {
                     Touch
                   </span>
                 </h1>
-                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">
-                  Have questions or feedback? We'd love to hear from you. Reach out and we'll get back to you as soon as possible.
-                </p>
+                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">{CONTACT_INTRO}</p>
               </motion.div>
 
               <div className="grid lg:grid-cols-2 gap-12">
                 {/* Contact Information */}
                 <motion.div
-                  initial={{ opacity: 0, x: -30 }}
+                  initial={false}
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.8 }}
                   viewport={{ once: true }}
@@ -319,7 +320,7 @@ export default function Contact() {
 
                 {/* Contact Form */}
                 <motion.div
-                  initial={{ opacity: 0, x: 30 }}
+                  initial={false}
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.8 }}
                   viewport={{ once: true }}

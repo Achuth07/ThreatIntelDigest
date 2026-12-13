@@ -5,6 +5,7 @@ import { blogPostJsonLd } from '@/lib/jsonld';
 import { client, urlFor } from '@/lib/sanity';
 import { Header } from '@/components/header';
 import { SEO } from '@/components/seo';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { PortableText } from '@portabletext/react';
 import { Calendar, User, ChevronLeft, Clock, CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -113,6 +114,7 @@ export default function BlogPost() {
     const [post, setPost] = useState<PostDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    useSsrHandoff(!loading);
 
     useEffect(() => {
         if (!params?.slug) return;
