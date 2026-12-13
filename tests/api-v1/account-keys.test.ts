@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { useTestDb } from '../helpers/db.js';
 import { apiKey, call, sessionToken } from '../helpers/request.js';
 import { expectContract } from '../helpers/contract.js';
+import { OTHER_USER } from '../helpers/seed.js';
 
 const testDb = useTestDb();
 const token = () => sessionToken();
@@ -92,4 +93,34 @@ describe('/v1/account/keys', () => {
       await testDb.pg.exec(`UPDATE users SET google_id = 'google-test-admin', password_hash = NULL WHERE id = 1`);
     }
   });
+
+  it('renames a key (PATCH) and leaves its secret working', async () => {
+    await testDb.pg.exec('DELETE FROM api_keys');
+    const created = await expectContract(await call('/v1/account/keys', { method: 'POST', token: token(), body: { name: 'old name' } }), 'POST', '/account/keys');
+    const res = await call(`/v1/account/keys/${created.api_key.id}`, { method: 'PATCH', token: token(), body: { name: '  New name ' } });
+    expect(res.status).toBe(200);
+    expect((await expectContract(res, 'PATCH', '/account/keys/{id}')).name).toBe('New name');
+    expect((await call('/v1/cves', { key: created.key })).status).toBe(200);
+    const bad = await call(`/v1/account/keys/${created.api_key.id}`, { method: 'PATCH', token: token(), body: { name: '' } });
+    expect(bad.status).toBe(400);
+    await expectContract(bad, 'PATCH', '/account/keys/{id}');
+    expect((await call('/v1/account/keys/not-a-uuid', { method: 'PATCH', token: token(), body: { name: 'x' } })).status).toBe(404);
+  });
+
+  it("returns 404 for another user's key on rename and revoke (WHA-46)", async () => {
+    // A key that belongs to someone else. Only the admin can call these routes today, so the
+    // admin's session stands in for any signed-in user.
+    await testDb.pg.exec('DELETE FROM api_keys');
+    const { createKey } = await import('../../server/api-v1/api-keys.js');
+    const { summary } = await createKey(testDb.db as any, OTHER_USER.id, { name: 'not yours' });
+    const rename = await call(`/v1/account/keys/${summary.id}`, { method: 'PATCH', token: token(), body: { name: 'mine now' } });
+    expect(rename.status).toBe(404);
+    const revoke = await call(`/v1/account/keys/${summary.id}`, { method: 'DELETE', token: token() });
+    expect(revoke.status).toBe(404);
+    const listed = await expectContract(await call('/v1/account/keys', { token: token() }), 'GET', '/account/keys');
+    expect(listed.keys.map((k: any) => k.id)).not.toContain(summary.id);
+    const { rows } = await testDb.pg.query<{ name: string; revoked: boolean }>(`SELECT name, revoked_at IS NOT NULL AS revoked FROM api_keys WHERE id = $1`, [summary.id]);
+    expect(rows[0]).toEqual({ name: 'not yours', revoked: false });
+  });
 });
+

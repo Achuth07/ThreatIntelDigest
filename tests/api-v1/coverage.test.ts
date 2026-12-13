@@ -8,6 +8,7 @@ const TESTED = [
   'GET /account/keys',
   'POST /account/keys',
   'DELETE /account/keys/{id}',
+  'PATCH /account/keys/{id}',
   'GET /cves',
   'GET /cves/{id}',
   'GET /kev',

@@ -62,6 +62,29 @@ describe('authentication', () => {
     expect(messages.size).toBe(1);
   });
 
+  it('refuses an expired key with the same message as any other bad key (WHA-45)', async () => {
+    const key = await apiKey();
+    const good = await call('/v1/cves', { key });
+    expect(good.status).toBe(200);
+    await testDb.pg.query(`UPDATE api_keys SET expires_at = now() - interval '1 minute' WHERE key_id = $1`, [key.slice(8, 24)]);
+    const expired = await call('/v1/cves', { key });
+    expect(expired.status).toBe(401);
+    const unknown = await call('/v1/cves', { key: 'wc_live_AAAAAAAAAAAAAAAA.' + 'a'.repeat(43) });
+    expect((await expired.json()).error).toEqual((await unknown.json()).error);
+  });
+
+  it('stops accepting a revoked key on the very next request', async () => {
+    const key = await apiKey();
+    expect((await call('/v1/cves', { key })).status).toBe(200);
+    await testDb.pg.query(`UPDATE api_keys SET revoked_at = now() WHERE key_id = $1`, [key.slice(8, 24)]);
+    expect((await call('/v1/cves', { key })).status).toBe(401);
+  });
+
+  it('refuses a key sent in the query string', async () => {
+    const key = await apiKey();
+    expect((await call(`/v1/cves?api_key=${key}`)).status).toBe(401);
+  });
+
   it('accepts a key as Bearer or X-API-Key', async () => {
     const key = await apiKey();
     expect((await call('/v1/cves', { key })).status).toBe(200);
