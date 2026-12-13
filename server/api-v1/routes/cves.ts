@@ -6,7 +6,7 @@ import { buildPrefixTsQuery } from '../../services/cve-text.js';
 import { BEST_SCORE, BEST_SEVERITY, linkedActors, linkedArticles } from '../lib/cve-sql.js';
 import { requireScope } from '../lib/scopes.js';
 import {
-  ErrorSchema, PageQuery, errorBody, listEnvelope, listSchema, offsetOf, pageTooDeep, validationDetails, MAX_OFFSET,
+  CURSOR_PARAM_DESCRIPTION, ErrorSchema, PageQuery, errorBody, listEnvelope, listSchema, offsetOf, pageTooDeep, readWalkCursor, validationDetails, walkEnvelope, MAX_OFFSET,
 } from '../lib/responses.js';
 import { CveDetailSchema, CveListItemSchema, serializeCveDetail, serializeCveListItem } from '../serializers/cve.js';
 import type { Context } from 'hono';
@@ -38,6 +38,7 @@ export const ListQuery = PageQuery.extend({
   published_before: isoDate.optional(),
   modified_after: isoDate.optional(),
   sort: z.enum(SORTS).default('-published').openapi({ description: 'Prefix with - for descending. CVEs without the value sort last either way.' }),
+  cursor: z.string().max(500).optional().openapi({ description: CURSOR_PARAM_DESCRIPTION }),
 });
 
 // Parameters that next and previous links carry over.
@@ -160,16 +161,26 @@ async function countRows(db: any, from: SQL, whereSql: SQL, unfiltered: boolean)
 export type CveListQuery = z.infer<typeof ListQuery>;
 export async function listCves(c: Context<ApiEnv>, q: CveListQuery, linkParams: readonly string[]): Promise<Response> {
   const page = { page: q.page, page_size: q.page_size };
-  if (pageTooDeep(page)) {
-    return c.json(errorBody(c, 'validation_error', `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results. Narrow the filters to see more.`, { fields: [{ field: 'page', message: 'Too deep' }] }), 400) as any;
+  // cursor walks every match in CVE id order (WHA-67); page and sort do not apply.
+  let walk: { after: string | null; fk: string } | null = null;
+  if (q.cursor !== undefined) {
+    const read = readWalkCursor(q.cursor, 'cves', q);
+    if ('error' in read) return c.json(errorBody(c, 'validation_error', read.error, { fields: [{ field: 'cursor', message: read.error }] }), 400) as any;
+    walk = read;
+  } else if (pageTooDeep(page)) {
+    return c.json(errorBody(c, 'validation_error', `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results. Narrow the filters, or page with cursor=start to see every result.`, { fields: [{ field: 'page', message: 'Too deep' }] }), 400) as any;
   }
   const db = getDb();
   const planned = await plan(db, q);
   if ('error' in planned) return c.json(errorBody(c, 'validation_error', planned.error, { fields: [{ field: planned.field, message: planned.error }] }), 400) as any;
-  if (planned.empty) return c.json(listEnvelope(c, page, linkParams, 0, []), 200);
+  if (planned.empty) return c.json(walk ? walkEnvelope(c, 'cves', walk.fk, q.page_size, linkParams, 0, [], () => '') : listEnvelope(c, page, linkParams, 0, []), 200);
 
-  const offset = offsetOf(page);
-  const limit = q.page_size;
+  const offset = walk ? 0 : offsetOf(page);
+  // A walk asks for one extra row to know whether another page exists.
+  const limit = walk ? q.page_size + 1 : q.page_size;
+  const order = walk ? sql`v.id` : orderBy(q.sort);
+  // The walk's position is not part of the count, which covers every match.
+  const rowFilters = walk?.after ? [...planned.filters, sql`v.id > ${walk.after}`] : planned.filters;
   let rows: any[];
   let from: SQL;
 
@@ -182,9 +193,9 @@ export async function listCves(c: Context<ApiEnv>, q: CveListQuery, linkParams: 
       WITH cand(id) AS MATERIALIZED (${cand})
       SELECT ${LIST_COLUMNS} FROM cand JOIN vulnerabilities v ON v.id = cand.id
       LEFT JOIN cve_scores s ON s.cve_id = v.id LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id
-      ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
+      ${where(rowFilters)} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     `));
-  } else if (q.sort === 'cvss' || q.sort === '-cvss') {
+  } else if (!walk && (q.sort === 'cvss' || q.sort === '-cvss')) {
     // The best score spans two tables, so no single index can order it. CVEs with an NVD 3.x
     // score are ordered by that score's index; the rest (about 9%) are sorted directly.
     const dir = q.sort === '-cvss' ? sql`DESC` : sql`ASC`;
@@ -203,12 +214,16 @@ export async function listCves(c: Context<ApiEnv>, q: CveListQuery, linkParams: 
   } else {
     from = FROM;
     ({ rows } = await db.execute(sql`
-      SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
+      SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(rowFilters)} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}
     `));
   }
 
   const unfiltered = planned.candidates.length === 0 && planned.filters.length === 0;
   const { count, estimated } = await countRows(db, from, where(planned.filters), unfiltered);
+  if (walk) {
+    c.header('Cache-Control', 'no-store');
+    return c.json(walkEnvelope(c, 'cves', walk.fk, q.page_size, linkParams, count, rows.map(serializeCveListItem), item => item.cve_id, estimated), 200);
+  }
   c.header('Cache-Control', 'private, max-age=60');
   return c.json(listEnvelope(c, page, linkParams, count, rows.map(serializeCveListItem), estimated), 200);
 }

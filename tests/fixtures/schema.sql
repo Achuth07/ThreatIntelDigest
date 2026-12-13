@@ -103,6 +103,8 @@ CREATE TABLE "vendors" (
   CONSTRAINT "vendors_pkey" PRIMARY KEY (id),
   CONSTRAINT "vendors_slug_key" UNIQUE (slug)
 );
+CREATE INDEX idx_vendors_display_name_prefix ON vendors USING btree (lower(display_name) text_pattern_ops);
+CREATE INDEX idx_vendors_slug_prefix ON vendors USING btree (slug text_pattern_ops);
 
 CREATE TABLE "products" (
   "id" serial NOT NULL,
@@ -301,3 +303,33 @@ CREATE TABLE "vendor_stats" (
   CONSTRAINT "vendor_stats_pkey" PRIMARY KEY (slug)
 );
 CREATE INDEX idx_vendor_stats_rank ON vendor_stats USING btree (rank);
+
+CREATE TABLE "vendor_cve_counts" (
+  "vendor_id" integer NOT NULL,
+  "cve_count" integer NOT NULL DEFAULT 0,
+  "kev_count" integer NOT NULL DEFAULT 0,
+  "product_count" integer NOT NULL DEFAULT 0,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "vendor_cve_counts_pkey" PRIMARY KEY (vendor_id)
+);
+CREATE INDEX idx_vendor_cve_counts_cves ON vendor_cve_counts USING btree (cve_count DESC);
+
+CREATE TABLE "product_cve_counts" (
+  "product_id" integer NOT NULL,
+  "cve_count" integer NOT NULL DEFAULT 0,
+  "kev_count" integer NOT NULL DEFAULT 0,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "product_cve_counts_pkey" PRIMARY KEY (product_id)
+);
+
+CREATE TABLE "cve_change_events" (
+  "id" text NOT NULL,
+  "cve_id" character varying(32) NOT NULL,
+  "event_name" text NOT NULL,
+  "types" text[] NOT NULL DEFAULT '{}'::text[],
+  "change_types" text[] NOT NULL DEFAULT '{}'::text[],
+  "created_at" timestamp with time zone NOT NULL,
+  CONSTRAINT "cve_change_events_pkey" PRIMARY KEY (id)
+);
+CREATE INDEX idx_cve_change_events_created ON cve_change_events USING btree (created_at, id);
+CREATE INDEX idx_cve_change_events_cve ON cve_change_events USING btree (cve_id);

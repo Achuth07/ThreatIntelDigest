@@ -20,6 +20,7 @@ const TESTED = [
   'GET /news',
   'GET /news/{id}',
   'GET /sources',
+  'GET /changes',
   'GET /vendors',
   'GET /vendors/{name}',
   'GET /vendors/{name}/cves',

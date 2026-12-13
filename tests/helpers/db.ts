@@ -14,7 +14,7 @@ const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'
 
 // Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
 // npm run test:schema has picked them up; remove them from this list then.
-const PENDING_MIGRATIONS = ['017_catalog_counts.sql']
+const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql']
   .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
 
 export async function createTestDb() {
