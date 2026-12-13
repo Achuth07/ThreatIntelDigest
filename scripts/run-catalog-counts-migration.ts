@@ -26,9 +26,9 @@ async function main() {
     console.log(`  done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   }
 
-  const db = drizzle(pool) as any;
-  console.log(`Vendor counts: ${await refreshVendorCounts(db)} rows written`);
-  console.log(`Product counts: ${await refreshProductCounts(db)} rows written`);
+  const catalogDb = drizzle(pool) as any;
+  console.log(`Vendor counts: ${await refreshVendorCounts(catalogDb)} rows written`);
+  console.log(`Product counts: ${await refreshProductCounts(catalogDb)} rows written`);
 
   const { rows } = await pool.query(`
     SELECT i.indexrelname AS name, pg_size_pretty(pg_relation_size(i.indexrelid)) AS size, x.indisvalid AS valid
