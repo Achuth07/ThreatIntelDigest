@@ -58,7 +58,7 @@
     "@radix-ui/react-tooltip": "^1.2.0",
     "@sanity/client": "^7.14.0",
     "@sanity/image-url": "^2.0.2",
-    "@scalar/api-reference-react": "0.9.104",
+    "@scalar/api-reference-react": "0.9.80",
     "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "^4.1.3",
     "@tanstack/react-query": "^5.60.5",
