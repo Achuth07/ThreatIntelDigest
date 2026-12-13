@@ -34,7 +34,7 @@ export const FEED_DOCS: FeedDoc[] = [
     slug: 'critical-cves',
     name: 'Critical CVEs',
     summary: `The ${FEED_SIZE} most recently published CVEs with a CVSS v3 base score of 9.0 or higher, newest first.`,
-    fields: ['cve', 'cvss_v3', 'epss', 'vendors', 'in_kev (whether CISA lists it as exploited)', 'published'],
+    fields: ['cve', 'description (shortened)', 'cvss_v3', 'epss', 'vendors', 'in_kev (whether CISA lists it as exploited)', 'published'],
   },
 ];
 

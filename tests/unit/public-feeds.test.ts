@@ -72,7 +72,15 @@ describe('feed data', () => {
     const without = (await getCriticalCveFeed(query)).items.find(i => i.data.cve === 'CVE-2023-0005')!;
     expect(without.data.vendors).toEqual([]);
     expect(without.title).toBe('CVE-2023-0005 (CVSS 9.8)');
-    expect(without.summary.startsWith('CVSS v3 9.8, critical.')).toBe(true);
+    expect(without.summary).toContain('CVSS v3 9.8, critical.');
+  });
+
+  it('describes a critical CVE from its search text, which matters when it has no vendor yet', async () => {
+    await testDb.pg.exec(`UPDATE vulnerabilities SET cvss_v3_score = '9.8', vendors = '[]',
+      search_vector = 'CVE-2024-0002 A crafted request lets an attacker run code.' WHERE id = 'CVE-2024-0002'`);
+    const item = (await getCriticalCveFeed(query)).items.find(i => i.data.cve === 'CVE-2024-0002')!;
+    expect(item.data.description).toBe('A crafted request lets an attacker run code.');
+    expect(item.summary.startsWith('A crafted request lets an attacker run code. CVSS v3 9.8, critical.')).toBe(true);
   });
 
   it('respects the item limit', async () => {

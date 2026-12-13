@@ -11,6 +11,7 @@
 import { hashIp, hit, pruneOldWindows, type Limit } from '../api-v1/rate-limit.js';
 import type { SQL } from 'drizzle-orm';
 import type { Sql } from './hub-data.js';
+import { SEARCH_VECTOR_HEAD, excerptFromSearchVector } from './cve-text.js';
 import { FEEDS_ORIGIN, FEED_ATTRIBUTION, FEED_CACHE_MINUTES, FEED_LIMIT_PER_HOUR, FEED_LIMIT_PER_MINUTE, FEED_SIZE } from '../../client/src/lib/public-feeds-docs.js';
 
 export const SITE_ORIGIN = FEEDS_ORIGIN;
@@ -116,7 +117,7 @@ export async function getKevFeed(query: Sql, limit = FEED_SIZE): Promise<Feed> {
 export async function getCriticalCveFeed(query: Sql, limit = FEED_SIZE): Promise<Feed> {
   const rows = await query`
     SELECT v.id, v.published_date, v.cvss_v3_score::numeric AS cvss, v.epss_score::numeric AS epss,
-           v.vendors,
+           v.vendors, left(v.search_vector, ${SEARCH_VECTOR_HEAD}) AS sv_head,
            (SELECT array_agg(DISTINCT ven.display_name ORDER BY ven.display_name)
             FROM cve_products cp
             CROSS JOIN LATERAL unnest(cp.product_ids) AS pid
@@ -143,7 +144,11 @@ export async function getCriticalCveFeed(query: Sql, limit = FEED_SIZE): Promise
       const catalog = names(r.catalog_vendors);
       const vendors = (catalog.length ? catalog : names(r.vendors)).slice(0, 5);
       const inKev = r.in_kev === true;
+      // The description is only stored inside search_vector, and new CVEs often have no vendor yet,
+      // so it is what tells a reader what the flaw is.
+      const description = excerptFromSearchVector(r.id, r.sv_head, names(r.vendors));
       const summary = [
+        description || null,
         `CVSS v3 ${cvss?.toFixed(1)}, critical.`,
         vendors.length ? `Affected vendors: ${vendors.join(', ')}.` : null,
         epss !== null ? `EPSS ${(epss * 100).toFixed(1)}% chance of exploitation in the next 30 days.` : null,
@@ -155,7 +160,7 @@ export async function getCriticalCveFeed(query: Sql, limit = FEED_SIZE): Promise
         summary,
         published: new Date(r.published_date),
         tags: [...vendors, ...(inKev ? ['kev'] : [])],
-        data: { cve: r.id, cvss_v3: cvss, epss, vendors, in_kev: inKev, published: new Date(r.published_date).toISOString() },
+        data: { cve: r.id, description: description || null, cvss_v3: cvss, epss, vendors, in_kev: inKev, published: new Date(r.published_date).toISOString() },
       };
     }),
   };
