@@ -27,6 +27,13 @@ function removeStaticHeadTags() {
   document.querySelectorAll(STATIC_HEAD_TAGS).forEach((element) => element.remove());
 }
 
+/** For a page that writes its tags with Helmet directly: <SEO /> does this itself. */
+export function useDropServerTags(active = true) {
+  useEffect(() => {
+    if (active) removeStaticHeadTags();
+  }, [active]);
+}
+
 // Structured data the server wrote into the HTML stays unless the page supplies its own (the landing
 // page and blog posts do), in which case Helmet's copy replaces it so a page never carries two.
 function removeServerJsonLd() {
@@ -44,6 +51,8 @@ interface SEOProps {
   structuredData?: Record<string, any>;
   /** Defaults to true on the account, utility and /article paths, false elsewhere. */
   noindex?: boolean;
+  /** Holds its place among the page's tags without writing anything. */
+  idle?: boolean;
 }
 
 export const SEO: React.FC<SEOProps> = ({
@@ -54,17 +63,21 @@ export const SEO: React.FC<SEOProps> = ({
   type = 'website',
   keywords,
   structuredData,
-  noindex
+  noindex,
+  idle = false
 }) => {
   const [location] = useLocation();
   const search = useSearch();
   const canonicalUrl = url || canonicalFor(location, search);
   const hidden = noindex ?? isNoindexPath(location);
 
+  useDropServerTags(!idle);
   useEffect(() => {
-    removeStaticHeadTags();
     if (structuredData) removeServerJsonLd();
   }, []);
+
+  // Still rendered, so that it stays first and a page's own tags keep overriding it.
+  if (idle) return <Helmet />;
 
   return (
     <Helmet>
