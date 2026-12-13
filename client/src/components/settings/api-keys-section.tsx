@@ -13,6 +13,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { Link } from 'wouter';
+import { ApiUsageSection, fetchApiUsage, type ApiUsage } from './api-usage-section';
 
 // API keys in Settings (WHA-72), backed by /api/v1/account/keys. Admin-only while the API is private.
 // A newly created key is held only in this component's state while its dialog is open: it is not put
@@ -41,6 +43,7 @@ interface ApiKey {
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;
+  suspended_at?: string | null;
 }
 
 async function callKeysApi<T>(method: 'GET' | 'POST' | 'DELETE', path = '', body?: unknown): Promise<T | null> {
@@ -93,7 +96,28 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     }
   }, []);
 
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
+  // Usage (WHA-47) loads separately, so a slow usage query never holds up the key list.
+  const [usage, setUsage] = useState<ApiUsage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState('');
+  const loadUsage = useCallback(async () => {
+    setUsageLoading(true);
+    setUsageError('');
+    try {
+      setUsage(await fetchApiUsage(30));
+    } catch (error) {
+      setUsageError(error instanceof Error ? error.message : 'Could not load usage.');
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (isAdmin) { load(); loadUsage(); } }, [isAdmin, load, loadUsage]);
+
+  const requestsByKey = new Map((usage?.keys ?? []).map(k => [k.key_id, k.requests]));
+  const limitsText = usage?.quota.length
+    ? usage.quota.map(q => `${q.limit.toLocaleString()} a ${q.name}`).join(' and ')
+    : '60 a minute and 1,000 a day';
 
   const openCreate = () => {
     setName('');
@@ -113,6 +137,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
       setCopied(false);
       setNewKey(data!.key);
       setKeys(current => [data!.api_key, ...current]);
+      loadUsage();
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : 'Could not create the key.');
     } finally {
@@ -132,6 +157,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     try {
       await callKeysApi('DELETE', `/${revokeTarget.id}`);
       setKeys(current => current.filter(k => k.id !== revokeTarget.id));
+      loadUsage();
       toast({ title: 'Key revoked', description: `"${revokeTarget.name}" no longer works.` });
       setRevokeTarget(null);
     } catch (error) {
@@ -156,7 +182,8 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
         <div>
           <h4 className="text-sm font-medium text-slate-300">API keys</h4>
           <p className="mt-1 text-xs text-slate-500">
-            {keys.length} of {maxKeys} active keys. Each request is limited to 30 a minute per IP, and 60 a minute and 1,000 a day per account.
+            {keys.length} of {maxKeys} active keys. Beta plan: {limitsText} per account, shared by all your keys, and 30 a minute per IP.{' '}
+            <Link href="/docs/rate-limits" className="text-cyan-400 hover:underline">How limits work</Link>
           </p>
         </div>
         <Button
@@ -197,6 +224,11 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-slate-200">{key.name}</span>
                     {expired && <Badge variant="outline" className="border-red-500/40 text-red-400">Expired</Badge>}
+                    {key.suspended_at && (
+                      <Badge variant="outline" className="border-amber-500/40 text-amber-400" title="An administrator suspended this key. Requests with it are refused until the suspension is lifted.">
+                        Suspended
+                      </Badge>
+                    )}
                   </div>
                   <p className="font-mono text-xs text-slate-500">wc_live_{key.key_id}.••••••••</p>
                   <p className="text-xs text-slate-500">
@@ -205,6 +237,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
                     {key.last_used_at ? `Last used ${formatDistanceToNow(new Date(key.last_used_at), { addSuffix: true })}` : 'Never used'}
                     {' · '}
                     {key.expires_at ? `${expired ? 'Expired' : 'Expires'} ${format(new Date(key.expires_at), 'd MMM yyyy')}` : 'No expiry'}
+                    {usage && <>{' · '}{(requestsByKey.get(key.key_id) ?? 0).toLocaleString()} requests in 30 days</>}
                   </p>
                   <div className="flex flex-wrap gap-1 pt-1">
                     {key.scopes.map(scope => (
@@ -227,13 +260,15 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
         </ul>
       )}
 
+      <ApiUsageSection usage={usage} loading={usageLoading} error={usageError} onRefresh={loadUsage} />
+
       <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
         <p className="mb-2 text-xs font-medium text-slate-400">Try it</p>
         <pre className="overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs text-slate-300">curl -H "X-API-Key: wc_live_…" https://api.whatcyber.com/v1/ping</pre>
         <p className="mt-2 text-xs text-slate-500">
-          "Authorization: Bearer wc_live_…" works too. The full reference is at{' '}
-          <a href="https://api.whatcyber.com/v1/openapi.json" target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline">/v1/openapi.json</a>{' '}
-          (send your key to read it).
+          Keep keys on a server or in a secret store, never in browser code. The{' '}
+          <Link href="/docs" className="text-cyan-400 hover:underline">quick start</Link> walks through a first call, and the{' '}
+          <Link href="/docs/reference" className="text-cyan-400 hover:underline">API reference</Link> lists every endpoint.
         </p>
       </div>
 
