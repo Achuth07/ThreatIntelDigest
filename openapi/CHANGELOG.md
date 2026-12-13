@@ -1,0 +1,37 @@
+# WhatCyber API changelog
+
+Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The full spec is
+[`openapi/v1.json`](v1.json), also served at `https://api.whatcyber.com/v1/openapi.json`.
+
+## Versioning policy
+
+- **Additions are not breaking.** New endpoints, new optional parameters, new response fields,
+  new error codes and new values in fields documented as open lists (such as `change_types`) can
+  arrive in any release. Clients must ignore fields they do not know and handle unknown error
+  codes by their HTTP status.
+- **Breaking changes need a new major version.** Removing or renaming a field, endpoint or
+  parameter, changing a type, making an optional parameter required, or narrowing accepted values
+  ships as `/v2`. v1 keeps its behaviour.
+- **Deprecation lasts at least 12 months.** A deprecated version or endpoint keeps working for
+  12 months or more. Its responses carry a `Deprecation` header (when it was deprecated) and a
+  `Sunset` header (when it stops), and the change is announced here first.
+- **Fixes are not breaking** when the old behaviour contradicted the documentation.
+- **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
+  unless they add an entry below marked **Breaking**.
+
+## 2026-12-13
+
+- Added `GET /changes`: every change to every CVE, in the order recorded, with a signed cursor.
+- Added `cursor=start` walks to `GET /cves`, `GET /kev` and the vendor and product CVE lists.
+- Added `PATCH /account/keys/{id}` to rename a key.
+- The OpenAPI document is now public at `/v1/openapi.json`, with operation ids, examples, error
+  responses and rate-limit headers for every route.
+
+## 2026-12-13 and earlier: beta
+
+- `GET /vendors` and its product routes (2026-12-13).
+- API keys only for accounts with a verified sign-in (2026-12-13).
+- `GET /kev`, `GET /threat-actors` with techniques, CVEs and articles, `GET /news` and
+  `GET /sources` (2026-12-03).
+- `GET /cves` and `GET /cves/{id}` (2026-11-25).
+- API keys with scopes (2026-11-23).

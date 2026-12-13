@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:schema": "tsx scripts/dump-test-schema.ts",
+    "spec": "tsx scripts/build-openapi.ts",
     "check:routes": "node scripts/check-spa-routes.mjs",
     "db:push": "drizzle-kit push",
     "validate-deployment": "node scripts/validate-deployment.js",
