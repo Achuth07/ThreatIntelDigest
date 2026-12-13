@@ -5,6 +5,7 @@ import { blogPostJsonLd } from '@/lib/jsonld';
 import { client, urlFor } from '@/lib/sanity';
 import { Header } from '@/components/header';
 import { SEO } from '@/components/seo';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { PortableText } from '@portabletext/react';
 import { Calendar, User, ChevronLeft, Clock, CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -113,6 +114,8 @@ export default function BlogPost() {
     const [post, setPost] = useState<PostDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [failed, setFailed] = useState(false);
+    useSsrHandoff(!loading);
 
     useEffect(() => {
         if (!params?.slug) return;
@@ -143,6 +146,7 @@ export default function BlogPost() {
                 setPost(data);
             } catch (error) {
                 console.error("Failed to fetch blog post:", error);
+                setFailed(true);
             } finally {
                 setLoading(false);
             }
@@ -174,6 +178,16 @@ export default function BlogPost() {
                         <Skeleton className="h-4 w-2/3" />
                     </div>
                 </div>
+            </div>
+        );
+    }
+
+    // A request that failed says nothing about whether the post exists: no "not found", no noindex.
+    if (failed) {
+        return (
+            <div className="min-h-screen bg-whatcyber-darker flex flex-col items-center justify-center text-slate-300">
+                <h1 className="text-2xl font-bold mb-4">This post could not be loaded</h1>
+                <Button onClick={() => window.location.reload()}>Try again</Button>
             </div>
         );
     }

@@ -4,8 +4,12 @@ import { Link, useLocation } from 'wouter';
 import { Menu, X } from 'lucide-react';
 import { SEO } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { TERMS_BLOCKS } from '@/lib/static-page-content';
+import { LegalBlocks } from '@/components/legal-blocks';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 
 export default function TermsOfService() {
+  useSsrHandoff(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [, navigate] = useLocation();
   
@@ -189,7 +193,7 @@ export default function TermsOfService() {
             
             <div className="max-w-4xl mx-auto relative">
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 className="text-center mb-16"
@@ -206,92 +210,13 @@ export default function TermsOfService() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.2 }}
                 className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-8 sm:p-12"
               >
                 <div className="prose prose-invert max-w-none">
-                  <h2 className="text-2xl font-bold text-white mb-6">Introduction</h2>
-                  <p className="text-[#ccc] mb-6">
-                    Welcome to WhatCyber. These Terms of Service ("Terms") govern your access to and use of our website 
-                    and services, including our cybersecurity news aggregator platform.
-                  </p>
-                  <p className="text-[#ccc] mb-8">
-                    By accessing or using our services, you agree to be bound by these Terms and our Privacy Policy. 
-                    If you do not agree to these Terms, you must not access or use our services.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Services Description</h2>
-                  <p className="text-[#ccc] mb-8">
-                    WhatCyber provides a cybersecurity news aggregator platform that collects and displays information 
-                    from various cybersecurity sources. Our services are provided for informational purposes only and 
-                    do not constitute professional cybersecurity advice.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Intellectual Property</h2>
-                  <p className="text-[#ccc] mb-4">
-                    The content, features, and functionality of our services are owned by WhatCyber and are protected 
-                    by international copyright, trademark, patent, trade secret, and other intellectual property laws.
-                  </p>
-                  <p className="text-[#ccc] mb-8">
-                    Our platform aggregates content from third-party sources. All trademarks, service marks, and 
-                    copyrights associated with third-party content remain the property of their respective owners.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">User Responsibilities</h2>
-                  <p className="text-[#ccc] mb-4">
-                    When using our services, you agree not to:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>Use the services for any illegal or unauthorized purpose</li>
-                    <li>Interfere with or disrupt the services or servers connected to the services</li>
-                    <li>Attempt to gain unauthorized access to any portion of the services</li>
-                    <li>Transmit any viruses or malicious code</li>
-                    <li>Use the services to distribute spam or unsolicited messages</li>
-                  </ul>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Disclaimer of Warranties</h2>
-                  <p className="text-[#ccc] mb-8">
-                    Our services are provided "as is" and "as available" without warranties of any kind, either express 
-                    or implied. We do not warrant that the services will be uninterrupted, secure, or error-free.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Limitation of Liability</h2>
-                  <p className="text-[#ccc] mb-8">
-                    To the maximum extent permitted by law, WhatCyber shall not be liable for any indirect, incidental, 
-                    special, consequential, or punitive damages, or any loss of profits or revenues, whether incurred 
-                    directly or indirectly.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Third-Party Links</h2>
-                  <p className="text-[#ccc] mb-8">
-                    Our services may contain links to third-party websites or services that are not owned or controlled 
-                    by WhatCyber. We have no control over, and assume no responsibility for, the content, privacy policies, 
-                    or practices of any third-party websites or services.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Changes to Terms</h2>
-                  <p className="text-[#ccc] mb-8">
-                    We reserve the right, at our sole discretion, to modify or replace these Terms at any time. 
-                    We will provide notice of any significant changes by updating the "Last updated" date at the 
-                    top of this page.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Governing Law</h2>
-                  <p className="text-[#ccc] mb-8">
-                    These Terms shall be governed and construed in accordance with the laws of the United States of America, 
-                    without regard to its conflict of law provisions.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Contact Us</h2>
-                  <p className="text-[#ccc] mb-4">
-                    If you have any questions about these Terms of Service, please contact us:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>By email: contact@whatcyber.com</li>
-                    <li>By visiting our contact page: <Link href="/contact" className="text-whatcyber-teal hover:underline">https://www.whatcyber.com/contact</Link></li>
-                  </ul>
+                  <LegalBlocks blocks={TERMS_BLOCKS} />
                 </div>
               </motion.div>
             </div>

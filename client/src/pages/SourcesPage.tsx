@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { SOURCES_INTRO } from '@/lib/static-page-content';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { getQueryFn } from '@/lib/queryClient';
 import type { RssSource } from '@shared/schema';
 import { VENDOR_THREAT_RESEARCH, GOVERNMENT_ALERTS, MALWARE_RESEARCH, GENERAL_SECURITY_NEWS, LEGACY_SOURCES } from '@/lib/rss-sources';
@@ -16,6 +18,7 @@ export default function SourcesPage() {
     queryKey: ['/api/sources'],
     queryFn: getQueryFn<RssSource[]>({ on401: "throw" }),
   });
+  useSsrHandoff(!isLoading);
 
   const navItems = [
     { name: 'Home', href: '/' },
@@ -290,7 +293,7 @@ export default function SourcesPage() {
             
             <div className="max-w-7xl mx-auto relative">
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 className="text-center mb-16"
@@ -301,10 +304,7 @@ export default function SourcesPage() {
                     Cybersecurity Sources
                   </span>
                 </h1>
-                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">
-                  WhatCyber aggregates threat intelligence and cybersecurity news from 25+ trusted sources across the industry. 
-                  These carefully selected feeds ensure you get comprehensive coverage of the latest threats and vulnerabilities.
-                </p>
+                <p className="text-xl text-[#888] max-w-3xl mx-auto leading-relaxed">{SOURCES_INTRO}</p>
               </motion.div>
 
               <div className="space-y-20">
@@ -317,7 +317,7 @@ export default function SourcesPage() {
                   return (
                     <motion.div
                       key={category}
-                      initial={{ opacity: 0, y: 30 }}
+                      initial={false}
                       whileInView={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.8 }}
                       viewport={{ once: true }}
@@ -364,7 +364,7 @@ export default function SourcesPage() {
               
               {sources.length === 0 && (
                 <motion.div
-                  initial={{ opacity: 0, y: 30 }}
+                  initial={false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.8 }}
                   className="text-center py-12"

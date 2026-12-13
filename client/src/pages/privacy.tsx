@@ -4,8 +4,12 @@ import { Link, useLocation } from 'wouter';
 import { Menu, X } from 'lucide-react';
 import { SEO } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { PRIVACY_BLOCKS } from '@/lib/static-page-content';
+import { LegalBlocks } from '@/components/legal-blocks';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 
 export default function PrivacyPolicy() {
+  useSsrHandoff(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [, navigate] = useLocation();
   
@@ -189,7 +193,7 @@ export default function PrivacyPolicy() {
             
             <div className="max-w-4xl mx-auto relative">
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 className="text-center mb-16"
@@ -206,106 +210,13 @@ export default function PrivacyPolicy() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.2 }}
                 className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-8 sm:p-12"
               >
                 <div className="prose prose-invert max-w-none">
-                  <h2 className="text-2xl font-bold text-white mb-6">Introduction</h2>
-                  <p className="text-[#ccc] mb-6">
-                    At WhatCyber, we are committed to protecting your privacy and ensuring the security of your personal information. 
-                    This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our 
-                    website and use our cybersecurity news aggregator services.
-                  </p>
-                  <p className="text-[#ccc] mb-8">
-                    Please read this privacy policy carefully. If you do not agree with the terms of this privacy policy, 
-                    please do not access the site or use our services.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Information We Collect</h2>
-                  <h3 className="text-xl font-bold text-white mb-4">Personal Information</h3>
-                  <p className="text-[#ccc] mb-4">
-                    We may collect personally identifiable information that you voluntarily provide to us when you:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-6 space-y-2">
-                    <li>Contact us via our contact form or email</li>
-                    <li>Subscribe to our newsletter or mailing list</li>
-                    <li>Participate in surveys or promotions</li>
-                  </ul>
-
-                  <h3 className="text-xl font-bold text-white mb-4">Usage Data</h3>
-                  <p className="text-[#ccc] mb-4">
-                    We may automatically collect certain information about your device and how you interact with our website, including:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>IP address</li>
-                    <li>Browser type and version</li>
-                    <li>Operating system</li>
-                    <li>Referring URLs</li>
-                    <li>Pages visited and time spent on pages</li>
-                  </ul>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">How We Use Your Information</h2>
-                  <p className="text-[#ccc] mb-4">
-                    We may use the information we collect for various purposes, including:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>To provide, maintain, and improve our services</li>
-                    <li>To respond to your inquiries and provide customer support</li>
-                    <li>To send you newsletters, marketing, or promotional materials</li>
-                    <li>To monitor and analyze usage and trends</li>
-                    <li>To detect, prevent, and address technical issues</li>
-                    <li>To comply with legal obligations</li>
-                  </ul>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Third-Party Services</h2>
-                  <p className="text-[#ccc] mb-4">
-                    We may employ third-party companies and individuals to facilitate our services, including:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-4 space-y-2">
-                    <li>Analytics providers (e.g., Google Analytics)</li>
-                    <li>Email marketing platforms</li>
-                    <li>Form processing services (e.g., Formspree)</li>
-                  </ul>
-                  <p className="text-[#ccc] mb-8">
-                    These third parties have access to your personal information only to perform specific tasks on our behalf 
-                    and are obligated not to disclose or use it for any other purpose.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Data Security</h2>
-                  <p className="text-[#ccc] mb-8">
-                    We implement appropriate technical and organizational security measures to protect the security of your 
-                    personal information. However, please note that no method of transmission over the Internet or method 
-                    of electronic storage is 100% secure.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Your Data Protection Rights</h2>
-                  <p className="text-[#ccc] mb-4">
-                    Depending on your location, you may have the following rights regarding your personal information:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>The right to access, update, or delete the information we have about you</li>
-                    <li>The right to rectification if your data is inaccurate</li>
-                    <li>The right to object to processing of your personal data</li>
-                    <li>The right to data portability in certain circumstances</li>
-                    <li>The right to withdraw consent where we rely on consent as the legal basis</li>
-                  </ul>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Changes to This Privacy Policy</h2>
-                  <p className="text-[#ccc] mb-8">
-                    We may update our Privacy Policy from time to time. We will notify you of any changes by posting the 
-                    new Privacy Policy on this page and updating the "Last updated" date.
-                  </p>
-
-                  <h2 className="text-2xl font-bold text-white mb-6">Contact Us</h2>
-                  <p className="text-[#ccc] mb-4">
-                    If you have any questions about this Privacy Policy, please contact us:
-                  </p>
-                  <ul className="list-disc list-inside text-[#ccc] mb-8 space-y-2">
-                    <li>By email: contact@whatcyber.com</li>
-                    <li>By visiting our contact page: <Link href="/contact" className="text-whatcyber-teal hover:underline">https://www.whatcyber.com/contact</Link></li>
-                  </ul>
+                  <LegalBlocks blocks={PRIVACY_BLOCKS} />
                 </div>
               </motion.div>
             </div>

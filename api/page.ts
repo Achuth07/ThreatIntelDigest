@@ -48,6 +48,14 @@ function createDataSource(): PageData {
     return neon(process.env.DATABASE_URL);
   };
 
+  // Loaded on demand, not at the top: only blog pages need the CMS client, and importing it costs
+  // 200 to 500 ms of cold start that every other page would pay.
+  const cms = async () => {
+    const [{ createClient }, { createImageUrlBuilder }] = await Promise.all([import('@sanity/client'), import('@sanity/image-url')]);
+    const client = createClient({ projectId: '0odjb7zx', dataset: 'production', useCdn: true, apiVersion: '2024-01-01' });
+    return { client, imageBuilder: createImageUrlBuilder(client) };
+  };
+
   return {
     async getCve(cveId) {
       const query = sql();
@@ -319,19 +327,22 @@ function createDataSource(): PageData {
       return getProductHub(sql(), vendor, product);
     },
 
+    async getSources() {
+      const rows = await sql()`SELECT name, url FROM rss_sources WHERE is_active = true ORDER BY name`;
+      return rows.map((row: any) => ({ name: row.name, url: row.url }));
+    },
+
+    async listPosts() {
+      const sanity = await cms();
+      return sanity.client.fetch(
+        `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) [0...50] { title, "slug": slug.current, excerpt, publishedAt, "authorName": author->name }`
+      );
+    },
+
     async getPost(slug) {
-      // Loaded here, not at the top: only blog posts need the CMS client, and importing it costs
-      // 200 to 500 ms of cold start that every other page would pay.
-      const [{ createClient }, { createImageUrlBuilder }] = await Promise.all([import('@sanity/client'), import('@sanity/image-url')]);
-      const sanity = createClient({
-        projectId: '0odjb7zx',
-        dataset: 'production',
-        useCdn: true,
-        apiVersion: '2024-01-01',
-      });
-      const imageBuilder = createImageUrlBuilder(sanity);
+      const { client: sanity, imageBuilder } = await cms();
       const post = await sanity.fetch(
-        `*[_type == "post" && slug.current == $slug][0] { title, seoTitle, seoDescription, excerpt, mainImage, publishedAt, _updatedAt, "authorName": author->name }`,
+        `*[_type == "post" && slug.current == $slug][0] { title, seoTitle, seoDescription, excerpt, mainImage, publishedAt, _updatedAt, "authorName": author->name, "categories": categories[]->title, "body": body[]{ ..., _type == "image" => { "url": asset->url } } }`,
         { slug }
       );
       if (!post) return null;
@@ -344,6 +355,8 @@ function createDataSource(): PageData {
         publishedAt: post.publishedAt,
         updatedAt: post._updatedAt,
         authorName: post.authorName,
+        categories: post.categories,
+        body: post.body,
       };
     },
   };

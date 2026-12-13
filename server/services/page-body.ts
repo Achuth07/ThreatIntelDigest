@@ -41,6 +41,8 @@ import { pageList } from '../../client/src/lib/page-list.js';
 import { factsSummary, tacticName, tacticRank, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import type { ActorProfile } from '../../client/src/lib/actor-profiles.js';
 import { FEEDS_ANSWER, FEEDS_FAQ, FEEDS_RULES, FEED_DOCS, FEED_EXAMPLE_JSON, feedUrl } from '../../client/src/lib/public-feeds-docs.js';
+import { ABOUT, CONTACT_INTRO, PRIVACY_BLOCKS, SOURCES_INTRO, TERMS_BLOCKS, type ContentBlock } from '../../client/src/lib/static-page-content.js';
+import { portableTextToHtml, type PortableBlock } from './portable-text-html.js';
 
 const esc = (value: unknown) =>
   String(value ?? '')
@@ -93,6 +95,9 @@ const STYLE = `
 #ssr-content h3{color:#e2e8f0;font-size:17px;margin:18px 0 4px}
 #ssr-content ul{padding-left:20px}
 #ssr-content li{margin:4px 0}
+#ssr-content table{border-collapse:collapse;width:100%;margin:12px 0}
+#ssr-content th,#ssr-content td{border:1px solid #334155;padding:6px 10px;text-align:left}
+#ssr-content blockquote{border-left:4px solid #2dd4bf;margin:16px 0;padding:4px 16px}
 #ssr-content dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:8px 0}
 #ssr-content dt{color:#94a3b8}
 #ssr-content .crumbs{font-size:14px;color:#94a3b8}
@@ -880,4 +885,117 @@ ${FEEDS_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(ans
 <h2>More on WhatCyber</h2>
 <ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
   return shell('RSS and JSON feeds', inner);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Blog and the fixed pages (WHA-17)
+
+export interface BlogListItem {
+  slug: string;
+  title: string;
+  excerpt?: string | null;
+  publishedAt?: string | null;
+  authorName?: string | null;
+}
+
+export interface BlogPostBodyData {
+  title: string;
+  excerpt?: string | null;
+  publishedAt?: string | null;
+  authorName?: string | null;
+  categories?: (string | null)[] | null;
+  body?: PortableBlock[] | null;
+}
+
+const byline = (date: unknown, author?: string | null) =>
+  [formatDate(date), author ? `by ${author}` : ''].filter(Boolean).join(', ');
+
+export function renderBlogIndexBody(posts: BlogListItem[]): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Blog</p>
+<h1>Latest Security Insights</h1>
+<p>Expert analysis, industry news, and updates from the WhatCyber team.</p>
+${posts.map((post) => `<h2><a href="/blog/${esc(encodeURIComponent(post.slug))}">${esc(post.title)}</a></h2>
+<p class="crumbs">${esc(byline(post.publishedAt, post.authorName))}</p>
+${post.excerpt ? `<p>${esc(post.excerpt)}</p>` : ''}`).join('\n')}`;
+  return shell('WhatCyber Blog', inner);
+}
+
+export function renderBlogPostBody(post: BlogPostBodyData): string {
+  const categories = (post.categories ?? []).filter(Boolean);
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / <a href="/blog">Blog</a></p>
+${categories.map((name) => `<span class="tag">${esc(name)}</span>`).join('')}
+<h1>${esc(post.title)}</h1>
+<p class="crumbs">${esc(byline(post.publishedAt, post.authorName))}</p>
+${portableTextToHtml(post.body)}`;
+  return shell(post.title, inner);
+}
+
+function contentBlocks(blocks: ContentBlock[]): string {
+  return blocks
+    .map((block) => {
+      if (block.type !== 'ul') return `<${block.type}>${esc(block.text)}</${block.type}>`;
+      return `<ul>${block.items
+        .map((item) => `<li>${esc(item.text)}${item.href ? `<a href="${esc(item.href)}">${esc(item.linkText)}</a>` : ''}</li>`)
+        .join('')}</ul>`;
+    })
+    .join('\n');
+}
+
+function legalBody(title: string, blocks: ContentBlock[]): string {
+  return shell(title, `
+<p class="crumbs"><a href="/">WhatCyber</a> / ${esc(title)}</p>
+<h1>${esc(title)}</h1>
+${contentBlocks(blocks)}`);
+}
+
+export const renderPrivacyBody = () => legalBody('Privacy Policy', PRIVACY_BLOCKS);
+export const renderTermsBody = () => legalBody('Terms of Service', TERMS_BLOCKS);
+
+export function renderAboutBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / About</p>
+<h1>About WhatCyber</h1>
+<p>${esc(ABOUT.intro)}</p>
+<h2>Our Story</h2>
+${ABOUT.story.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('\n')}
+<h2>Our Mission</h2>
+<p>${esc(ABOUT.mission)}</p>
+<ul>${ABOUT.missionPoints.map((point) => `<li>${esc(point)}</li>`).join('')}</ul>
+<h2>Our Values</h2>
+${ABOUT.values.map((value) => `<h3>${esc(value.title)}</h3><p>${esc(value.description)}</p>`).join('\n')}
+<h2>Our Curation &amp; Sources</h2>
+<h3>${esc(ABOUT.curationTitle)}</h3>
+<p>${esc(ABOUT.curation)}</p>
+<p><a href="/sources">View All Sources</a></p>
+<h2>Our Team</h2>
+${ABOUT.team.map((member) => `<h3>${esc(member.name)}</h3><p>${esc(member.role)}. ${esc(member.description)}</p>`).join('\n')}`;
+  return shell('About WhatCyber', inner);
+}
+
+export function renderContactBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Contact</p>
+<h1>Get in Touch</h1>
+<p>${esc(CONTACT_INTRO)}</p>
+<h2>Contact Information</h2>
+<p>Email: <a href="mailto:contact@whatcyber.com">contact@whatcyber.com</a></p>
+<h2>Follow Us</h2>
+<ul><li><a href="https://www.linkedin.com/company/whatcyber/" rel="noopener">WhatCyber on LinkedIn</a></li><li><a href="https://x.com/WhatCyber_" rel="noopener">WhatCyber on X</a></li></ul>`;
+  return shell('Contact WhatCyber', inner);
+}
+
+export function renderSourcesBody(sources: { name: string; url: string }[]): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Sources</p>
+<h1>Our Cybersecurity Sources</h1>
+<p>${esc(SOURCES_INTRO)}</p>
+<ul>${sources
+    .map((source) => {
+      const url = safeUrl(source.url);
+      return `<li>${url ? `<a href="${esc(url)}" rel="noopener nofollow">${esc(source.name)}</a>` : esc(source.name)}</li>`;
+    })
+    .join('')}</ul>`;
+  return shell('Our Cybersecurity Sources', inner);
 }

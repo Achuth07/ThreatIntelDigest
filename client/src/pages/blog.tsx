@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/app-shell';
 import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar';
 import { SEO } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
+import { useSsrHandoff } from '@/lib/ssr-handoff';
 
 export default function Blog() {
     const [posts, setPosts] = useState<BlogPost[]>([]);
@@ -41,6 +42,8 @@ export default function Blog() {
 
         fetchPosts();
     }, []);
+
+    useSsrHandoff(!loading);
 
     // SEO Configuration
     const seoProps = {
