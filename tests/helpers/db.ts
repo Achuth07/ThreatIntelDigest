@@ -12,9 +12,15 @@ import { r2 } from './r2.js';
 
 const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'), 'utf8');
 
+// Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
+// npm run test:schema has picked them up; remove them from this list then.
+const PENDING_MIGRATIONS = ['017_catalog_counts.sql']
+  .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
+
 export async function createTestDb() {
   const pg = new PGlite();
   await pg.exec(SCHEMA_SQL);
+  for (const migration of PENDING_MIGRATIONS) await pg.exec(migration);
   await pg.exec(SEED_SQL);
   // Fills pg_class.reltuples, which the unfiltered list count reads.
   await pg.exec('ANALYZE');

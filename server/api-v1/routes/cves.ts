@@ -9,6 +9,7 @@ import {
   ErrorSchema, PageQuery, errorBody, listEnvelope, listSchema, offsetOf, pageTooDeep, validationDetails, MAX_OFFSET,
 } from '../lib/responses.js';
 import { CveDetailSchema, CveListItemSchema, serializeCveDetail, serializeCveListItem } from '../serializers/cve.js';
+import type { Context } from 'hono';
 import type { ApiEnv } from '../app.js';
 
 // GET /v1/cves and GET /v1/cves/{id} (WHA-57). Scope: catalog:read.
@@ -23,7 +24,7 @@ const INCLUDES = ['references', 'articles', 'threat_actors'] as const;
 const isoDate = z.string().refine(value => !Number.isNaN(Date.parse(value)), 'Use an ISO 8601 date, e.g. 2026-01-31 or 2026-01-31T12:00:00Z');
 const bool = z.enum(['true', 'false']).transform(value => value === 'true');
 
-const ListQuery = PageQuery.extend({
+export const ListQuery = PageQuery.extend({
   search: z.string().trim().min(2).max(200).optional().openapi({ description: 'Words in the ID, description or affected products. The last word matches as a prefix.' }),
   severity: z.string().optional().openapi({ description: 'One or more of critical, high, medium, low, none, comma-separated. Uses the same score as the cvss field.' }),
   vendor: z.string().trim().min(1).max(100).optional().openapi({ description: 'CPE vendor, e.g. apache.' }),
@@ -153,62 +154,67 @@ async function countRows(db: any, from: SQL, whereSql: SQL, unfiltered: boolean)
   return { count: Math.max(estimate, n), estimated: true };
 }
 
+// The CVE list behind GET /v1/cves, also used by the vendor and product /cves routes (WHA-61), which
+// set q.vendor or q.product from the path. linkParams are the query parameters next and previous
+// links keep.
+export type CveListQuery = z.infer<typeof ListQuery>;
+export async function listCves(c: Context<ApiEnv>, q: CveListQuery, linkParams: readonly string[]): Promise<Response> {
+  const page = { page: q.page, page_size: q.page_size };
+  if (pageTooDeep(page)) {
+    return c.json(errorBody(c, 'validation_error', `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results. Narrow the filters to see more.`, { fields: [{ field: 'page', message: 'Too deep' }] }), 400) as any;
+  }
+  const db = getDb();
+  const planned = await plan(db, q);
+  if ('error' in planned) return c.json(errorBody(c, 'validation_error', planned.error, { fields: [{ field: planned.field, message: planned.error }] }), 400) as any;
+  if (planned.empty) return c.json(listEnvelope(c, page, linkParams, 0, []), 200);
+
+  const offset = offsetOf(page);
+  const limit = q.page_size;
+  let rows: any[];
+  let from: SQL;
+
+  if (planned.candidates.length) {
+    // Collect matching ids from their own indexes first, then sort just those. Sorting first
+    // would make Postgres walk the date index and test every row, which is slow for rare matches.
+    const cand = sql.join(planned.candidates, sql` INTERSECT `);
+    from = sql`(${cand}) AS cand(id) JOIN vulnerabilities v ON v.id = cand.id LEFT JOIN cve_scores s ON s.cve_id = v.id LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id`;
+    ({ rows } = await db.execute(sql`
+      WITH cand(id) AS MATERIALIZED (${cand})
+      SELECT ${LIST_COLUMNS} FROM cand JOIN vulnerabilities v ON v.id = cand.id
+      LEFT JOIN cve_scores s ON s.cve_id = v.id LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id
+      ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
+    `));
+  } else if (q.sort === 'cvss' || q.sort === '-cvss') {
+    // The best score spans two tables, so no single index can order it. CVEs with an NVD 3.x
+    // score are ordered by that score's index; the rest (about 9%) are sorted directly.
+    const dir = q.sort === '-cvss' ? sql`DESC` : sql`ASC`;
+    const take = offset + limit;
+    from = FROM;
+    ({ rows } = await db.execute(sql`
+      SELECT * FROM (
+        (SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters, sql`v.cvss_v3_score IS NOT NULL`)}
+         ORDER BY v.cvss_v3_score::numeric ${dir}, v.published_date DESC, v.id DESC LIMIT ${take})
+        UNION ALL
+        (SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters, sql`v.cvss_v3_score IS NULL`)}
+         ORDER BY ${BEST_SCORE} ${dir} NULLS LAST, v.published_date DESC, v.id DESC LIMIT ${take})
+      ) ranked
+      ORDER BY best_score ${dir} NULLS LAST, published_date DESC, id DESC LIMIT ${limit} OFFSET ${offset}
+    `));
+  } else {
+    from = FROM;
+    ({ rows } = await db.execute(sql`
+      SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
+    `));
+  }
+
+  const unfiltered = planned.candidates.length === 0 && planned.filters.length === 0;
+  const { count, estimated } = await countRows(db, from, where(planned.filters), unfiltered);
+  c.header('Cache-Control', 'private, max-age=60');
+  return c.json(listEnvelope(c, page, linkParams, count, rows.map(serializeCveListItem), estimated), 200);
+}
+
 export function registerCveRoutes(v1: OpenAPIHono<ApiEnv>) {
-  v1.openapi(listRoute, async c => {
-    const q = c.req.valid('query');
-    const page = { page: q.page, page_size: q.page_size };
-    if (pageTooDeep(page)) {
-      return c.json(errorBody(c, 'validation_error', `Pages can reach the first ${MAX_OFFSET.toLocaleString('en')} results. Narrow the filters to see more.`, { fields: [{ field: 'page', message: 'Too deep' }] }), 400) as any;
-    }
-    const db = getDb();
-    const planned = await plan(db, q);
-    if ('error' in planned) return c.json(errorBody(c, 'validation_error', planned.error, { fields: [{ field: planned.field, message: planned.error }] }), 400) as any;
-    if (planned.empty) return c.json(listEnvelope(c, page, LIST_PARAMS, 0, []), 200);
-
-    const offset = offsetOf(page);
-    const limit = q.page_size;
-    let rows: any[];
-    let from: SQL;
-
-    if (planned.candidates.length) {
-      // Collect matching ids from their own indexes first, then sort just those. Sorting first
-      // would make Postgres walk the date index and test every row, which is slow for rare matches.
-      const cand = sql.join(planned.candidates, sql` INTERSECT `);
-      from = sql`(${cand}) AS cand(id) JOIN vulnerabilities v ON v.id = cand.id LEFT JOIN cve_scores s ON s.cve_id = v.id LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id`;
-      ({ rows } = await db.execute(sql`
-        WITH cand(id) AS MATERIALIZED (${cand})
-        SELECT ${LIST_COLUMNS} FROM cand JOIN vulnerabilities v ON v.id = cand.id
-        LEFT JOIN cve_scores s ON s.cve_id = v.id LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id
-        ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
-      `));
-    } else if (q.sort === 'cvss' || q.sort === '-cvss') {
-      // The best score spans two tables, so no single index can order it. CVEs with an NVD 3.x
-      // score are ordered by that score's index; the rest (about 9%) are sorted directly.
-      const dir = q.sort === '-cvss' ? sql`DESC` : sql`ASC`;
-      const take = offset + limit;
-      from = FROM;
-      ({ rows } = await db.execute(sql`
-        SELECT * FROM (
-          (SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters, sql`v.cvss_v3_score IS NOT NULL`)}
-           ORDER BY v.cvss_v3_score::numeric ${dir}, v.published_date DESC, v.id DESC LIMIT ${take})
-          UNION ALL
-          (SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters, sql`v.cvss_v3_score IS NULL`)}
-           ORDER BY ${BEST_SCORE} ${dir} NULLS LAST, v.published_date DESC, v.id DESC LIMIT ${take})
-        ) ranked
-        ORDER BY best_score ${dir} NULLS LAST, published_date DESC, id DESC LIMIT ${limit} OFFSET ${offset}
-      `));
-    } else {
-      from = FROM;
-      ({ rows } = await db.execute(sql`
-        SELECT ${LIST_COLUMNS} FROM ${FROM} ${where(planned.filters)} ORDER BY ${orderBy(q.sort)} LIMIT ${limit} OFFSET ${offset}
-      `));
-    }
-
-    const unfiltered = planned.candidates.length === 0 && planned.filters.length === 0;
-    const { count, estimated } = await countRows(db, from, where(planned.filters), unfiltered);
-    c.header('Cache-Control', 'private, max-age=60');
-    return c.json(listEnvelope(c, page, LIST_PARAMS, count, rows.map(serializeCveListItem), estimated), 200);
-  }, (result, c) => {
+  v1.openapi(listRoute, async c => listCves(c, c.req.valid('query'), LIST_PARAMS) as any, (result, c) => {
     if (!result.success) return c.json(errorBody(c, 'validation_error', 'Some query parameters are not valid.', validationDetails(result.error.issues)), 400) as any;
   });
 
