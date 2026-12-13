@@ -22,6 +22,7 @@ export function isExemptFromSiteLimit(pathname: string, method: string | undefin
   return method === 'OPTIONS'
     || pathname.startsWith('/api/cron')
     || pathname.startsWith('/api/rss')
+    || pathname.startsWith('/feeds/')
     || /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/.test(pathname);
 }
 

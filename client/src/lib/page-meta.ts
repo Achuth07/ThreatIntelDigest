@@ -74,6 +74,12 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Monthly reports on the CISA Known Exploited Vulnerabilities catalog: how many vulnerabilities were added, from which vendors, how many are tied to ransomware, and how long each had been public.',
     keywords: 'CISA KEV report, known exploited vulnerabilities monthly, KEV additions, time to exploit, KEV statistics',
   },
+  '/feeds': {
+    title: 'RSS and JSON Feeds: New CISA KEV Entries and Critical CVEs | WhatCyber',
+    description:
+      'Public RSS and JSON feeds of newly added CISA Known Exploited Vulnerabilities and critical CVEs, with CVSS, EPSS and due dates. No account needed; link back to reuse.',
+    keywords: 'CISA KEV RSS feed, CVE RSS feed, vulnerability feed, KEV JSON feed, critical CVE feed, threat intelligence feed',
+  },
   '/ransomware-groups': {
     title: 'Ransomware Groups: Gangs, Families and Exploited CVEs | WhatCyber',
     description:

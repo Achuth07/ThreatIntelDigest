@@ -32,6 +32,7 @@ const CORE_PATHS = [
   '/cisa-kev',
   '/threat-actors',
   '/ransomware-groups',
+  '/feeds',
   '/vendors',
   '/cwe',
   '/tools/cvss-calculator',

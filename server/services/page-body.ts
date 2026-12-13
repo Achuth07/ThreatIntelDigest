@@ -40,6 +40,7 @@ import { HUB_ANSWERS, cveSources, isoDay, sourcesFor, type HubKind } from '../..
 import { pageList } from '../../client/src/lib/page-list.js';
 import { factsSummary, tacticName, tacticRank, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import type { ActorProfile } from '../../client/src/lib/actor-profiles.js';
+import { FEEDS_ANSWER, FEEDS_FAQ, FEEDS_RULES, FEED_DOCS, FEED_EXAMPLE_JSON, feedUrl } from '../../client/src/lib/public-feeds-docs.js';
 
 const esc = (value: unknown) =>
   String(value ?? '')
@@ -349,7 +350,7 @@ ${page === 1 && data.topVendors?.length ? `<h2>Most affected vendors</h2><ul>${d
 ${page === 1 ? `<h2>Frequently asked questions</h2>\n${KEV_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}` : ''}
 ${provenance('kev', page === 1 ? entries[0]?.dateAdded : undefined, 'Newest entry added')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
+<ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/feeds">RSS and JSON feeds</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
 
   return shell('CISA KEV catalog', inner);
 }
@@ -859,3 +860,24 @@ export function stripBody(html: string): string {
   return html.slice(0, start) + html.slice(end + BODY_END.length).replace(/^\n\s*/, '');
 }
 
+/** The public feeds page as readable HTML (WHA-31): what each feed holds, the rules and the FAQ. */
+export function renderFeedsBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Feeds</p>
+<h1>RSS and JSON feeds</h1>
+<p>${esc(FEEDS_ANSWER)}</p>
+<h2>Feeds</h2>
+${FEED_DOCS.map((feed) => `<h3>${esc(feed.name)}</h3>
+<p>${esc(feed.summary)}</p>
+<ul><li>RSS: <a href="${esc(feedUrl(feed.slug, 'xml'))}">${esc(feedUrl(feed.slug, 'xml'))}</a></li><li>JSON Feed: <a href="${esc(feedUrl(feed.slug, 'json'))}">${esc(feedUrl(feed.slug, 'json'))}</a></li></ul>
+<p>Fields in the JSON feed, under _whatcyber: ${esc(feed.fields.join(', '))}.</p>`).join('\n')}
+<h2>Example JSON item</h2>
+<pre>${esc(FEED_EXAMPLE_JSON)}</pre>
+<h2>Rules for using the feeds</h2>
+<ul>${FEEDS_RULES.map((rule) => `<li>${esc(rule)}</li>`).join('')}</ul>
+<h2>Frequently asked questions</h2>
+${FEEDS_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}
+<h2>More on WhatCyber</h2>
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
+  return shell('RSS and JSON feeds', inner);
+}

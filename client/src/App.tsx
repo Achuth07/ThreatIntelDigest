@@ -45,6 +45,7 @@ const KevExposureCheckerPage = lazy(() => import("@/pages/kev-exposure-checker")
 const CvePrioritiserPage = lazy(() => import("@/pages/cve-prioritiser"));
 const RansomwareGroupsPage = lazy(() => import("@/pages/ransomware-groups"));
 const KevReportsPage = lazy(() => import("@/pages/kev-reports"));
+const FeedsPage = lazy(() => import("@/pages/feeds"));
 const KevReportPage = lazy(() => import("@/pages/kev-report"));
 const VendorsPage = lazy(() => import("@/pages/vendors"));
 const VendorDetailPage = lazy(() => import("@/pages/vendor-detail"));
@@ -137,6 +138,7 @@ function Router() {
         <Route path="/tools/kev-exposure-checker" component={KevExposureCheckerPage} />
         <Route path="/tools/cve-prioritiser" component={CvePrioritiserPage} />
         <Route path="/ransomware-groups" component={RansomwareGroupsPage} />
+        <Route path="/feeds" component={FeedsPage} />
         <Route path="/reports/kev" component={KevReportsPage} />
         <Route path="/reports/kev/:month" component={KevReportPage} />
         {/* The CVSS 4.0 calculator is a tab of the one calculator page; the server answers this with a 301, this covers in-app links. */}
