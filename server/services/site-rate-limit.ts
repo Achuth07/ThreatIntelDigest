@@ -17,14 +17,25 @@ export const SITE_LIMITS: Limit[] = [
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
 // Requests that are never counted: CORS preflights, scheduled jobs (they carry CRON_SECRET and
-// are checked separately), and feeds or sitemaps that crawlers and feed readers poll.
+// are checked separately), feeds or sitemaps that crawlers and feed readers poll, and routes that
+// never use the database. Counting those would write to Postgres for nothing and wake the Neon
+// compute: the visitor counter alone is called on every app load.
 export function isExemptFromSiteLimit(pathname: string, method: string | undefined): boolean {
   return method === 'OPTIONS'
     || pathname.startsWith('/api/cron')
     || pathname.startsWith('/api/rss')
     || pathname.startsWith('/feeds/')
-    || /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/.test(pathname);
+    || /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/.test(pathname)
+    || NO_DATABASE_ROUTES.some(route => route.test(pathname));
 }
+
+// Routes served without Postgres: the visitor counter (CounterAPI), the threat map (R2) and a CVE's
+// change history (R2).
+const NO_DATABASE_ROUTES = [
+  /^\/api\/visitor-count\/?$/,
+  /^\/api\/map-data\/?$/,
+  /^\/api\/vulnerabilities\/CVE-\d{4}-\d{4,}\/history$/,
+];
 
 export function clientIp(headers: Record<string, string | string[] | undefined>): string {
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
