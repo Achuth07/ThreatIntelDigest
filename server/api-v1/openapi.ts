@@ -15,6 +15,8 @@ export const DOCS_URL = 'https://whatcyber.com/docs';
 // Stable names for SDK generators and Postman. Changing one is a breaking change for generated clients.
 export const OPERATION_IDS: Record<string, string> = {
   'GET /ping': 'ping',
+  'GET /me': 'getMe',
+  'GET /status': 'getStatus',
   'GET /account/keys': 'listApiKeys',
   'POST /account/keys': 'createApiKey',
   'PATCH /account/keys/{id}': 'renameApiKey',
@@ -97,6 +99,25 @@ const KEY_SUMMARY = {
 // Success examples for routes that have no production capture (account data is private).
 export const STATIC_EXAMPLES: Record<string, unknown> = {
   'GET /ping': { status: 'ok', version: 'v1', time: '2026-12-13T08:00:00.000Z' },
+  'GET /me': {
+    key: { key_id: 'Ab3dEf6hJk9mNp2q', name: 'Splunk integration', scopes: ['catalog:read', 'kev:read'], created_at: '2026-12-01T09:30:00.000Z', expires_at: null },
+    plan: { id: 'beta', name: 'Private beta' },
+    limits: [
+      { name: 'minute', limit: 60, window_seconds: 60, used: 3, remaining: 57, resets_at: '2026-12-14T08:01:00.000Z' },
+      { name: 'day', limit: 1000, window_seconds: 86400, used: 214, remaining: 786, resets_at: '2026-12-15T00:00:00.000Z' },
+    ],
+    usage_today: { date: '2026-12-14', requests: 211, errors: 2, rate_limited: 0 },
+  },
+  'GET /status': {
+    status: 'ok',
+    api_version: 'v1',
+    time: '2026-12-14T08:00:00.000Z',
+    datasets: [
+      { id: 'cves', name: 'CVEs', status: 'ok', last_synced_at: '2026-12-14T07:17:42.000Z', record_count: 291204, source_updated_at: null, stale_after_hours: 3, schedule: 'Every hour from NVD and CVE.org', message: null },
+      { id: 'kev', name: 'CISA KEV', status: 'ok', last_synced_at: '2026-12-14T00:00:31.000Z', record_count: 1484, source_updated_at: '2026-12-12T17:00:00.000Z', stale_after_hours: 30, schedule: 'Daily from CISA', message: null },
+      { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
+    ],
+  },
   'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },
   'PATCH /account/keys/{id}': KEY_SUMMARY,
@@ -140,6 +161,9 @@ const SHARED_RESPONSES: Record<string, { name: string; description: string }> = 
 
 type Doc = Record<string, any>;
 
+// Routes that need no key: no 401, and no security requirement.
+export const PUBLIC_OPERATIONS = new Set(['GET /status']);
+
 export function buildSpec(v1: OpenAPIHono<any>): Doc {
   const doc: Doc = v1.getOpenAPI31Document({
     openapi: '3.1.0',
@@ -177,6 +201,8 @@ export function buildSpec(v1: OpenAPIHono<any>): Doc {
       op.operationId = operationId;
       const account = path.startsWith('/account/');
       if (account) op.security = [{ sessionToken: [] }];
+      const open = PUBLIC_OPERATIONS.has(key);
+      if (open) op.security = [];
 
       for (const [status, response] of Object.entries<Doc>(op.responses)) {
         if ('$ref' in response) continue;
@@ -195,7 +221,10 @@ export function buildSpec(v1: OpenAPIHono<any>): Doc {
           json.example = SUCCESS_EXAMPLES[key];
         }
       }
-      for (const [status, { name }] of Object.entries(SHARED_RESPONSES)) op.responses[status] ??= ref('responses', name);
+      for (const [status, { name }] of Object.entries(SHARED_RESPONSES)) {
+        if (open && status === '401') continue;
+        op.responses[status] ??= ref('responses', name);
+      }
     }
   }
   return doc;

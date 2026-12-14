@@ -96,6 +96,8 @@ for (const cve of page.results) console.log(cve.cve_id, cve.title);
 | `GET /kev`, `GET /kev/{cve_id}` | The CISA KEV catalog with due dates and ransomware use | `kev:read` |
 | `GET /threat-actors` and sub-routes | ATT&CK groups with techniques, CVEs and news | `actors:read` |
 | `GET /news`, `GET /sources` | Security news from curated sources, linked to CVEs and actors | `news:read` |
+| `GET /me` | Your key's name, scopes and expiry, your limits and today's usage | any |
+| `GET /status` | When each dataset was last refreshed, and whether it is healthy | no key needed |
 
 ## Next steps
 

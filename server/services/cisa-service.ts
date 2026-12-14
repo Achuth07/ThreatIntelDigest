@@ -2,6 +2,8 @@
 import type { IStorage } from "../storage";
 import { InsertKnownExploitedVulnerability } from "@shared/schema";
 import axios from "axios";
+import { getDb } from "../db";
+import { recordDatasetFailure, recordDatasetSync, safely } from "./dataset-status";
 
 const CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
@@ -79,6 +81,10 @@ export async function fetchCisaKevData(storage: IStorage) {
         }
 
         console.log(`CISA KEV fetch fetch complete. Processed: ${processedCount}, Errors: ${errorCount}`);
+        // Freshness for GET /v1/status (WHA-65): a run with failed batches counts as a failure.
+        await safely(errorCount === 0
+            ? recordDatasetSync(getDb() as any, "kev", { sourceUpdatedAt: data.dateReleased })
+            : recordDatasetFailure(getDb() as any, "kev", `${errorCount} of ${allKevs.length} KEV entries failed to save`), "KEV sync");
         return {
             success: true,
             processed: processedCount,
@@ -88,6 +94,7 @@ export async function fetchCisaKevData(storage: IStorage) {
 
     } catch (error) {
         console.error("Failed to fetch CISA KEV data:", error);
+        await safely(recordDatasetFailure(getDb() as any, "kev", error), "KEV failure");
         throw error;
     }
 }

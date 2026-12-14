@@ -27,6 +27,11 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 
 ## 2026-12-14
 
+- Added `GET /me`: the calling key's name, scopes and expiry, the plan, each limit with what is
+  used, and the key's requests today.
+- Added `GET /status`, which needs no key: when each dataset (CVEs, KEV, EPSS, CWEs, threat
+  actors, news, malware) was last refreshed, its record count, and `ok`, `degraded` or `unknown`.
+- Added the `key_required` error code, returned when `GET /me` is called with a session token.
 - Added `GET /account/api-usage`: your requests per day, per key and per endpoint group, and your
   standing against each rate limit. Signed-in Settings only; API keys cannot call it.
 - Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an

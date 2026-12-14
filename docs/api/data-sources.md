@@ -16,6 +16,20 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 | Actor and CVE links | ATT&CK plus our own matching, each link with its source and confidence | Weekly |
 | News | The curated sources listed by `GET /sources` | Every 6 hours |
 
+## Checking freshness
+
+`GET /status` needs no key. For each dataset it gives `last_synced_at` (our last successful refresh), `record_count`, and a `status`:
+
+- `ok`: refreshed within its window, `stale_after_hours`.
+- `degraded`: no successful refresh within the window, or the latest refresh failed. The data is still served, from the last successful refresh.
+- `unknown`: no refresh recorded yet.
+
+A recent `last_synced_at` with no new records means the source had nothing new, not that the feed stopped. The top-level `status` is `degraded` when any dataset is. The response is cached for 60 seconds, so there is no point polling it more often.
+
+```bash
+curl https://api.whatcyber.com/v1/status
+```
+
 ## Coverage
 
 - **CVEs:** every CVE published since 1 January 2021. Coverage of older CVEs is partial.

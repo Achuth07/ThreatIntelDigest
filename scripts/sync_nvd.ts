@@ -5,6 +5,7 @@ import { getNvdSyncState, saveNvdSyncState } from '../server/services/r2.js';
 import { CHANGE_EVENT_RETENTION_DAYS, pruneChangeEvents } from '../server/services/cve-change-events.js';
 import { rebuildKevProductMap } from '../server/services/catalog.js';
 import { getDb } from '../server/db.js';
+import { recordDatasetFailure, recordDatasetSync, safely } from '../server/services/dataset-status.js';
 
 dotenv.config();
 
@@ -58,11 +59,15 @@ async function main() {
   // New KEV entries and new CPE data change which catalog product each KEV name maps to (WHA-51).
   const kev = await rebuildKevProductMap(getDb() as any);
   console.log(`KEV product map: ${kev.mapped} of ${kev.entries} entries mapped, ${kev.unmapped.length} unmatched names`);
+  // Freshness for GET /v1/status (WHA-65). History-only backfills do not refresh CVEs, so skip them.
+  if (!historyOnly) await safely(recordDatasetSync(getDb() as any, 'cves'), 'CVE sync');
   console.log('NVD sync complete.');
   process.exit(0);
 }
 
-main().catch(error => {
+main().catch(async error => {
   console.error('NVD sync failed:', error);
+  const backfill = process.argv.includes('--history-only') || process.argv.includes('--events-only');
+  if (!backfill) await safely(recordDatasetFailure(getDb() as any, 'cves', error), 'CVE sync failure');
   process.exit(1);
 });
