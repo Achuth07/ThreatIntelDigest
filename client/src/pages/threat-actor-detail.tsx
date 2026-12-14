@@ -1,3 +1,4 @@
+import { GlossaryLinks } from '@/components/glossary-links';
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { actorUrl } from "@/lib/urls";
@@ -278,6 +279,8 @@ export default function ThreatActorDetailPage() {
                                 )}
                             </CardContent>
                         </Card>
+
+                        <GlossaryLinks context="actor" />
                     </div>
                 </div>
             </div>

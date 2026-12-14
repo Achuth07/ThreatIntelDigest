@@ -2,6 +2,7 @@ import { createClient } from '@sanity/client';
 import { sql } from 'drizzle-orm';
 import { KEV_REPORT_PATH, availableMonths, reportPath } from '../../client/src/lib/kev-report.js';
 import { actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
+import { GLOSSARY, GLOSSARY_PATH, termPath } from '../../client/src/lib/glossary.js';
 import { DOCS_PATHS } from '../../client/src/lib/docs/meta.js';
 import { CVE_SITEMAP_PAGE_SIZE, countTier2, getTier2Days, listTier2, type RawSql } from './cve-tier.js';
 
@@ -42,6 +43,8 @@ const CORE_PATHS = [
   '/tools/kev-exposure-checker',
   '/tools/cve-prioritiser',
   '/blog',
+  GLOSSARY_PATH,
+  ...GLOSSARY.map((t) => termPath(t.slug)),
   ...DOCS_PATHS,
   '/about',
   '/sources',

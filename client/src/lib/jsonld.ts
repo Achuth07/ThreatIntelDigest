@@ -168,7 +168,31 @@ export function hubJsonLd(input: {
   };
 }
 
-/** Blog post: an article with a named author, plus its breadcrumb. */
+/** A glossary term (WHA-25): the page, the term it defines and its breadcrumb. */
+export function glossaryTermJsonLd(input: { path: string; term: string; description: string; definition: string; setPath: string }): Json {
+  const pageUrl = `${SITE_URL}${input.path}`;
+  return {
+    '@context': CONTEXT,
+    '@graph': [
+      ...siteNodes(),
+      webPageNode(pageUrl, { '@type': 'WebPage', name: input.term, description: input.description }),
+      {
+        '@type': 'DefinedTerm',
+        '@id': `${pageUrl}#term`,
+        name: input.term,
+        description: input.definition,
+        url: pageUrl,
+        inDefinedTermSet: `${SITE_URL}${input.setPath}`,
+      },
+      breadcrumbNode(pageUrl, [
+        { name: 'Home', path: '/' },
+        { name: 'Glossary', path: input.setPath },
+        { name: input.term, path: input.path },
+      ]),
+    ],
+  };
+}
+
 /** A monthly KEV report (WHA-30): an article about one month of CISA KEV data. */
 export function kevReportJsonLd(input: { path: string; title: string; description: string; published: string; modified?: string | null; crumbs: { name: string; path: string }[] }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;
@@ -192,6 +216,7 @@ export function kevReportJsonLd(input: { path: string; title: string; descriptio
   };
 }
 
+/** Blog post: an article with a named author, plus its breadcrumb. */
 export function blogPostJsonLd(input: {
   slug: string;
   title: string;

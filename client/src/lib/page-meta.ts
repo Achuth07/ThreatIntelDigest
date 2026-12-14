@@ -68,6 +68,12 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Paste a list of CVE IDs and rank them by what to patch first, using CISA KEV status, EPSS exploit probability and CVSS severity. Shareable and exportable.',
     keywords: 'CVE prioritiser, vulnerability prioritization, KEV EPSS CVSS, patch priority, which CVE to patch first, vulnerability triage',
   },
+  '/glossary': {
+    title: 'Cybersecurity Glossary: CVE, KEV, EPSS and Attack Terms | WhatCyber',
+    description:
+      'Plain definitions of 30 vulnerability, attack and threat intelligence terms, from CVE, CVSS and EPSS to kerberoasting and MITRE ATT&CK, linked to live data.',
+    keywords: 'cybersecurity glossary, security terms, what is CVE, what is EPSS, what is kerberoasting, what is MITRE ATT&CK',
+  },
   '/reports/kev': {
     title: 'CISA KEV Monthly Reports: What Was Added and How Fast | WhatCyber',
     description:
