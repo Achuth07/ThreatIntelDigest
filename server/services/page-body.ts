@@ -38,6 +38,8 @@ import {
 } from '../../client/src/lib/kev-report.js';
 import { kevReportCharts } from '../../client/src/lib/kev-report-charts.js';
 import type { KevReportIndexRow } from './kev-report.js';
+import { GLOSSARY, GLOSSARY_INTRO, GLOSSARY_PATH, GLOSSARY_TOPICS, findTerm, termHeading, termPath, type GlossaryTerm } from '../../client/src/lib/glossary.js';
+import { GLOSSARY_LINKS, type GlossaryContext } from '../../client/src/lib/glossary-links.js';
 import { CVSS_TOOL_PATH, CVSS_VIEW_TEXT, cvssPath, faqFor, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXAMPLES_4, METRICS4, calculate4, parseVector4 } from '../../client/src/lib/cvss4.js';
 import { EXAMPLES, METRICS, SEVERITY_RANGES, calculate, parseVector } from '../../client/src/lib/cvss.js';
@@ -83,6 +85,7 @@ const NAV = [
   { href: ACTORS_HUB, label: 'Threat actors' },
   { href: VENDORS_HUB, label: 'By vendor' },
   { href: CWE_HUB, label: 'By weakness' },
+  { href: '/glossary', label: 'Glossary' },
   { href: '/blog', label: 'Blog' },
 ];
 
@@ -126,6 +129,10 @@ function provenance(kind: HubKind, latest?: unknown, label = 'Latest entry'): st
     .join(', ');
   return `<p class="crumbs">${day ? `${esc(label)}: ${esc(day)}. ` : ''}Sources: ${links}.</p>`;
 }
+
+/** Links from a data page to the glossary terms it uses (WHA-25). */
+const glossaryLine = (context: GlossaryContext) =>
+  `<p class="crumbs">Terms explained: ${GLOSSARY_LINKS[context].map((t) => `<a href="${esc(termPath(t.slug))}">${esc(t.label)}</a>`).join(' &middot; ')}</p>`;
 
 function shell(title: string, inner: string): string {
   return `<div id="ssr-content"><style>${STYLE}</style>
@@ -235,6 +242,7 @@ ${data.actors?.length ? `<h2>Threat actors named in news about this CVE</h2><p>G
 ${references.length ? `<h2>References</h2><ul>${references.map((r) => `<li><a href="${esc(safeUrl(r.url))}" rel="nofollow noopener">${esc(r.url)}</a></li>`).join('')}</ul>` : ''}
 <h2>Primary sources</h2>
 <ul>${cveSources(id, Boolean(kev)).map((src) => `<li><a href="${esc(src.url)}" rel="noopener">${esc(src.name)}</a></li>`).join('')}</ul>
+${glossaryLine('cve')}
 <h2>More on WhatCyber</h2>
 <ul>${(data.vendorHubs ?? []).map((v) => `<li><a href="${esc(vendorUrl(v.slug))}">${esc(v.name)} vulnerabilities</a></li>`).join('')}<li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li></ul>`;
 
@@ -302,6 +310,7 @@ ${tacticSections.map(([tactic, names]) => `<h3>${esc(tacticName(tactic))}</h3><p
 ${software.length ? `<h2>Malware and tools (${software.length})</h2><ul>${software.map((s) => `<li>${esc(s.name)} (${esc(s.type)})</li>`).join('')}</ul>` : ''}
 ${articles.length ? `<h2>Recent news</h2><ul>${articles.map((a) => `<li>${esc(a.title)}, ${esc(a.source)}${a.publishedAt ? ` (${esc(formatDate(a.publishedAt))})` : ''}</li>`).join('')}</ul>` : ''}
 ${sources.length ? `<h2>Sources</h2><ul>${sources.map((source) => `<li><a href="${esc(source.url)}" rel="noopener">${esc(source.label)}</a></li>`).join('')}</ul>` : ''}
+${glossaryLine('actor')}
 <h2>More on WhatCyber</h2>
 <ul><li><a href="${esc(ACTORS_HUB)}">All threat actor profiles</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li></ul>`;
 
@@ -364,6 +373,7 @@ ${pager(KEV_HUB, page, totalPages, 'KEV catalog pages')}
 ${page === 1 && data.topVendors?.length ? `<h2>Most affected vendors</h2><ul>${data.topVendors.map((v) => `<li>${esc(v.vendor)}: ${v.count} ${v.count === 1 ? 'entry' : 'entries'}</li>`).join('')}</ul>` : ''}
 ${page === 1 ? `<h2>Frequently asked questions</h2>\n${KEV_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}` : ''}
 ${provenance('kev', page === 1 ? entries[0]?.dateAdded : undefined, 'Newest entry added')}
+${glossaryLine('kev')}
 <h2>More on WhatCyber</h2>
 <ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/feeds">RSS and JSON feeds</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
 
@@ -807,6 +817,35 @@ ${KEV_REPORT_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
 <h2>More on WhatCyber</h2>
 <ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li></ul>`;
   return shell('CISA KEV monthly reports', inner);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Glossary (WHA-25)
+
+export function renderGlossaryIndexBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Glossary</p>
+<h1>Cybersecurity glossary</h1>
+<p>${esc(GLOSSARY_INTRO)}</p>
+${GLOSSARY_TOPICS.map((topic) => `<h2>${esc(topic)}</h2><ul>${GLOSSARY.filter((t) => t.topic === topic)
+    .map((t) => `<li><a href="${esc(termPath(t.slug))}">${esc(termHeading(t))}</a>: ${esc(t.definition)}</li>`)
+    .join('')}</ul>`).join('')}`;
+  return shell('Cybersecurity glossary', inner);
+}
+
+export function renderGlossaryTermBody(term: GlossaryTerm): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / <a href="${esc(GLOSSARY_PATH)}">Glossary</a> / ${esc(term.term)}</p>
+<h1>${esc(termHeading(term))}</h1>
+<p class="lede">${esc(term.definition)}</p>
+<h2>Why it matters</h2>
+<p>${esc(term.why)}</p>
+${term.details.map((p) => `<p>${esc(p)}</p>`).join('')}
+<h2>See it on WhatCyber</h2>
+<ul>${term.links.map((l) => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`).join('')}</ul>
+<h2>Related terms</h2>
+<ul>${term.related.map((slug) => `<li><a href="${esc(termPath(slug))}">${esc(findTerm(slug)?.term)}</a></li>`).join('')}</ul>`;
+  return shell(termHeading(term), inner);
 }
 
 // ---------------------------------------------------------------------------------------------

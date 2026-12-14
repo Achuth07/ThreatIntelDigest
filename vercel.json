@@ -124,11 +124,11 @@
       "destination": "/robots.txt"
     },
     {
-      "source": "/:route(dashboard|threatfeed|watchlist|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|ransomware-groups|feeds|cve|cisa-kev|vendors|cwe|docs)",
+      "source": "/:route(dashboard|threatfeed|watchlist|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|ransomware-groups|feeds|cve|cisa-kev|vendors|cwe|docs|glossary)",
       "destination": "/api/page"
     },
     {
-      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools|reports|docs)/:id",
+      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools|reports|docs|glossary)/:id",
       "destination": "/api/page"
     },
     {

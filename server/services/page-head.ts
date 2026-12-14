@@ -24,14 +24,15 @@ import { CVSS4_LEGACY_PATH, CVSS_TOOL_PATH, CVSS_VERSION_SLUGS, CVSS_VIEW_TEXT, 
 import { EXPOSURE_FAQ, EXPOSURE_META, EXPOSURE_TOOL_PATH } from '../../client/src/lib/exposure-content.js';
 import { KEV_REPORT_PATH, isMonthSlug, monthLabel, monthRange, reportMeta, reportPath, type KevReport } from '../../client/src/lib/kev-report.js';
 import type { KevReportIndexRow } from './kev-report.js';
+import { GLOSSARY_PATH, findTerm, termHeading, termMeta, termPath } from '../../client/src/lib/glossary.js';
 import { RANSOMWARE_FAQ } from '../../client/src/lib/ransomware-content.js';
 import type { RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../client/src/lib/prioritise-content.js';
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
-import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd } from '../../client/src/lib/jsonld.js';
+import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd, glossaryTermJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
 import { REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderGlossaryIndexBody, renderGlossaryTermBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -99,6 +100,7 @@ const CVE_HUB_SIZE = 50;
 const CVE_ID = /^CVE-\d{4}-\d{4,}$/;
 // Listing pages that get a CollectionPage and breadcrumb.
 const HUB_NAMES: Record<string, string> = {
+  '/glossary': 'Glossary',
   '/cve': 'Latest CVEs',
   '/cisa-kev': 'CISA KEV catalog',
   '/threat-actors': 'Threat actors',
@@ -160,6 +162,8 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
     } else if (pathname === '/threat-actors') {
       const requested = parseInt(new URLSearchParams(search).get('page') ?? '1', 10);
       body = renderActorsHubBody(await data.getActorsPage(Number.isFinite(requested) && requested > 1 ? requested : 1, ACTORS_PAGE_SIZE));
+    } else if (pathname === '/glossary') {
+      body = renderGlossaryIndexBody();
     } else if (pathname === '/feeds') {
       body = renderFeedsBody();
     } else if (pathname === '/about') {
@@ -229,6 +233,21 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
       noindex: true,
+    };
+  }
+
+  // Glossary terms (WHA-25): /glossary/:slug. The index is a fixed page above.
+  if (section === 'glossary' && segments.length === 2) {
+    const term = findTerm(id);
+    if (!term) return notFound('Term Not Found | WhatCyber', 'This glossary term could not be found.');
+    const meta = termMeta(term);
+    return {
+      status: 200,
+      title: meta.title,
+      description: meta.description,
+      canonical: canonicalFor(pathname),
+      jsonLd: glossaryTermJsonLd({ path: termPath(term.slug), term: termHeading(term), description: meta.description, definition: term.definition, setPath: GLOSSARY_PATH }),
+      body: renderGlossaryTermBody(term),
     };
   }
 
