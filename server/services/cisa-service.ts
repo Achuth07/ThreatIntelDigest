@@ -2,6 +2,7 @@
 import type { IStorage } from "../storage";
 import { InsertKnownExploitedVulnerability } from "@shared/schema";
 import axios from "axios";
+import { publishKev, publishSafely } from "./cve-page-data.js";
 
 const CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
@@ -33,6 +34,9 @@ export async function fetchCisaKevData(storage: IStorage) {
         const data = response.data;
 
         console.log(`Fetched ${data.count} vulnerabilities from CISA KEV.`);
+
+        // The CVE pages read KEV from R2. First, so they stay current even if the database is down.
+        await publishSafely("KEV", () => publishKev(data.vulnerabilities));
 
         let processedCount = 0;
         let errorCount = 0;

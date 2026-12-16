@@ -37,7 +37,7 @@ RSS fetch (`/api/fetch-feeds`) -> normalize -> store as `articles` -> user bookm
 - Single-function mindset: Keep all API logic in `api/index.ts` to minimize serverless function count (fits Vercel Hobby limits). Don’t add new files under `api/` for endpoints—extend the consolidated handler.
 - Env detection: `VERCEL_ENV` (preferred) and `NODE_ENV` drive auth callback URLs in `api/index.ts` and `server/auth/google-auth.ts`. Production assumes `https://threatfeed.whatcyber.com`; dev uses `http://localhost:5001` (backend) and `http://localhost:5173` (frontend).
 - DB on Vercel: Uses Neon serverless via Drizzle; connections are created lazily with dynamic imports in `api/index.ts` (`drizzle-orm/neon-serverless`, `@neondatabase/serverless`) to avoid cold-start bloat.
-- Validate before deploy: run `npm run validate-deployment`. Ensure required env vars are set on Vercel: `DATABASE_URL`, `NVD_API_KEY`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL` (optional), and any CounterAPI token `VITE_THREATFEED_COUNTER`.
+- Validate before deploy: run `npm run validate-deployment`. Ensure required env vars are set on Vercel: `DATABASE_URL`, `NVD_API_KEY`, `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ADMIN_EMAIL`.
 - Response size & logging: Keep responses compact and avoid logging large payloads—important for serverless execution time and log quotas.
 
 ### Adding Features Safely (Examples)

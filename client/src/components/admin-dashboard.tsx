@@ -51,13 +51,8 @@ interface UserStats {
   token?: string;
 }
 
-// Add visitor count to the interface
-interface AdminStats extends UserStats {
-  visitorCount: number;
-}
-
 export function AdminDashboard() {
-  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [stats, setStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteUserId, setDeleteUserId] = useState<number | null>(null);
@@ -100,29 +95,7 @@ export function AdminDashboard() {
             updateAuthToken(updatedUser);
           }
 
-          // Fetch visitor count
-          try {
-            const visitorCountResponse = await fetch('/api/visitor-count');
-            let visitorCount = 0;
-
-            if (visitorCountResponse.ok) {
-              const visitorData = await visitorCountResponse.json();
-              visitorCount = visitorData.count || 0;
-            }
-
-            // Combine user stats with visitor count
-            setStats({
-              ...userStats,
-              visitorCount
-            });
-          } catch (visitorError) {
-            console.error('Error fetching visitor count:', visitorError);
-            // Set stats without visitor count if there's an error
-            setStats({
-              ...userStats,
-              visitorCount: 0
-            });
-          }
+          setStats(userStats);
         } else if (userStatsResponse.status === 401) {
           // Token expired, redirect to login
           localStorage.removeItem('cyberfeed_user');
@@ -513,7 +486,7 @@ export function AdminDashboard() {
           ) : stats ? (
             <div>
               {/* Statistics Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <Card>
                   <CardContent className="pt-6">
                     <div className="text-2xl font-bold">{stats.totalUsers}</div>
@@ -536,12 +509,6 @@ export function AdminDashboard() {
                   <CardContent className="pt-6">
                     <div className="text-2xl font-bold">{stats.activeUsersWeek}</div>
                     <div className="text-sm text-slate-400">Active Users (7d)</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="text-2xl font-bold">{stats.visitorCount}</div>
-                    <div className="text-sm text-slate-400">Total Visitors</div>
                   </CardContent>
                 </Card>
               </div>
