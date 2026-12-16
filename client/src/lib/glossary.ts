@@ -82,6 +82,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     links: [
       { label: 'CVE prioritiser: rank CVEs by KEV, EPSS and CVSS', href: '/tools/cve-prioritiser' },
       { label: 'Latest CVEs', href: '/cve' },
+      { label: 'Guide: prioritise patching with KEV, EPSS and CVSS', href: '/guides/prioritise-patching-kev-epss-cvss' },
     ],
     related: ['cvss', 'kev', 'ssvc'],
   },
@@ -520,6 +521,7 @@ export const GLOSSARY: GlossaryTerm[] = [
       { label: 'Latest security news', href: '/threatfeed' },
       { label: 'RSS and JSON feeds', href: '/feeds' },
       { label: 'Threat actor profiles', href: '/threat-actors' },
+      { label: 'Guide: free threat intelligence feeds compared', href: '/guides/free-threat-intelligence-feeds' },
     ],
     related: ['ioc', 'ttps', 'kev'],
   },

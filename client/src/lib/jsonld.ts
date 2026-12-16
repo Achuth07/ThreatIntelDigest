@@ -193,6 +193,29 @@ export function glossaryTermJsonLd(input: { path: string; term: string; descript
   };
 }
 
+/** A guide (WHA-26): an article with a named author, plus its breadcrumb. */
+export function guideJsonLd(input: { path: string; title: string; description: string; published: string; modified: string; authorName: string; authorJobTitle: string; authorBio: string }): Json {
+  const pageUrl = `${SITE_URL}${input.path}`;
+  return {
+    '@context': CONTEXT,
+    '@graph': [
+      ...siteNodes(),
+      compact({
+        '@type': 'Article',
+        '@id': `${pageUrl}#article`,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+        headline: input.title,
+        description: input.description,
+        datePublished: iso(input.published),
+        dateModified: iso(input.modified),
+        author: { '@type': 'Person', name: input.authorName, jobTitle: input.authorJobTitle, description: input.authorBio },
+        publisher: { '@id': ORGANIZATION_ID },
+      }),
+      breadcrumbNode(pageUrl, [{ name: 'Home', path: '/' }, { name: 'Guides', path: '/guides' }, { name: input.title, path: input.path }]),
+    ],
+  };
+}
+
 /** A monthly KEV report (WHA-30): an article about one month of CISA KEV data. */
 export function kevReportJsonLd(input: { path: string; title: string; description: string; published: string; modified?: string | null; crumbs: { name: string; path: string }[] }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;

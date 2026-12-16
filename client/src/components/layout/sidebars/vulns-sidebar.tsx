@@ -1,5 +1,5 @@
 import { useLocation } from 'wouter';
-import { ShieldAlert, Flame, Bug, Building2, Layers, Calculator, Crosshair, ListOrdered, ChartColumnBig, Rss, BookOpen } from 'lucide-react';
+import { ShieldAlert, Flame, Bug, Building2, Layers, Calculator, Crosshair, ListOrdered, ChartColumnBig, Rss, BookOpen, GraduationCap } from 'lucide-react';
 import { SidebarSection, SidebarItem, SidebarBadge } from '@/components/layout/sidebar-primitives';
 
 export function VulnsSidebar() {
@@ -71,6 +71,13 @@ export function VulnsSidebar() {
           href="/glossary"
           active={location.startsWith('/glossary')}
           testId="button-glossary"
+        />
+        <SidebarItem
+          icon={GraduationCap}
+          label="Guides"
+          href="/guides"
+          active={location.startsWith('/guides')}
+          testId="button-guides"
         />
         <SidebarItem
           icon={Rss}
