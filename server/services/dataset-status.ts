@@ -17,14 +17,15 @@ export interface DatasetDef {
   count: SQL;
 }
 
-// Thresholds allow for one missed run plus slack, so a single slow run does not flip the status.
+// Thresholds come from real run times, not the cron lines: GitHub delays and drops scheduled runs.
+// In December 2026 the hourly CVE job ran up to 21 hours apart and the 6-hourly news job up to 26.
 export const DATASETS: DatasetDef[] = [
-  { id: 'cves', name: 'CVEs', schedule: 'Every hour from NVD and CVE.org', staleAfterHours: 3, count: sql`SELECT count(*) FROM vulnerabilities` },
+  { id: 'cves', name: 'CVEs', schedule: 'At least daily from NVD and CVE.org', staleAfterHours: 30, count: sql`SELECT count(*) FROM vulnerabilities` },
   { id: 'kev', name: 'CISA KEV', schedule: 'Daily from CISA', staleAfterHours: 30, count: sql`SELECT count(*) FROM known_exploited_vulnerabilities` },
   { id: 'epss', name: 'EPSS scores', schedule: 'Daily from FIRST, after it publishes', staleAfterHours: 36, count: sql`SELECT count(*) FROM vulnerabilities WHERE epss_score IS NOT NULL` },
   { id: 'cwes', name: 'CWE weaknesses', schedule: 'Reference catalogue, updated by hand', staleAfterHours: null, count: sql`SELECT count(*) FROM cwe_categories` },
   { id: 'threat_actors', name: 'Threat actors', schedule: 'Weekly from MITRE ATT&CK', staleAfterHours: 8 * 24, count: sql`SELECT count(*) FROM threat_groups` },
-  { id: 'news', name: 'News', schedule: 'Every 6 hours from security news feeds', staleAfterHours: 12, count: sql`SELECT count(*) FROM articles` },
+  { id: 'news', name: 'News', schedule: 'At least daily from security news feeds', staleAfterHours: 36, count: sql`SELECT count(*) FROM articles` },
   { id: 'malware', name: 'Malware families', schedule: 'Daily from MalwareBazaar', staleAfterHours: 36, count: sql`SELECT count(DISTINCT family_name) FROM malware_daily_stats` },
 ];
 

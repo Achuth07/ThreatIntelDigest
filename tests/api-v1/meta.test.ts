@@ -53,18 +53,18 @@ describe('GET /v1/me', () => {
 });
 
 describe('GET /v1/status', () => {
-  it('needs no key, lists every dataset, and is cached for 60 seconds', async () => {
+  it('needs no key, lists every dataset, and is cached for 15 minutes', async () => {
     await recordDatasetSync(getDb() as any, 'cves');
     await recordDatasetSync(getDb() as any, 'kev', { sourceUpdatedAt: '2026-12-12T17:00:00Z' });
     const res = await call('/v1/status');
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=900');
     expect(res.headers.get('ratelimit-limit')).toBe('30');
     const body = await expectContract(res, 'GET', '/status');
     expect(body.api_version).toBe('v1');
     expect(body.datasets.map((d: any) => d.id)).toEqual(DATASETS.map(d => d.id));
     const cves = body.datasets.find((d: any) => d.id === 'cves');
-    expect(cves).toMatchObject({ status: 'ok', message: null, stale_after_hours: 3 });
+    expect(cves).toMatchObject({ status: 'ok', message: null, stale_after_hours: 30 });
     expect(cves.record_count).toBeGreaterThan(0);
     expect(body.datasets.find((d: any) => d.id === 'kev')).toMatchObject({ status: 'ok', source_updated_at: '2026-12-12T17:00:00.000Z' });
     // Nothing recorded yet: unknown, which does not make the whole API degraded.
@@ -72,7 +72,7 @@ describe('GET /v1/status', () => {
     // News freshness comes from the newest article.
     expect(body.datasets.find((d: any) => d.id === 'news').last_synced_at).not.toBeNull();
 
-    // Within the minute, a change in the table does not show yet.
+    // While cached, a change in the table does not show yet.
     await recordDatasetFailure(getDb() as any, 'cves', new Error('NVD returned 503'));
     const again = await (await call('/v1/status')).json();
     expect(again.datasets.find((d: any) => d.id === 'cves').status).toBe('ok');
@@ -106,8 +106,8 @@ describe('dataset freshness rules', () => {
   const cwes = DATASETS.find(d => d.id === 'cwes')!;
   const now = Date.parse('2026-12-14T12:00:00Z');
   it.each([
-    ['ok inside the window', { last_synced_at: '2026-12-14T10:00:00Z' }, 'ok'],
-    ['degraded past the window', { last_synced_at: '2026-12-14T08:59:00Z' }, 'degraded'],
+    ['ok inside the window', { last_synced_at: '2026-12-13T15:00:00Z' }, 'ok'],
+    ['degraded past the window', { last_synced_at: '2026-12-13T05:59:00Z' }, 'degraded'],
     ['degraded when the latest run failed', { last_synced_at: '2026-12-14T11:00:00Z', last_attempt_at: '2026-12-14T11:30:00Z', last_error: 'x' }, 'degraded'],
     ['ok when a failure was followed by a success', { last_synced_at: '2026-12-14T11:30:00Z', last_attempt_at: '2026-12-14T11:30:00Z', last_error: null }, 'ok'],
     ['unknown with no record', undefined, 'unknown'],

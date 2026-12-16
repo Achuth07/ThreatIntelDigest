@@ -8,13 +8,13 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 
 | Data | Source | Refreshed |
 | --- | --- | --- |
-| CVE records, CVSS 2 and 3, CWEs, CPE products | [NVD](https://nvd.nist.gov/) | Several times a day, from NVD's last-modified feed |
-| CVSS 4.0, scores from the assigning CNA, SSVC | [CVE List](https://github.com/CVEProject/cvelistV5) and CISA Vulnrichment | Several times a day, with the NVD sync |
+| CVE records, CVSS 2 and 3, CWEs, CPE products | [NVD](https://nvd.nist.gov/) | At least daily, from NVD's last-modified feed |
+| CVSS 4.0, scores from the assigning CNA, SSVC | [CVE List](https://github.com/CVEProject/cvelistV5) and CISA Vulnrichment | At least daily, with the NVD sync |
 | Known exploited vulnerabilities | [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Daily |
 | Exploit prediction scores | [FIRST EPSS](https://www.first.org/epss/) | Daily, after FIRST publishes |
 | Threat actors, techniques, software | [MITRE ATT&CK](https://attack.mitre.org/) | Weekly |
 | Actor and CVE links | ATT&CK plus our own matching, each link with its source and confidence | Weekly |
-| News | The curated sources listed by `GET /sources` | Every 6 hours |
+| News | The curated sources listed by `GET /sources` | At least daily |
 
 ## Checking freshness
 
@@ -24,7 +24,7 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 - `degraded`: no successful refresh within the window, or the latest refresh failed. The data is still served, from the last successful refresh.
 - `unknown`: no refresh recorded yet.
 
-A recent `last_synced_at` with no new records means the source had nothing new, not that the feed stopped. The top-level `status` is `degraded` when any dataset is. The response is cached for 60 seconds, so there is no point polling it more often.
+A recent `last_synced_at` with no new records means the source had nothing new, not that the feed stopped. The top-level `status` is `degraded` when any dataset is. The response is cached for 15 minutes, so there is no point polling it more often.
 
 ```bash
 curl https://api.whatcyber.com/v1/status

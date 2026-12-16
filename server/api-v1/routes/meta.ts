@@ -73,13 +73,15 @@ const StatusResponse = z.object({
 
 const statusRoute = createRoute({
   method: 'get', path: '/status', tags: ['Meta'], summary: 'Check how fresh each dataset is',
-  description: 'No API key needed. For each dataset: when it was last refreshed, how many records it has, and whether it is ok or degraded. Cached for 60 seconds.',
+  description: 'No API key needed. For each dataset: when it was last refreshed, how many records it has, and whether it is ok or degraded. Cached for 15 minutes.',
   security: [],
   responses: { 200: json(StatusResponse, 'Dataset freshness') },
 });
 
-// One read a minute per instance at most, whatever the traffic.
-const CACHE_MS = 60_000;
+// Long enough for the database to sleep between reads (it is billed while awake), so an uptime
+// monitor polling this every minute does not keep it running. The data changes a few times a day.
+const CACHE_SECONDS = 15 * 60;
+const CACHE_MS = CACHE_SECONDS * 1000;
 let cached: { at: number; datasets: DatasetReport[] } | null = null;
 export function resetStatusCache() { cached = null; }
 
@@ -120,7 +122,7 @@ export function registerMetaRoutes(v1: OpenAPIHono<ApiEnv>) {
   v1.openapi(statusRoute, async c => {
     const now = Date.now();
     if (!cached || now - cached.at > CACHE_MS) cached = { at: now, datasets: await datasetReports(getDb(), now) };
-    c.header('Cache-Control', 'public, max-age=60, s-maxage=60');
+    c.header('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}`);
     return c.json({ status: overallStatus(cached.datasets), api_version: 'v1', time: new Date(cached.at).toISOString(), datasets: cached.datasets }, 200);
   });
 }

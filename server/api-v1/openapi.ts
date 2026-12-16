@@ -113,7 +113,7 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
     api_version: 'v1',
     time: '2026-12-14T08:00:00.000Z',
     datasets: [
-      { id: 'cves', name: 'CVEs', status: 'ok', last_synced_at: '2026-12-14T07:17:42.000Z', record_count: 291204, source_updated_at: null, stale_after_hours: 3, schedule: 'Every hour from NVD and CVE.org', message: null },
+      { id: 'cves', name: 'CVEs', status: 'ok', last_synced_at: '2026-12-14T07:17:42.000Z', record_count: 291204, source_updated_at: null, stale_after_hours: 30, schedule: 'At least daily from NVD and CVE.org', message: null },
       { id: 'kev', name: 'CISA KEV', status: 'ok', last_synced_at: '2026-12-14T00:00:31.000Z', record_count: 1484, source_updated_at: '2026-12-12T17:00:00.000Z', stale_after_hours: 30, schedule: 'Daily from CISA', message: null },
       { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
     ],
