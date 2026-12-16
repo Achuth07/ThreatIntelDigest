@@ -31,7 +31,7 @@ export function limitsFor(pathname: string, method: string | undefined): Limit[]
 // Requests that are never counted: CORS preflights, scheduled jobs (they carry CRON_SECRET and
 // are checked separately), feeds or sitemaps that crawlers and feed readers poll, and routes that
 // never use the database. Counting those would write to Postgres for nothing and wake the Neon
-// compute: the visitor counter alone is called on every app load.
+// compute.
 export function isExemptFromSiteLimit(pathname: string, method: string | undefined): boolean {
   return method === 'OPTIONS'
     || pathname.startsWith('/api/cron')
@@ -41,10 +41,8 @@ export function isExemptFromSiteLimit(pathname: string, method: string | undefin
     || isNoDatabaseRoute(pathname);
 }
 
-// Routes served without Postgres: the visitor counter (CounterAPI), the threat map (R2) and a CVE's
-// change history (R2).
+// Routes served without Postgres: the threat map and a CVE's change history (both R2).
 const NO_DATABASE_ROUTES = [
-  /^\/api\/visitor-count\/?$/,
   /^\/api\/map-data\/?$/,
   /^\/api\/vulnerabilities\/CVE-\d{4}-\d{4,}\/history$/,
 ];

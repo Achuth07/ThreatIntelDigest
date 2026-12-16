@@ -167,11 +167,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return handleWatchlistEndpoints(req, res, action);
     }
 
-    // Visitor count endpoints
-    if (pathname.startsWith('/api/visitor-count')) {
-      return handleVisitorCountEndpoints(req, res, action);
-    }
-
     // Stats endpoints
     if (pathname.startsWith('/api/stats/top-cwes')) {
       try {
@@ -3316,74 +3311,6 @@ async function handleUserPreferencesEndpoints(req: VercelRequest, res: VercelRes
       message: "Failed to process user preferences request",
       error: error instanceof Error ? error.message : 'Unknown error'
     });
-  }
-}
-
-async function handleVisitorCountEndpoints(req: VercelRequest, res: VercelResponse, action: string) {
-  // Set CORS headers
-  res.setHeader('Access-Control-Allow-Origin', 'https://www.whatcyber.com');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Max-Age', '86400'); // 24 hours
-  res.setHeader('Vary', 'Origin'); // Important for CORS with multiple origins
-
-  // Handle OPTIONS request for CORS preflight
-  if (req.method === 'OPTIONS') {
-    res.status(200).end();
-    return;
-  }
-
-  try {
-    const apiToken = process.env.VITE_THREATFEED_COUNTER || process.env.COUNTERAPI_TOKEN;
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
-    if (apiToken) {
-      headers['Authorization'] = `Bearer ${apiToken}`;
-    }
-
-    if (req.method === 'POST') {
-      // Increment visitor count using CounterAPI v2 (uses GET method)
-      const counterUrl = `https://api.counterapi.dev/v2/threatfeed/visitorstothreatfeed/up`;
-
-      const response = await fetch(counterUrl, {
-        method: 'GET',
-        headers
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`CounterAPI v2 increment failed: ${response.status} ${response.statusText}`, errorText);
-        throw new Error(`CounterAPI v2 increment failed: ${response.status} ${response.statusText} - ${errorText}`);
-      }
-
-      const data = await response.json();
-      const count = data.data?.up_count ?? data.up_count ?? data.count ?? 0;
-      res.status(200).json({ ...data, count });
-    } else if (req.method === 'GET') {
-      // Get visitor count using CounterAPI v2
-      const counterUrl = `https://api.counterapi.dev/v2/threatfeed/visitorstothreatfeed`;
-
-      const response = await fetch(counterUrl, {
-        method: 'GET',
-        headers
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`CounterAPI v2 fetch failed: ${response.status} ${response.statusText}`, errorText);
-        throw new Error(`CounterAPI v2 fetch failed: ${response.status} ${response.statusText} - ${errorText}`);
-      }
-
-      const data = await response.json();
-      const count = data.data?.up_count ?? data.up_count ?? data.count ?? 0;
-      res.status(200).json({ ...data, count });
-    } else {
-      res.status(405).json({ error: 'Method not allowed' });
-    }
-  } catch (error) {
-    console.error('Visitor count API error:', error);
-    res.status(500).json({ error: 'Failed to process visitor count request', details: error instanceof Error ? error.message : 'Unknown error' });
   }
 }
 

@@ -251,33 +251,6 @@ function App() {
       // Public routes: no login popup, mark user as checked
       setShowLoginPopup(false);
       setUserChecked(true);
-
-      // Still increment visitor count on app load through our backend proxy
-      const incrementVisitorCount = async () => {
-        try {
-          // Use the correct endpoint for both development and production
-          const response = await fetch('/api/visitor-count', {
-            method: 'POST'
-          });
-
-          if (!response.ok) {
-            throw new Error(`Counter API proxy failed: ${response.status}`);
-          }
-
-          const data = await response.json();
-          // The counter is automatically incremented by the API call
-          // We don't need to do anything with the response data here
-          // The footer component will fetch the updated count
-        } catch (error) {
-          console.error('Error incrementing visitor count:', error);
-          // Fallback to localStorage
-          const stored = localStorage.getItem('visitorCount');
-          const count = stored ? parseInt(stored) + 1 : 1;
-          localStorage.setItem('visitorCount', count.toString());
-        }
-      };
-
-      incrementVisitorCount();
     }
   }, [location]);
 

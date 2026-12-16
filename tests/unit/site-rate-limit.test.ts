@@ -45,11 +45,9 @@ describe('site rate limit', () => {
     expect(isExemptFromSiteLimit('/api/kev', 'GET')).toBe(false);
     expect(isExemptFromSiteLimit('/api/auth/email', 'POST')).toBe(false);
     // Routes that never touch Postgres are not counted, so they do not wake the database.
-    expect(isExemptFromSiteLimit('/api/visitor-count', 'POST')).toBe(true);
     expect(isExemptFromSiteLimit('/api/map-data', 'GET')).toBe(true);
     expect(isExemptFromSiteLimit('/api/vulnerabilities/CVE-2024-3400/history', 'GET')).toBe(true);
     expect(isExemptFromSiteLimit('/api/vulnerabilities/CVE-2024-3400', 'GET')).toBe(false);
-    expect(isExemptFromSiteLimit('/api/visitor-count/extra', 'GET')).toBe(false);
   });
 
   it('reads the client address from Vercel headers', () => {
