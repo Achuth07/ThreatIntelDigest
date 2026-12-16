@@ -8,7 +8,7 @@ import { EXPOSURE_CACHE, kevCatalogResponse, kevExposureResponse } from '../serv
 import { PRIORITISE_CACHE, cvePrioritiseResponse } from '../server/services/cve-prioritise.js';
 import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
 import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArticleCves, mergeRelatedNews } from '../server/services/article-cves.js';
-import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, limitsFor } from '../server/services/site-rate-limit.js';
+import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, isNoDatabaseRoute, limitsFor } from '../server/services/site-rate-limit.js';
 import { getDb as getSharedDb } from '../server/db.js';
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 
@@ -89,8 +89,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // IMPORTANT: Initialize storage to switch from MemStorage to PostgresStorage
-  // This is required for Vercel serverless functions, but only needs to run once per warm invocation
-  if (!storageInitialized) {
+  // This is required for Vercel serverless functions, but only needs to run once per warm invocation.
+  // Creating it queries rss_sources, so routes that never use Postgres skip it.
+  if (!storageInitialized && !isNoDatabaseRoute(sitemapPath)) {
     await initializeStorage();
     storageInitialized = true;
   }

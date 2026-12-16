@@ -38,7 +38,7 @@ export function isExemptFromSiteLimit(pathname: string, method: string | undefin
     || pathname.startsWith('/api/rss')
     || pathname.startsWith('/feeds/')
     || /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/.test(pathname)
-    || NO_DATABASE_ROUTES.some(route => route.test(pathname));
+    || isNoDatabaseRoute(pathname);
 }
 
 // Routes served without Postgres: the visitor counter (CounterAPI), the threat map (R2) and a CVE's
@@ -48,6 +48,10 @@ const NO_DATABASE_ROUTES = [
   /^\/api\/map-data\/?$/,
   /^\/api\/vulnerabilities\/CVE-\d{4}-\d{4,}\/history$/,
 ];
+
+export function isNoDatabaseRoute(pathname: string): boolean {
+  return NO_DATABASE_ROUTES.some(route => route.test(pathname));
+}
 
 export function clientIp(headers: Record<string, string | string[] | undefined>): string {
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
