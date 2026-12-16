@@ -1,17 +1,10 @@
 import Parser from 'rss-parser';
+import { FEED_HEADERS } from '../server/services/feed-request';
 import { RSS_SOURCES } from '../client/src/lib/rss-sources';
 
 const sources = RSS_SOURCES;
 
-const parser = new Parser({
-    headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Cache-Control': 'no-cache',
-        'Pragma': 'no-cache'
-    }
-});
+const parser = new Parser();
 
 async function checkFeeds() {
     console.log(`Checking ${sources.length} feeds...`);
@@ -28,9 +21,7 @@ async function checkFeeds() {
 
             const response = await fetch(source.url, {
                 signal: controller.signal,
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-                }
+                headers: FEED_HEADERS
             });
             clearTimeout(timeoutId);
 

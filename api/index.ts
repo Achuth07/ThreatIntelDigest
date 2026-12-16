@@ -10,7 +10,8 @@ import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js
 import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArticleCves, mergeRelatedNews } from '../server/services/article-cves.js';
 import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, isNoDatabaseRoute, limitsFor } from '../server/services/site-rate-limit.js';
 import { getDb as getSharedDb } from '../server/db.js';
-import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
+import { FEED_HEADERS } from '../server/services/feed-request.js';
+import { cvePageApiResponse,publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -4158,13 +4159,7 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
 
         const response = await fetch(feedUrl, {
           signal: controller.signal,
-          headers: {
-            'User-Agent': process.env.RSS_USER_AGENT || 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-            'Cache-Control': 'no-cache',
-            'Pragma': 'no-cache'
-          }
+          headers: FEED_HEADERS
         });
         if (timeoutId) clearTimeout(timeoutId);
 

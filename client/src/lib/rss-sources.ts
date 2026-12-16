@@ -83,30 +83,12 @@ export const VENDOR_THREAT_RESEARCH = [
     color: "#3498db",
   },
   {
-    name: "Digital Shadows",
-    url: "https://www.digitalshadows.com/blog-and-research/feed/",
-    icon: "fas fa-eye",
-    color: "#2c3e50",
-  },
-  {
     name: "EclecticIQ",
     url: "https://blog.eclecticiq.com/rss.xml",
     icon: "fas fa-cogs",
     color: "#3498db",
   },
 
-  {
-    name: "FireEye",
-    url: "http://www.fireeye.com/blog/feed",
-    icon: "fas fa-fire",
-    color: "#dc2626",
-  },
-  {
-    name: "Fox-IT International Blog",
-    url: "https://blog.fox-it.com/feed/",
-    icon: "fas fa-globe",
-    color: "#3498db",
-  },
 
   {
     name: "Google Online Security",
@@ -125,12 +107,6 @@ export const VENDOR_THREAT_RESEARCH = [
     url: "https://blog.malwarebytes.com/feed/",
     icon: "fas fa-bug",
     color: "#ef4444",
-  },
-  {
-    name: "McAfee Labs",
-    url: "https://www.mcafee.com/blogs/feed",
-    icon: "fas fa-shield-alt",
-    color: "#c01a1a",
   },
   {
     name: "Proofpoint",
@@ -183,7 +159,7 @@ export const VENDOR_THREAT_RESEARCH = [
   },
   {
     name: "Trend Micro",
-    url: "http://feeds.trendmicro.com/TrendMicroSimplySecurity",
+    url: "https://feeds.feedburner.com/TrendMicroResearch",
     icon: "fas fa-shield-alt",
     color: "#d71921",
   },
@@ -213,7 +189,7 @@ export const VENDOR_THREAT_RESEARCH = [
   },
   {
     name: "Virus Bulletin",
-    url: "https://www.virusbulletin.com/rss",
+    url: "https://virusbulletin.com/rss",
     icon: "fas fa-bug",
     color: "#ef4444",
   },
@@ -231,20 +207,14 @@ export const VENDOR_THREAT_RESEARCH = [
     color: "#f59e0b",
   },
   // Moved from Government & Agency Alerts
-  {
-    name: "Juniper Networks Threat Research",
-    url: "https://blogs.juniper.net/threat-research/feed",
-    icon: "fas fa-network-wired",
-    color: "#1ba0d7",
-  },
 ];
 
 // Government & Agency Alerts
 export const GOVERNMENT_ALERTS = [
 
   {
-    name: "NCSC Threat Reports (UK)",
-    url: "https://www.ncsc.gov.uk/collection/threat-reports/rss",
+    name: "NCSC (UK)",
+    url: "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml",
     icon: "fas fa-crown",
     color: "#dc2626",
   },
@@ -365,8 +335,8 @@ export const GENERAL_SECURITY_NEWS = [
     color: "#dc2626",
   },
   {
-    name: "CIO Magazine (Security)",
-    url: "https://www.cio.com/category/security/index.rss",
+    name: "CSO Online",
+    url: "https://www.csoonline.com/feed/",
     icon: "fas fa-briefcase",
     color: "#3498db",
   },
@@ -389,22 +359,10 @@ export const GENERAL_SECURITY_NEWS = [
     color: "#3498db",
   },
   {
-    name: "Intezer",
-    url: "https://www.intezer.com/blog/feed/",
-    icon: "fas fa-shield-alt",
-    color: "#3498db",
-  },
-  {
     name: "Lohrmann on Cybersecurity",
     url: "http://feeds.feedburner.com/govtech/blogs/lohrmann_on_infrastructure",
     icon: "fas fa-user-tie",
     color: "#3498db",
-  },
-  {
-    name: "Motherboard (tech)",
-    url: "https://www.vice.com/en_us/rss/section/tech",
-    icon: "fas fa-newspaper",
-    color: "#dc2626",
   },
   {
     name: "Schneier on Security",
