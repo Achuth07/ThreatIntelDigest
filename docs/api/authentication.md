@@ -24,6 +24,12 @@ A key in the URL (`?api_key=...`) is refused, because URLs end up in logs, brows
 
 You can have up to 5 active keys. Settings shows when each key was last used, which helps you find keys nothing needs any more.
 
+To check a key from code, call `GET /me`. It works with any scope and returns the key's name, scopes and expiry, the limits with how much of each is used, and this key's requests today:
+
+```bash
+curl -H "X-API-Key: $WHATCYBER_API_KEY" https://api.whatcyber.com/v1/me
+```
+
 ## Scopes
 
 A key can only call the endpoints its scopes allow. A request outside them gets `403 insufficient_scope`, with the missing scope in `error.details.required_scope`.

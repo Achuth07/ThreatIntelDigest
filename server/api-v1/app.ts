@@ -19,6 +19,7 @@ import { ADMIN_LIMITS, IP_LIMITS, hashIp, hit, pruneOldWindows, rateLimitHeaders
 import { pruneOldUsage, recordUsage } from './usage.js';
 import { registerAccountUsageRoutes } from './routes/account-usage.js';
 import { registerAdminRoutes } from './routes/admin.js';
+import { registerMetaRoutes } from './routes/meta.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
 function clientIp(c: Context): string {
@@ -39,6 +40,8 @@ async function afterResponse(c: Context, task: Promise<unknown>): Promise<void> 
 // @hono/zod-openapi. Route modules live in server/api-v1/routes/.
 
 const PUBLIC_SPEC_PATH = /^\/(api\/)?v1\/openapi\.json$/;
+// Public, but still limited per IP: it reads the database (at most once a minute per instance).
+const PUBLIC_STATUS_PATH = /^\/(api\/)?v1\/status\/?$/;
 
 export type ApiEnv = { Variables: { requestId: string; admin: AdminIdentity } };
 
@@ -48,6 +51,7 @@ export { errorBody } from './lib/responses.js';
 export function createV1() {
   const v1 = new OpenAPIHono<ApiEnv>();
   v1.openapi(pingRoute, pingHandler);
+  registerMetaRoutes(v1);
   registerAccountKeyRoutes(v1);
   registerAccountUsageRoutes(v1);
   registerCveRoutes(v1);
@@ -113,6 +117,7 @@ export function createApp() {
       if (ipResults.some(r => r.exceeded)) {
         return c.json(errorBody(c, 'rate_limited', 'Too many requests. Wait for the time in Retry-After.'), 429);
       }
+      if (PUBLIC_STATUS_PATH.test(c.req.path)) return next();
 
       const auth = await authenticateAdmin(db, c.req.header('authorization'), c.req.header('x-api-key'));
       if (!auth.ok) return c.json(errorBody(c, auth.code, auth.message), auth.status);

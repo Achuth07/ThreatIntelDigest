@@ -5,6 +5,7 @@ import "dotenv/config";
 import { readFileSync } from "fs";
 import { getDb } from "../server/db";
 import { assignMissingSlugs } from "../server/services/threat-group-slugs";
+import { recordDatasetFailure, recordDatasetSync, safely } from "../server/services/dataset-status";
 import { ATTACK_BUNDLE_URL, importAttack, parseAttackBundle } from "../server/services/attack-import";
 
 // A valid bundle has well over this many groups; fewer means a truncated or wrong download.
@@ -37,10 +38,12 @@ async function main() {
     // New groups get their public address; existing ones keep theirs.
     const assigned = await assignMissingSlugs(db);
     console.log(`Assigned ${assigned} new slugs.`);
+    await safely(recordDatasetSync(db as any, "threat_actors", { sourceUpdatedAt: null }), "threat actor sync");
     process.exit(0);
 }
 
-main().catch(error => {
+main().catch(async error => {
     console.error("Threat actor import failed:", error);
+    await safely(recordDatasetFailure(getDb() as any, "threat_actors", error), "threat actor failure");
     process.exit(1);
 });

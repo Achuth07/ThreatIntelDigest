@@ -5,6 +5,8 @@ import { ROUTES } from '../helpers/contract.js';
 // (using expectContract) and then add it here.
 const TESTED = [
   'GET /ping',
+  'GET /me',
+  'GET /status',
   'GET /account/keys',
   'POST /account/keys',
   'DELETE /account/keys/{id}',

@@ -9,7 +9,7 @@ import { decodeCursor, encodeCursor, filterKey } from './cursor.js';
 export type ErrorCode =
   | 'invalid_token' | 'insufficient_scope' | 'forbidden' | 'not_found' | 'validation_error'
   | 'rate_limited' | 'quota_exceeded' | 'internal_error' | 'unavailable'
-  | 'session_required' | 'key_limit' | 'verification_required' | 'cursor_expired';
+  | 'session_required' | 'key_required' | 'key_limit' | 'verification_required' | 'cursor_expired';
 
 // Errors: { error: { code, message, details? }, request_id }. Never a stack trace or SQL.
 export function errorBody(c: Context<any>, code: ErrorCode, message: string, details?: Record<string, unknown>) {

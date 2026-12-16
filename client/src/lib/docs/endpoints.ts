@@ -47,6 +47,20 @@ export const ENDPOINTS: EndpointSummary[] = [
     "tag": "Meta"
   },
   {
+    "operationId": "getMe",
+    "method": "GET",
+    "path": "/me",
+    "summary": "Describe the API key you are using",
+    "tag": "Meta"
+  },
+  {
+    "operationId": "getStatus",
+    "method": "GET",
+    "path": "/status",
+    "summary": "Check how fresh each dataset is",
+    "tag": "Meta"
+  },
+  {
     "operationId": "listApiKeys",
     "method": "GET",
     "path": "/account/keys",

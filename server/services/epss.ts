@@ -5,6 +5,7 @@ import { getDb } from '../db.js';
 import { mergeChangeEvents } from './nvd-history.js';
 import { getCveHistory, getEpssSyncState, saveCveHistory, saveEpssSyncState } from './r2.js';
 import { toChangeEventRow, upsertChangeEvents } from './cve-change-events.js';
+import { recordDatasetSync, safely } from './dataset-status.js';
 import { publishEpss, publishSafely } from './cve-page-data.js';
 
 // FIRST's stable link to the latest daily file. It redirects to the dated file.
@@ -162,6 +163,8 @@ export async function ingestEpss(options: { force?: boolean } = {}): Promise<voi
 
   if (!options.force && state?.scoreDate === file.scoreDate) {
     console.log('[EPSS] Already loaded this file. Nothing to do.');
+    // Still a successful check: FIRST has not published anything newer (WHA-65).
+    await safely(recordDatasetSync(getDb() as any, 'epss', { sourceUpdatedAt: file.scoreDate }), 'EPSS sync');
     return;
   }
 
@@ -174,5 +177,6 @@ export async function ingestEpss(options: { force?: boolean } = {}): Promise<voi
   await recordJumps(jumps, file.scoreDate);
   await writeScores(updates);
   await saveEpssSyncState({ scoreDate: file.scoreDate, modelVersion: file.modelVersion });
+  await safely(recordDatasetSync(getDb() as any, 'epss', { sourceUpdatedAt: file.scoreDate }), 'EPSS sync');
   console.log('[EPSS] Done.');
 }

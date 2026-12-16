@@ -34,6 +34,7 @@ Every error has the same shape, whatever the endpoint:
 | 403 | `insufficient_scope` | The key lacks the scope in `details.required_scope` | Use a key with that scope |
 | 403 | `forbidden` | The account cannot use the API yet | Wait for beta access |
 | 403 | `session_required` | An API key was used to manage keys | Manage keys in Settings |
+| 403 | `key_required` | `GET /me` was called without an API key | Call it with your key |
 | 403 | `verification_required` | The account cannot create keys | Sign in with Google |
 | 404 | `not_found` | No such record or route | Check the ID; CVE IDs look like `CVE-2024-3400` |
 | 409 | `key_limit` | The account already has 5 active keys | Revoke one first |

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from '@hono/zod-openapi';
 import { createV1 } from '../../server/api-v1/app.js';
-import { buildSpec, OPERATION_IDS, SUCCESS_EXAMPLES } from '../../server/api-v1/openapi.js';
+import { buildSpec, OPERATION_IDS, PUBLIC_OPERATIONS, SUCCESS_EXAMPLES } from '../../server/api-v1/openapi.js';
 import { ErrorSchema } from '../../server/api-v1/lib/responses.js';
 import { call } from '../helpers/request.js';
 import { ROUTES, strict } from '../helpers/contract.js';
@@ -50,7 +50,10 @@ describe('the OpenAPI document', () => {
 
   it('documents the middleware errors and rate-limit headers on every operation', () => {
     for (const { key, op } of operations) {
-      for (const status of ['401', '429', '500', '503']) expect(op.responses[status], `${key} ${status}`).toBeDefined();
+      for (const status of ['401', '429', '500', '503']) {
+        if (status === '401' && PUBLIC_OPERATIONS.has(key)) { expect(op.responses[status], `${key} is public`).toBeUndefined(); continue; }
+        expect(op.responses[status], `${key} ${status}`).toBeDefined();
+      }
       for (const [status, response] of Object.entries<any>(op.responses)) {
         const headers = resolve(response).headers ?? {};
         for (const header of ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Request-Id']) {

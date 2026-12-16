@@ -207,6 +207,14 @@ def ingest_cwe_data():
             execute_values(cur, insert_query, data_tuples)
             conn.commit()
             print(f"Successfully inserted/updated {len(data_tuples)} CWE categories.")
+            # Freshness for GET /v1/status (WHA-65). The CWE catalogue is never marked stale.
+            cur.execute("""
+                INSERT INTO dataset_status (dataset, last_synced_at, last_attempt_at, last_error, record_count, updated_at)
+                SELECT 'cwes', now(), now(), NULL, count(*), now() FROM cwe_categories
+                ON CONFLICT (dataset) DO UPDATE SET last_synced_at = now(), last_attempt_at = now(),
+                  last_error = NULL, record_count = EXCLUDED.record_count, updated_at = now()
+            """)
+            conn.commit()
         else:
             print("No data to insert.")
 
