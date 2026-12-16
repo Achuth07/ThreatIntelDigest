@@ -1,5 +1,10 @@
 # WhatCyber robots.txt
-# All crawlers, including search engines and AI crawlers, may read public pages.
+# All crawlers, including search engines and AI crawlers, may read public pages,
+# except AhrefsBot: it made about 400,000 requests in four days (Dec 2026) and we
+# do not use Ahrefs.
+User-agent: AhrefsBot
+Disallow: /
+
 User-agent: *
 Allow: /
 

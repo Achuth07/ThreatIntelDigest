@@ -13,6 +13,7 @@ import { injectHead } from '../server/services/head-inject.js';
 import { getCweHub, getCweIndex, getProductHub, getHubCweIds, getHubVendorSlugs, getVendorHub, getVendorIndex } from '../server/services/hub-data.js';
 import { injectBody, stripBody } from '../server/services/page-body.js';
 import { resolvePageHead, type PageData } from '../server/services/page-head.js';
+import { getCvePageBody } from '../server/services/cve-page-data.js';
 
 /**
  * Serves the app's HTML for public pages with the right <head> tags for the URL requested, and a
@@ -59,6 +60,12 @@ function createDataSource(): PageData {
 
   return {
     async getCve(cveId) {
+      // From R2, so crawlers working through the CVE pages do not keep the database awake.
+      try {
+        return await getCvePageBody(cveId);
+      } catch (error) {
+        console.error(`Using the database for ${cveId}:`, error);
+      }
       const query = sql();
       const [kevRows, vulnRows, actorRows] = await Promise.all([
         query`SELECT vendor_project, product, vulnerability_name, date_added, short_description, required_action, due_date,
@@ -369,8 +376,13 @@ function createDataSource(): PageData {
   };
 }
 
+// Pages whose data changes at most daily. They are read from the database, so a longer CDN life means
+// fewer wake-ups.
+const SLOW_SECTIONS = /^\/(threat-actors|vendors|cwe|reports|ransomware-groups)(\/|$)/;
+
 const CACHE = {
   found: 'public, s-maxage=3600, stale-while-revalidate=86400',
+  slow: 'public, s-maxage=21600, stale-while-revalidate=86400',
   notFound: 'public, s-maxage=60',
   fallback: 'no-store',
 };
@@ -414,7 +426,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.setHeader('Location', `${head.redirect}${search ? `?${search}` : ''}`);
       return res.status(301).send('');
     }
-    res.setHeader('Cache-Control', head.status === 404 ? CACHE.notFound : CACHE.found);
+    res.setHeader('Cache-Control', head.status === 404 ? CACHE.notFound : SLOW_SECTIONS.test(pathname) ? CACHE.slow : CACHE.found);
     const html = injectHead(shell, head);
     return res.status(head.status).send(head.body ? injectBody(html, head.body) : html);
   } catch (error) {

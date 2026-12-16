@@ -8,8 +8,9 @@ import { EXPOSURE_CACHE, kevCatalogResponse, kevExposureResponse } from '../serv
 import { PRIORITISE_CACHE, cvePrioritiseResponse } from '../server/services/cve-prioritise.js';
 import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
 import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArticleCves, mergeRelatedNews } from '../server/services/article-cves.js';
-import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, limitsFor } from '../server/services/site-rate-limit.js';
+import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, isNoDatabaseRoute, limitsFor } from '../server/services/site-rate-limit.js';
 import { getDb as getSharedDb } from '../server/db.js';
+import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -79,9 +80,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return handleFeedRequest(req, res, sitemapPath);
   }
 
+  // What the CVE pages request, from R2. Answered before the storage setup and the rate limiter, which
+  // both use Postgres: crawlers open these pages all day and would keep the database awake.
+  const cvePage = await cvePageApiResponse(sitemapPath, req.method, req.query.limit);
+  if (cvePage) {
+    res.setHeader('Cache-Control', cvePage.cache);
+    return res.status(cvePage.status).json(cvePage.body);
+  }
+
   // IMPORTANT: Initialize storage to switch from MemStorage to PostgresStorage
-  // This is required for Vercel serverless functions, but only needs to run once per warm invocation
-  if (!storageInitialized) {
+  // This is required for Vercel serverless functions, but only needs to run once per warm invocation.
+  // Creating it queries rss_sources, so routes that never use Postgres skip it.
+  if (!storageInitialized && !isNoDatabaseRoute(sitemapPath)) {
     await initializeStorage();
     storageInitialized = true;
   }
@@ -155,11 +165,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Watchlist endpoints
     if (pathname.startsWith('/api/watchlist')) {
       return handleWatchlistEndpoints(req, res, action);
-    }
-
-    // Visitor count endpoints
-    if (pathname.startsWith('/api/visitor-count')) {
-      return handleVisitorCountEndpoints(req, res, action);
     }
 
     // Stats endpoints
@@ -3309,74 +3314,6 @@ async function handleUserPreferencesEndpoints(req: VercelRequest, res: VercelRes
   }
 }
 
-async function handleVisitorCountEndpoints(req: VercelRequest, res: VercelResponse, action: string) {
-  // Set CORS headers
-  res.setHeader('Access-Control-Allow-Origin', 'https://www.whatcyber.com');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Max-Age', '86400'); // 24 hours
-  res.setHeader('Vary', 'Origin'); // Important for CORS with multiple origins
-
-  // Handle OPTIONS request for CORS preflight
-  if (req.method === 'OPTIONS') {
-    res.status(200).end();
-    return;
-  }
-
-  try {
-    const apiToken = process.env.VITE_THREATFEED_COUNTER || process.env.COUNTERAPI_TOKEN;
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
-    if (apiToken) {
-      headers['Authorization'] = `Bearer ${apiToken}`;
-    }
-
-    if (req.method === 'POST') {
-      // Increment visitor count using CounterAPI v2 (uses GET method)
-      const counterUrl = `https://api.counterapi.dev/v2/threatfeed/visitorstothreatfeed/up`;
-
-      const response = await fetch(counterUrl, {
-        method: 'GET',
-        headers
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`CounterAPI v2 increment failed: ${response.status} ${response.statusText}`, errorText);
-        throw new Error(`CounterAPI v2 increment failed: ${response.status} ${response.statusText} - ${errorText}`);
-      }
-
-      const data = await response.json();
-      const count = data.data?.up_count ?? data.up_count ?? data.count ?? 0;
-      res.status(200).json({ ...data, count });
-    } else if (req.method === 'GET') {
-      // Get visitor count using CounterAPI v2
-      const counterUrl = `https://api.counterapi.dev/v2/threatfeed/visitorstothreatfeed`;
-
-      const response = await fetch(counterUrl, {
-        method: 'GET',
-        headers
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`CounterAPI v2 fetch failed: ${response.status} ${response.statusText}`, errorText);
-        throw new Error(`CounterAPI v2 fetch failed: ${response.status} ${response.statusText} - ${errorText}`);
-      }
-
-      const data = await response.json();
-      const count = data.data?.up_count ?? data.up_count ?? data.count ?? 0;
-      res.status(200).json({ ...data, count });
-    } else {
-      res.status(405).json({ error: 'Method not allowed' });
-    }
-  } catch (error) {
-    console.error('Visitor count API error:', error);
-    res.status(500).json({ error: 'Failed to process visitor count request', details: error instanceof Error ? error.message : 'Unknown error' });
-  }
-}
-
 async function handleVulnerabilitiesEndpoints(req: VercelRequest, res: VercelResponse, action: string) {
   if (req.method !== 'GET') {
     return res.status(405).json({ message: 'Method not allowed' });
@@ -4319,6 +4256,10 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
     }
 
     console.log(`Feed fetch complete. Fetched ${totalFetched} new articles, skipped ${totalSkippedOld} older than ${ARTICLE_RETENTION_DAYS} days, ${cveLinksCreated} new CVE links.`);
+
+    // The CVE pages read their news from R2.
+    await publishSafely('CVE news', () => publishCveNews(db as any));
+
     res.json({
       message: `Successfully fetched ${totalFetched} new articles`,
       totalFetched,
@@ -5537,7 +5478,10 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       if (last && Date.now() - new Date(last).getTime() < 6 * 60 * 60 * 1000) {
         return res.json({ skipped: true, reason: 'refreshed recently', last });
       }
-      return res.json(await hubs.refreshHubStats(query));
+      const refreshed = await hubs.refreshHubStats(query);
+      // The CVE pages read which hubs exist from R2.
+      await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
+      return res.json(refreshed);
     }
 
     const parts = pathname.replace(/^\/api\/hubs\//, '').replace(/\/+$/, '').split('/');

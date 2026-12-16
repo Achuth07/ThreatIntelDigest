@@ -6,6 +6,7 @@ import { mergeChangeEvents } from './nvd-history.js';
 import { getCveHistory, getEpssSyncState, saveCveHistory, saveEpssSyncState } from './r2.js';
 import { toChangeEventRow, upsertChangeEvents } from './cve-change-events.js';
 import { recordDatasetSync, safely } from './dataset-status.js';
+import { publishEpss, publishSafely } from './cve-page-data.js';
 
 // FIRST's stable link to the latest daily file. It redirects to the dated file.
 const EPSS_CURRENT_URL = 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz';
@@ -156,6 +157,9 @@ export async function ingestEpss(options: { force?: boolean } = {}): Promise<voi
   const file = await downloadEpssFile();
   const state = await getEpssSyncState();
   console.log(`[EPSS] ${file.scores.size} scores for ${file.scoreDate} (model ${file.modelVersion})`);
+
+  // The CVE pages read EPSS from R2. Skips itself when this file is already published.
+  await publishSafely('EPSS', () => publishEpss(file));
 
   if (!options.force && state?.scoreDate === file.scoreDate) {
     console.log('[EPSS] Already loaded this file. Nothing to do.');
