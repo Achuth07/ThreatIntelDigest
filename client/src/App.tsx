@@ -50,6 +50,8 @@ const FeedsPage = lazy(() => import("@/pages/feeds"));
 const KevReportPage = lazy(() => import("@/pages/kev-report"));
 const GlossaryPage = lazy(() => import("@/pages/glossary"));
 const GlossaryTermPage = lazy(() => import("@/pages/glossary-term"));
+const GuidesPage = lazy(() => import("@/pages/guides"));
+const GuidePage = lazy(() => import("@/pages/guide"));
 const VendorsPage = lazy(() => import("@/pages/vendors"));
 const VendorDetailPage = lazy(() => import("@/pages/vendor-detail"));
 const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
@@ -148,6 +150,8 @@ function Router() {
         <Route path="/feeds" component={FeedsPage} />
         <Route path="/glossary" component={GlossaryPage} />
         <Route path="/glossary/:slug" component={GlossaryTermPage} />
+        <Route path="/guides" component={GuidesPage} />
+        <Route path="/guides/:slug" component={GuidePage} />
         <Route path="/reports/kev" component={KevReportsPage} />
         <Route path="/reports/kev/:month" component={KevReportPage} />
         {/* The CVSS 4.0 calculator is a tab of the one calculator page; the server answers this with a 301, this covers in-app links. */}

@@ -9,6 +9,7 @@
  * Keep this in step with what the pages show: same facts, simpler layout.
  */
 
+import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, formatDay, guidePath, type Guide } from '../../client/src/lib/guides.js';
 import { ACTORS_HUB, CVE_HUB, CWE_HUB, KEV_HUB, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
 import { CARD_COVER, POST_COVER } from '../../client/src/lib/cover-image.js';
@@ -86,6 +87,7 @@ const NAV = [
   { href: VENDORS_HUB, label: 'By vendor' },
   { href: CWE_HUB, label: 'By weakness' },
   { href: '/glossary', label: 'Glossary' },
+  { href: '/guides', label: 'Guides' },
   { href: '/blog', label: 'Blog' },
 ];
 
@@ -720,7 +722,7 @@ export function renderPrioritiseToolBody(): string {
 ${PRIORITISE_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}
 <p class="crumbs">Data: the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" rel="noopener">CISA Known Exploited Vulnerabilities catalog</a>, CVSS from the National Vulnerability Database and <a href="https://www.first.org/epss/" rel="noopener">FIRST EPSS</a>.</p>
 <h2>More on WhatCyber</h2>
-<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(CVSS_TOOL_PATH)}">CVSS calculator</a></li></ul>`;
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(CVSS_TOOL_PATH)}">CVSS calculator</a></li><li><a href="/guides/prioritise-patching-kev-epss-cvss">Guide: prioritise patching with KEV, EPSS and CVSS</a></li></ul>`;
   return shell('CVE prioritiser', inner);
 }
 
@@ -849,6 +851,31 @@ ${term.details.map((p) => `<p>${esc(p)}</p>`).join('')}
 }
 
 // ---------------------------------------------------------------------------------------------
+// Guides (WHA-26)
+
+export function renderGuidesIndexBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Guides</p>
+<h1>Guides</h1>
+<p>${esc(GUIDES_INTRO)}</p>
+<ul>${GUIDES.map((g) => `<li><a href="${esc(guidePath(g.slug))}">${esc(g.title)}</a>: ${esc(g.description)}</li>`).join('')}</ul>`;
+  return shell('Guides', inner);
+}
+
+/** A guide: the same Markdown the app renders, with its byline. The Markdown carries the h1. */
+export function renderGuideBody(guide: Guide): string {
+  const byline = `<p class="crumbs">By ${esc(GUIDE_AUTHOR.name)}, ${esc(GUIDE_AUTHOR.jobTitle)}. Published ${esc(formatDay(guide.published))}${guide.updated !== guide.published ? `, updated ${esc(formatDay(guide.updated))}` : ''}.</p>`;
+  const others = GUIDES.filter((g) => g.slug !== guide.slug);
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / <a href="${esc(GUIDES_PATH)}">Guides</a> / ${esc(guide.nav)}</p>
+${markdownToHtml(guide.markdown).replace(/(<\/h1>)/, `$1${byline}`)}
+<h2>About the author</h2>
+<p>${esc(GUIDE_AUTHOR.bio)}</p>
+${others.length ? `<h2>More guides</h2><ul>${others.map((g) => `<li><a href="${esc(guidePath(g.slug))}">${esc(g.title)}</a></li>`).join('')}</ul>` : ''}`;
+  return shell(guide.title, inner);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Landing page (WHA-96)
 
 const LANDING_SECTIONS = [
@@ -932,7 +959,7 @@ ${FEED_DOCS.map((feed) => `<h3>${esc(feed.name)}</h3>
 <h2>Frequently asked questions</h2>
 ${FEEDS_FAQ.map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li><li><a href="/guides/free-threat-intelligence-feeds">Guide: free threat intelligence feeds compared</a></li></ul>`;
   return shell('RSS and JSON feeds', inner);
 }
 

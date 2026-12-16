@@ -97,7 +97,8 @@ export default function FeedsPage() {
 
         <p className="text-sm text-slate-500">
           See also the <Link href="/cisa-kev" className="text-whatcyber-teal hover:underline">CISA KEV catalog</Link> and the{' '}
-          <Link href="/reports/kev" className="text-whatcyber-teal hover:underline">monthly KEV reports</Link>.
+          <Link href="/reports/kev" className="text-whatcyber-teal hover:underline">monthly KEV reports</Link>. For other free sources, see the{' '}
+          <Link href="/guides/free-threat-intelligence-feeds" className="text-whatcyber-teal hover:underline">guide to free threat intelligence feeds</Link>.
         </p>
       </div>
     </AppShell>
