@@ -91,6 +91,21 @@ async function writeR2Json(key: string, data: unknown): Promise<void> {
     }));
 }
 
+// A CVE's record, or null when there is none. Unlike fetchCveFromR2, an outage throws, so a page is
+// never served as "not found" because storage was down.
+export async function readStoredCve(cveId: string): Promise<any | null> {
+    return readR2Json<any>(`cves/${cveId}.json`);
+}
+
+// Shared files for the CVE pages (server/services/cve-page-data.ts).
+export async function readPageData<T>(key: string): Promise<T | null> {
+    return readR2Json<T>(`page-data/${key}`);
+}
+
+export async function writePageData(key: string, data: unknown): Promise<void> {
+    await writeR2Json(`page-data/${key}`, data);
+}
+
 export async function getCveHistory(cveId: string): Promise<CveChangeEvent[]> {
     return (await readR2Json<CveChangeEvent[]>(`cve-history/${cveId}.json`)) ?? [];
 }

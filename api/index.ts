@@ -10,6 +10,7 @@ import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js
 import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArticleCves, mergeRelatedNews } from '../server/services/article-cves.js';
 import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, limitsFor } from '../server/services/site-rate-limit.js';
 import { getDb as getSharedDb } from '../server/db.js';
+import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -77,6 +78,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Public feeds (WHA-31) are rewritten here from vercel.json, and need no storage setup either.
   if (sitemapPath.startsWith('/feeds/')) {
     return handleFeedRequest(req, res, sitemapPath);
+  }
+
+  // What the CVE pages request, from R2. Answered before the storage setup and the rate limiter, which
+  // both use Postgres: crawlers open these pages all day and would keep the database awake.
+  const cvePage = await cvePageApiResponse(sitemapPath, req.method, req.query.limit);
+  if (cvePage) {
+    res.setHeader('Cache-Control', cvePage.cache);
+    return res.status(cvePage.status).json(cvePage.body);
   }
 
   // IMPORTANT: Initialize storage to switch from MemStorage to PostgresStorage
@@ -4319,6 +4328,10 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
     }
 
     console.log(`Feed fetch complete. Fetched ${totalFetched} new articles, skipped ${totalSkippedOld} older than ${ARTICLE_RETENTION_DAYS} days, ${cveLinksCreated} new CVE links.`);
+
+    // The CVE pages read their news from R2.
+    await publishSafely('CVE news', () => publishCveNews(db as any));
+
     res.json({
       message: `Successfully fetched ${totalFetched} new articles`,
       totalFetched,
@@ -5537,7 +5550,10 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       if (last && Date.now() - new Date(last).getTime() < 6 * 60 * 60 * 1000) {
         return res.json({ skipped: true, reason: 'refreshed recently', last });
       }
-      return res.json(await hubs.refreshHubStats(query));
+      const refreshed = await hubs.refreshHubStats(query);
+      // The CVE pages read which hubs exist from R2.
+      await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
+      return res.json(refreshed);
     }
 
     const parts = pathname.replace(/^\/api\/hubs\//, '').replace(/\/+$/, '').split('/');
