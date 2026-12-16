@@ -3,8 +3,8 @@
  * same small parser as the developer docs (lib/docs/markdown.ts) so the app and the server-rendered
  * copy show the same text. Keep this file free of React and browser APIs, the server uses it too.
  */
-import { FEEDS_GUIDE } from './guides/feeds-guide';
-import { PRIORITISE_GUIDE } from './guides/prioritise-guide';
+import { FEEDS_GUIDE } from './guides/feeds-guide.js';
+import { PRIORITISE_GUIDE } from './guides/prioritise-guide.js';
 
 export const GUIDES_PATH = '/guides';
 export const guidePath = (slug: string) => `${GUIDES_PATH}/${slug}`;
