@@ -5,7 +5,7 @@ import { VulnsSidebar } from '@/components/layout/sidebars/vulns-sidebar';
 import { MarkdownView } from '@/components/docs/markdown-view';
 import { SEO } from '@/components/seo';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
-import { GUIDES, GUIDES_PATH, GUIDE_AUTHOR, findGuide, formatDay, guideMeta, guidePath } from '@/lib/guides';
+import { GUIDES, GUIDES_PATH, GUIDE_AUTHOR, authorPath, findGuide, formatDay, guideMeta, guidePath } from '@/lib/guides';
 import { parseMarkdown } from '@/lib/docs/markdown';
 import NotFound from '@/pages/not-found';
 
@@ -31,13 +31,16 @@ export default function GuidePage() {
         </p>
         {first ? <MarkdownView blocks={[first]} /> : null}
         <p className="text-sm text-slate-400">
-          By <strong className="font-semibold text-slate-200">{GUIDE_AUTHOR.name}</strong>, {GUIDE_AUTHOR.jobTitle}. Published {formatDay(guide.published)}
+          By <Link href={authorPath(GUIDE_AUTHOR.slug)} className="font-semibold text-slate-200 hover:underline">{GUIDE_AUTHOR.name}</Link>, {GUIDE_AUTHOR.jobTitle}. Published {formatDay(guide.published)}
           {guide.updated !== guide.published ? `, updated ${formatDay(guide.updated)}` : ''}.
         </p>
         <MarkdownView blocks={rest} />
         <section className="space-y-2 border-t border-slate-800 pt-6">
           <h2 className="text-lg font-semibold text-slate-100">About the author</h2>
-          <p className="text-sm leading-6 text-slate-400">{GUIDE_AUTHOR.bio}</p>
+          <p className="text-sm leading-6 text-slate-400">
+            {GUIDE_AUTHOR.bio}{' '}
+            <Link href={authorPath(GUIDE_AUTHOR.slug)} className="text-whatcyber-teal hover:underline">More about {GUIDE_AUTHOR.name}</Link>.
+          </p>
         </section>
         {others.length > 0 && (
           <section className="space-y-2">

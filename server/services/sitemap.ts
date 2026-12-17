@@ -4,7 +4,7 @@ import { PATCH_TUESDAY_PATH, patchTuesdayReportPath } from '../../client/src/lib
 import { readPatchTuesdayIndex } from './patch-tuesday.js';
 import { KEV_REPORT_PATH, availableMonths, reportPath } from '../../client/src/lib/kev-report.js';
 import { actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
-import { GUIDES, GUIDES_PATH, guidePath } from '../../client/src/lib/guides.js';
+import { GUIDES, GUIDES_PATH, GUIDE_AUTHOR, authorPath, guidePath } from '../../client/src/lib/guides.js';
 import { GLOSSARY, GLOSSARY_PATH, termPath } from '../../client/src/lib/glossary.js';
 import { DOCS_PATHS } from '../../client/src/lib/docs/meta.js';
 import { CVE_SITEMAP_PAGE_SIZE, countTier2, getTier2Days, listTier2, type RawSql } from './cve-tier.js';
@@ -49,6 +49,7 @@ const CORE_PATHS = [
   GLOSSARY_PATH,
   GUIDES_PATH,
   ...GUIDES.map((g) => guidePath(g.slug)),
+  authorPath(GUIDE_AUTHOR.slug),
   ...GLOSSARY.map((t) => termPath(t.slug)),
   ...DOCS_PATHS,
   '/about',

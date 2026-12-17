@@ -70,7 +70,7 @@ describe('guide pages', () => {
       expect(ld).toContain('"Article"');
       expect(ld).toContain('Achuth Chandra');
       expect(head.body!.match(/<h1[ >]/g)).toHaveLength(1);
-      expect(head.body).toContain('By Achuth Chandra, Security Engineer');
+      expect(head.body).toContain('By <a href="/authors/achuth-chandra">Achuth Chandra</a>, Security Engineer');
       expect(head.body).toContain('<table>');
       expect(head.noindex).toBeFalsy();
     }
@@ -86,5 +86,32 @@ describe('guide pages', () => {
     const xml = await renderSitemap('core', () => ({}));
     expect(xml).toContain('<loc>https://www.whatcyber.com/guides</loc>');
     for (const g of GUIDES) expect(xml).toContain(`<loc>https://www.whatcyber.com${guidePath(g.slug)}</loc>`);
+  });
+});
+
+describe('author page (WHA-27)', () => {
+  it('serves the author with a profile, one h1 and the guides, and 404s anyone else', async () => {
+    const head = await resolvePageHead('/authors/achuth-chandra', noData);
+    expect(head.status).toBe(200);
+    expect(head.canonical).toBe('https://www.whatcyber.com/authors/achuth-chandra');
+    expect(JSON.stringify(head.jsonLd)).toContain('"ProfilePage"');
+    expect(head.body!.match(/<h1>/g)).toHaveLength(1);
+    expect(head.body).toContain(GUIDE_AUTHOR.bio);
+    for (const g of GUIDES) expect(head.body).toContain(`href="${guidePath(g.slug)}"`);
+    expect((await resolvePageHead('/authors/someone-else', noData)).status).toBe(404);
+  });
+
+  it('is linked from each guide and named in its structured data by reference', async () => {
+    for (const g of GUIDES) {
+      const head = await resolvePageHead(guidePath(g.slug), noData);
+      expect(head.body).toContain('href="/authors/achuth-chandra"');
+      const ld = JSON.stringify(head.jsonLd);
+      expect(ld).toContain('"author":{"@id":"https://www.whatcyber.com/authors/achuth-chandra#person"}');
+      expect(ld).toContain('"@type":"Person"');
+    }
+  });
+
+  it('is in the core sitemap', async () => {
+    expect(await renderSitemap('core', () => ({}))).toContain('<loc>https://www.whatcyber.com/authors/achuth-chandra</loc>');
   });
 });

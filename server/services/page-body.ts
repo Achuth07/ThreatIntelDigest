@@ -10,7 +10,7 @@
  */
 
 import { PATCH_TUESDAY_ANSWER, PATCH_TUESDAY_METHOD, formatDay as patchDay, patchTuesdayAnswer, patchTuesdayCitation, patchTuesdayFaq, patchTuesdayReportPath, pct, type PatchTuesdayIndexRow, type PatchTuesdayReport, type PatchTuesdayRow } from '../../client/src/lib/patch-tuesday.js';
-import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, formatDay, guidePath, type Guide } from '../../client/src/lib/guides.js';
+import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, authorPath, formatDay, guidePath, type Guide } from '../../client/src/lib/guides.js';
 import { ACTORS_HUB, CVE_HUB, CWE_HUB, KEV_HUB, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
 import { CARD_COVER, POST_COVER } from '../../client/src/lib/cover-image.js';
@@ -930,15 +930,29 @@ export function renderGuidesIndexBody(): string {
 
 /** A guide: the same Markdown the app renders, with its byline. The Markdown carries the h1. */
 export function renderGuideBody(guide: Guide): string {
-  const byline = `<p class="crumbs">By ${esc(GUIDE_AUTHOR.name)}, ${esc(GUIDE_AUTHOR.jobTitle)}. Published ${esc(formatDay(guide.published))}${guide.updated !== guide.published ? `, updated ${esc(formatDay(guide.updated))}` : ''}.</p>`;
+  const byline = `<p class="crumbs">By <a href="${esc(authorPath(GUIDE_AUTHOR.slug))}">${esc(GUIDE_AUTHOR.name)}</a>, ${esc(GUIDE_AUTHOR.jobTitle)}. Published ${esc(formatDay(guide.published))}${guide.updated !== guide.published ? `, updated ${esc(formatDay(guide.updated))}` : ''}.</p>`;
   const others = GUIDES.filter((g) => g.slug !== guide.slug);
   const inner = `
 <p class="crumbs"><a href="/">WhatCyber</a> / <a href="${esc(GUIDES_PATH)}">Guides</a> / ${esc(guide.nav)}</p>
 ${markdownToHtml(guide.markdown).replace(/(<\/h1>)/, `$1${byline}`)}
 <h2>About the author</h2>
-<p>${esc(GUIDE_AUTHOR.bio)}</p>
+<p>${esc(GUIDE_AUTHOR.bio)} <a href="${esc(authorPath(GUIDE_AUTHOR.slug))}">More about ${esc(GUIDE_AUTHOR.name)}</a>.</p>
 ${others.length ? `<h2>More guides</h2><ul>${others.map((g) => `<li><a href="${esc(guidePath(g.slug))}">${esc(g.title)}</a></li>`).join('')}</ul>` : ''}`;
   return shell(guide.title, inner);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Author page (WHA-27)
+
+export function renderAuthorBody(): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / ${esc(GUIDE_AUTHOR.name)}</p>
+<h1>${esc(GUIDE_AUTHOR.name)}</h1>
+<p class="lede">${esc(GUIDE_AUTHOR.jobTitle)}</p>
+<p>${esc(GUIDE_AUTHOR.bio)}</p>
+<h2>Guides</h2>
+<ul>${GUIDES.map((g) => `<li><a href="${esc(guidePath(g.slug))}">${esc(g.title)}</a>, published ${esc(formatDay(g.published))}</li>`).join('')}</ul>`;
+  return shell(GUIDE_AUTHOR.name, inner);
 }
 
 // ---------------------------------------------------------------------------------------------
