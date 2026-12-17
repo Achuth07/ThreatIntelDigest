@@ -3,10 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, canonicalFor, isNoindexPath } from '../client/src/lib/seo-core.js';
-import { UUID_PATTERN } from '../client/src/lib/urls.js';
 import { CARD_COVER, POST_COVER, coverImageUrl } from '../client/src/lib/cover-image.js';
-import { actorSnippet, publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
-import { loadActorFacts } from '../server/services/actor-facts.js';
+import { showDrafts } from '../client/src/lib/actor-profile.js';
 import { getRansomwareHub } from '../server/services/ransomware-hub.js';
 import { getKevReport, getKevReportIndex } from '../server/services/kev-report.js';
 import { readPatchTuesdayIndex, readPatchTuesdayReport } from '../server/services/patch-tuesday.js';
@@ -14,7 +12,9 @@ import { injectHead } from '../server/services/head-inject.js';
 import { getCweHub, getCweIndex, getProductHub, getHubCweIds, getHubVendorSlugs, getVendorHub, getVendorIndex } from '../server/services/hub-data.js';
 import { injectBody, stripBody } from '../server/services/page-body.js';
 import { resolvePageHead, type PageData } from '../server/services/page-head.js';
-import { getCvePageBody } from '../server/services/cve-page-data.js';
+import { getCvePageBody, loadHubs } from '../server/services/cve-page-data.js';
+import * as snapshots from '../server/services/page-snapshots.js';
+import { actorBody, actorsPage, loadActorDetail, loadActorList } from '../server/services/actor-detail.js';
 
 /**
  * Serves the app's HTML for public pages with the right <head> tags for the URL requested, and a
@@ -43,6 +43,16 @@ async function loadShell(host: string | undefined): Promise<string> {
   if (!response.ok) throw new Error(`Could not load index.html (${response.status})`);
   cachedShell = stripBody(await response.text());
   return cachedShell;
+}
+
+// Pages are read from R2, so crawlers do not keep the database awake. The database is the fallback.
+async function stored<T>(what: string, read: () => Promise<T>, fromDatabase: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    console.error(`Using the database for ${what}:`, error);
+    return fromDatabase();
+  }
 }
 
 function createDataSource(): PageData {
@@ -157,73 +167,16 @@ function createDataSource(): PageData {
     },
 
     async getActor(idOrSlug) {
-      const isId = UUID_PATTERN.test(idOrSlug);
-      let base: any = null;
-      try {
-        const rows = isId
-          ? await sql()`SELECT id, slug, name, aliases, description FROM threat_groups WHERE id = ${idOrSlug}`
-          : await sql()`SELECT id, slug, name, aliases, description FROM threat_groups WHERE slug = ${idOrSlug}`;
-        base = rows[0] ?? null;
-      } catch (error) {
-        // The slug column may not exist yet (migration 005 not run). Old id-based links still work.
-        if (!isId) throw error;
-        const rows = await sql()`SELECT id, name, aliases, description FROM threat_groups WHERE id = ${idOrSlug}`;
-        base = rows[0] ? { ...rows[0], slug: null } : null;
-      }
-      if (!base) return null;
-
-      // What MITRE ATT&CK and our news links say about the actor (WHA-55, WHA-20). Each part is optional:
-      // if a table is missing or slow, the page still renders with the name, aliases and description.
-      const query = sql();
-      const part = async <T>(run: () => Promise<T>, fallback: T): Promise<T> => {
-        try {
-          return await run();
-        } catch {
-          return fallback;
-        }
-      };
-      const [attack, techniques, software, cves, articles] = await Promise.all([
-        part(() => query`SELECT attack_id FROM threat_groups WHERE id = ${base.id}`, [] as any[]),
-        part(
-          () => query`SELECT t.attack_id, t.name, t.tactics, t.is_subtechnique
-                      FROM actor_techniques at JOIN attack_techniques t ON t.stix_id = at.technique_stix_id
-                      WHERE at.threat_group_id = ${base.id} ORDER BY t.attack_id`,
-          [] as any[],
-        ),
-        part(
-          () => query`SELECT s.name, s.software_type FROM actor_software asw JOIN attack_software s ON s.stix_id = asw.software_stix_id
-                      WHERE asw.threat_group_id = ${base.id} ORDER BY s.name`,
-          [] as any[],
-        ),
-        part(
-          () => query`SELECT DISTINCT ON (c.cve_id) c.cve_id, c.confidence, (k.cve_id IS NOT NULL) AS in_kev, v.cvss_v3_score
-                      FROM actor_cves c
-                      LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = c.cve_id
-                      LEFT JOIN vulnerabilities v ON v.id = c.cve_id
-                      WHERE c.threat_group_id = ${base.id}
-                      ORDER BY c.cve_id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END`,
-          [] as any[],
-        ),
-        part(
-          () => query`SELECT a.title, a.source, a.published_at FROM article_threat_groups atg JOIN articles a ON a.id = atg.article_id
-                      WHERE atg.threat_group_id = ${base.id} ORDER BY a.published_at DESC LIMIT 5`,
-          [] as any[],
-        ),
-      ]);
-
-      return {
-        ...base,
-        attackId: (attack[0] as any)?.attack_id ?? null,
-        techniques: (techniques as any[]).map((r) => ({ attackId: r.attack_id, name: r.name, tactics: Array.isArray(r.tactics) ? r.tactics : [], isSubtechnique: !!r.is_subtechnique })),
-        software: (software as any[]).map((r) => ({ name: r.name, type: r.software_type })),
-        cves: (cves as any[])
-          .map((r) => ({ cveId: r.cve_id, confidence: r.confidence, inKev: !!r.in_kev, cvssScore: r.cvss_v3_score == null ? null : Number(r.cvss_v3_score) }))
-          .sort((a, b) => (a.confidence === b.confidence ? b.cveId.localeCompare(a.cveId) : a.confidence === 'high' ? -1 : 1)),
-        articles: (articles as any[]).map((r) => ({ title: r.title, source: r.source, publishedAt: r.published_at })),
-      };
+      const actor = await stored(`actor ${idOrSlug}`, () => snapshots.readActor(idOrSlug), () => loadActorDetail(sql(), idOrSlug));
+      return actor && actorBody(actor);
     },
 
     async getKevPage(page, pageSize) {
+      try {
+        return await snapshots.readKevPage(page, pageSize);
+      } catch (error) {
+        console.error('Using the database for the KEV catalog:', error);
+      }
       const query = sql();
       const [countRows, vendorRows, rows] = await Promise.all([
         query`SELECT count(*)::int AS total FROM known_exploited_vulnerabilities`,
@@ -254,66 +207,25 @@ function createDataSource(): PageData {
     },
 
     async getActorsPage(page, pageSize) {
-      const query = sql();
-      const [countRows, rows] = await Promise.all([
-        query`SELECT count(*)::int AS total, max(last_updated) AS latest FROM threat_groups`,
-        query`SELECT id, slug, name, aliases, description FROM threat_groups
-              ORDER BY last_updated DESC NULLS LAST, name
-              LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
-      ]);
-      const total = Number((countRows[0] as any)?.total ?? 0);
-
-      // A short line per actor from its written profile or its own ATT&CK data, not MITRE's description
-      // (WHA-20). If the extra queries fail, the entries keep MITRE's text and the page still renders.
-      let entries = rows as any[];
-      try {
-        const facts = await loadActorFacts(query, entries);
-        const drafts = showDrafts(process.env.VERCEL_ENV);
-        entries = entries.map((r) => ({ ...r, snippet: actorSnippet(publishedProfile(r.slug, drafts), facts.get(r.id)!) || null }));
-      } catch {
-        /* keep MITRE's text for this page */
-      }
-      return { page, total, latest: (countRows[0] as any)?.latest ?? null, totalPages: Math.max(1, Math.ceil(total / pageSize)), entries };
+      const actors = await stored('the actor list', snapshots.readActorList, () => loadActorList(sql(), showDrafts(process.env.VERCEL_ENV)));
+      return actorsPage(actors, page, pageSize);
     },
 
     async getLatestCves(limit) {
-      const query = sql();
-      const [countRows, rows] = await Promise.all([
-        query`SELECT count(*)::int AS total FROM vulnerabilities`,
-        query`SELECT id, published_date, cvss_v3_severity, cvss_v3_score, vendors
-              FROM vulnerabilities ORDER BY published_date DESC, id DESC LIMIT ${limit}`,
-      ]);
-      return {
-        total: Number((countRows[0] as any)?.total ?? 0),
-        entries: (rows as any[]).map((r) => ({
-          id: r.id,
-          publishedDate: r.published_date,
-          severity: r.cvss_v3_severity,
-          score: r.cvss_v3_score === null || r.cvss_v3_score === undefined ? null : Number(r.cvss_v3_score),
-          vendors: Array.isArray(r.vendors) ? r.vendors : [],
-        })),
-      };
+      return stored('the latest CVEs', () => snapshots.readLatestCves(limit), () => snapshots.queryLatestCves(sql(), limit));
     },
 
     async getLatestArticles(limit) {
-      const rows = await sql()`SELECT title, summary, url, source, threat_level, published_at FROM articles
-                               ORDER BY published_at DESC LIMIT ${limit}`;
-      return (rows as any[]).map((r) => ({
-        title: r.title,
-        summary: r.summary,
-        url: r.url,
-        source: r.source,
-        threatLevel: r.threat_level ?? null,
-        publishedAt: r.published_at,
-      }));
+      return stored('the latest articles', () => snapshots.readLatestArticles(limit), () => snapshots.queryLatestArticles(sql(), limit));
     },
 
     async getKevReport(month) {
-      return getKevReport(sql(), month);
+      // A month that has just ended is not in storage until the nightly job. Other unknown months cost no query.
+      return (await snapshots.readKevReport(month).catch(() => null)) ?? getKevReport(sql(), month);
     },
 
     async getKevReportIndex() {
-      return getKevReportIndex(sql());
+      return stored('the KEV report list', snapshots.readKevReportIndex, () => getKevReportIndex(sql()));
     },
 
     // Patch Tuesday reports come from R2 only, so crawlers never reach the database (WHA-27).
@@ -326,28 +238,27 @@ function createDataSource(): PageData {
     },
 
     async getRansomwareHub() {
-      return getRansomwareHub(sql());
+      return stored('the ransomware groups', snapshots.readRansomwareHub, () => getRansomwareHub(sql()));
     },
 
     async getVendorIndex() {
-      return getVendorIndex(sql());
+      return stored('the vendor list', async () => (await loadHubs()).vendors, () => getVendorIndex(sql()));
     },
     async getCweIndex() {
-      return getCweIndex(sql());
+      return stored('the CWE list', async () => (await loadHubs()).cwes, () => getCweIndex(sql()));
     },
     async getVendorHub(slug) {
-      return getVendorHub(sql(), slug);
+      return stored(`vendor ${slug}`, () => snapshots.readVendorHub(slug), () => getVendorHub(sql(), slug));
     },
     async getCweHub(id) {
-      return getCweHub(sql(), id);
+      return stored(id, () => snapshots.readCweHub(id), () => getCweHub(sql(), id));
     },
     async getProductHub(vendor, product) {
-      return getProductHub(sql(), vendor, product);
+      return stored(`product ${vendor}/${product}`, () => snapshots.readProductHub(vendor, product), () => getProductHub(sql(), vendor, product));
     },
 
     async getSources() {
-      const rows = await sql()`SELECT name, url FROM rss_sources WHERE is_active = true ORDER BY name`;
-      return rows.map((row: any) => ({ name: row.name, url: row.url }));
+      return stored('the sources', snapshots.readSources, () => snapshots.querySources(sql()));
     },
 
     async listPosts() {
@@ -386,8 +297,7 @@ function createDataSource(): PageData {
   };
 }
 
-// Pages whose data changes at most daily. They are read from the database, so a longer CDN life means
-// fewer wake-ups.
+// Pages whose data changes at most daily.
 const SLOW_SECTIONS = /^\/(threat-actors|vendors|cwe|reports|ransomware-groups)(\/|$)/;
 
 const CACHE = {
