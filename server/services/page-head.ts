@@ -500,6 +500,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       cveID: id,
       vendor: kev ? kev.vendorProject : vendors.length > 0 ? vendors.join(', ') : 'Unknown Vendor',
       product: kev ? kev.product : '',
+      vulnerabilityName: kev?.vulnerabilityName,
       isKev: Boolean(kev),
       description,
     });
