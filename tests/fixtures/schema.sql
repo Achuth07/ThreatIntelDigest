@@ -181,6 +181,7 @@ CREATE TABLE "api_keys" (
   "expires_at" timestamp with time zone,
   "revoked_at" timestamp with time zone,
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
+  "suspended_at" timestamp with time zone,
   CONSTRAINT "api_keys_pkey" PRIMARY KEY (id),
   CONSTRAINT "api_keys_key_id_key" UNIQUE (key_id)
 );
@@ -304,6 +305,38 @@ CREATE TABLE "vendor_stats" (
 );
 CREATE INDEX idx_vendor_stats_rank ON vendor_stats USING btree (rank);
 
+CREATE TABLE "cwe_stats" (
+  "id" text NOT NULL,
+  "cve_count" integer NOT NULL,
+  "kev_count" integer NOT NULL DEFAULT 0,
+  "rank" integer NOT NULL,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  "top_vendors" jsonb NOT NULL DEFAULT '[]'::jsonb,
+  CONSTRAINT "cwe_stats_pkey" PRIMARY KEY (id)
+);
+CREATE INDEX idx_cwe_stats_rank ON cwe_stats USING btree (rank);
+
+CREATE TABLE "product_stats" (
+  "vendor_slug" text NOT NULL,
+  "product_slug" text NOT NULL,
+  "vendor_name" text NOT NULL,
+  "product_name" text NOT NULL,
+  "kev_count" integer NOT NULL,
+  "rank" integer NOT NULL,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "product_stats_pkey" PRIMARY KEY (vendor_slug, product_slug)
+);
+CREATE INDEX idx_product_stats_rank ON product_stats USING btree (rank);
+
+CREATE TABLE "cwe_categories" (
+  "id" character varying NOT NULL,
+  "name" text NOT NULL,
+  "category" text NOT NULL,
+  "description" text,
+  "last_updated" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "cwe_categories_pkey" PRIMARY KEY (id)
+);
+
 CREATE TABLE "vendor_cve_counts" (
   "vendor_id" integer NOT NULL,
   "cve_count" integer NOT NULL DEFAULT 0,
@@ -329,7 +362,9 @@ CREATE TABLE "cve_change_events" (
   "types" text[] NOT NULL DEFAULT '{}'::text[],
   "change_types" text[] NOT NULL DEFAULT '{}'::text[],
   "created_at" timestamp with time zone NOT NULL,
+  "recorded_at" timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT "cve_change_events_pkey" PRIMARY KEY (id)
 );
 CREATE INDEX idx_cve_change_events_created ON cve_change_events USING btree (created_at, id);
 CREATE INDEX idx_cve_change_events_cve ON cve_change_events USING btree (cve_id);
+CREATE INDEX idx_cve_change_events_recorded ON cve_change_events USING btree (recorded_at, id);

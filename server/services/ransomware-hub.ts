@@ -11,7 +11,7 @@ import type { Sql } from './hub-data.js';
 
 const TOP_VENDORS = 8;
 
-export async function getRansomwareHub(query: Sql): Promise<RansomwareHub> {
+export async function getRansomwareHub(query: Sql, drafts = showDrafts(process.env.VERCEL_ENV)): Promise<RansomwareHub> {
   const [groupRows, kevCounts, vendorRows] = await Promise.all([
     query`SELECT g.id, g.slug, g.name, g.aliases, g.last_updated,
                  (g.description ILIKE '%ransomware%') AS ransomware_in_description,
@@ -38,7 +38,6 @@ export async function getRansomwareHub(query: Sql): Promise<RansomwareHub> {
     /* no snippets */
   }
 
-  const drafts = showDrafts(process.env.VERCEL_ENV);
   const rows: RansomwareGroupRow[] = (groupRows as any[]).map((r) => {
     const f = facts.get(r.id);
     return {

@@ -1,10 +1,13 @@
 import * as dotenv from 'dotenv';
+import { neon } from '@neondatabase/serverless';
 import { fetchAndStoreNvdCves, splitNvdWindows } from '../server/services/nvd.js';
 import { syncNvdHistory } from '../server/services/nvd-history.js';
 import { getNvdSyncState, saveNvdSyncState } from '../server/services/r2.js';
 import { CHANGE_EVENT_RETENTION_DAYS, pruneChangeEvents } from '../server/services/cve-change-events.js';
 import { rebuildKevProductMap } from '../server/services/catalog.js';
 import { getDb } from '../server/db.js';
+import { publishSafely } from '../server/services/cve-page-data.js';
+import { publishLatestCves } from '../server/services/page-snapshots.js';
 import { recordDatasetFailure, recordDatasetSync, safely } from '../server/services/dataset-status.js';
 
 dotenv.config();
@@ -61,6 +64,8 @@ async function main() {
   console.log(`KEV product map: ${kev.mapped} of ${kev.entries} entries mapped, ${kev.unmapped.length} unmatched names`);
   // Freshness for GET /v1/status (WHA-65). History-only backfills do not refresh CVEs, so skip them.
   if (!historyOnly) await safely(recordDatasetSync(getDb() as any, 'cves'), 'CVE sync');
+  // /cve reads its newest entries from R2. Backfills add no new CVEs.
+  if (!historyOnly) await publishSafely('latest CVEs', () => publishLatestCves(neon(process.env.DATABASE_URL!) as any));
   console.log('NVD sync complete.');
   process.exit(0);
 }

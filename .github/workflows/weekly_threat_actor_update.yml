@@ -39,3 +39,14 @@ jobs:
       env:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: npx tsx scripts/link-threat-actors.ts
+
+    # The actor pages are served from R2; the nightly job would pick the changes up a day later.
+    - name: Publish the updated pages
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      run: npx tsx scripts/publish_page_snapshots.ts

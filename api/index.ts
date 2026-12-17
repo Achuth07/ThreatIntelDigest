@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { storage, initializeStorage } from '../server/storage.js';
 import { fetchCveFromR2, getCveHistory } from '../server/services/r2.js';
 import { excerptFromSearchVector, SEARCH_VECTOR_HEAD } from '../server/services/cve-text.js';
-import { cleanAttackText } from '../server/services/attack-import.js';
 import { EXPOSURE_CACHE, kevCatalogResponse, kevExposureResponse } from '../server/services/kev-exposure.js';
 import { PRIORITISE_CACHE, cvePrioritiseResponse } from '../server/services/cve-prioritise.js';
 import { publishedProfile, showDrafts } from '../client/src/lib/actor-profile.js';
@@ -13,7 +12,9 @@ import { getDb as getSharedDb } from '../server/db.js';
 import { FEED_HEADERS } from '../server/services/feed-request.js';
 import { linkArticleActors, loadActors } from '../server/services/actor-news.js';
 import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js';
-import { cvePageApiResponse,publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
+import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
+import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
+import { loadActorDetail } from '../server/services/actor-detail.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -85,10 +86,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // What the CVE pages request, from R2. Answered before the storage setup and the rate limiter, which
   // both use Postgres: crawlers open these pages all day and would keep the database awake.
-  const cvePage = await cvePageApiResponse(sitemapPath, req.method, req.query.limit);
-  if (cvePage) {
-    res.setHeader('Cache-Control', cvePage.cache);
-    return res.status(cvePage.status).json(cvePage.body);
+  // The same goes for the vendor, weakness, product, threat actor and report pages.
+  const stored = await cvePageApiResponse(sitemapPath, req.method, req.query.limit)
+    ?? await snapshotApiResponse(sitemapPath, req.method, req.query);
+  if (stored) {
+    res.setHeader('Cache-Control', stored.cache);
+    return res.status(stored.status).json(stored.body);
   }
 
   // IMPORTANT: Initialize storage to switch from MemStorage to PostgresStorage
@@ -4268,6 +4271,11 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
 
     // The CVE pages read their news from R2.
     await publishSafely('CVE news', () => publishCveNews(db as any));
+    // So do the threat feed and source pages.
+    await publishSafely('latest articles', async () => {
+      const { neon } = await import('@neondatabase/serverless');
+      return publishFeedLists(neon(process.env.DATABASE_URL!) as any);
+    });
 
     res.json({
       message: `Successfully fetched ${totalFetched} new articles`,
@@ -5509,6 +5517,8 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       const refreshed = await hubs.refreshHubStats(query);
       // The CVE pages read which hubs exist from R2.
       await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
+      // And the pages themselves are served from there.
+      await publishSafely('pages', () => publishPages(query));
       return res.json(refreshed);
     }
 
@@ -5552,109 +5562,20 @@ async function handleThreatGroupsEndpoints(req: VercelRequest, res: VercelRespon
 
   try {
     const db = await getDb();
-    const { threatGroups, articleThreatGroups, articles } = await import('../shared/schema.js');
-    const { eq, desc, ilike, or, sql } = await import('drizzle-orm');
+    const { threatGroups } = await import('../shared/schema.js');
+    const { desc, ilike, or, sql } = await import('drizzle-orm');
 
     // GET /api/threat-groups/:id
     const idMatch = pathname.match(/\/api\/threat-groups\/([a-zA-Z0-9-]+)\/?$/);
     if (idMatch && idMatch[1] && idMatch[1] !== 'search') {
-      const id = idMatch[1];
-      console.log('Raw pathname:', pathname);
-      console.log('Extracted ID:', id);
-
-      // Get group details. The public address is the slug; the old id-based links still resolve.
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      const groupResult = await db
-        .select()
-        .from(threatGroups)
-        .where(isUuid ? eq(threatGroups.id, id) : eq(threatGroups.slug, id.toLowerCase()))
-        .limit(1);
-
-      if (groupResult.length === 0) {
-        return res.status(404).json({ message: 'Threat group not found' });
-      }
-      const group = groupResult[0];
-
-      // Get linked articles
-      const linkedArticles = await db
-        .select({
-          id: articles.id,
-          title: articles.title,
-          summary: articles.summary,
-          publishedAt: articles.publishedAt,
-          url: articles.url,
-          source: articles.source,
-          threatLevel: articles.threatLevel
-        })
-        .from(articleThreatGroups)
-        .innerJoin(articles, eq(articleThreatGroups.articleId, articles.id))
-        .where(eq(articleThreatGroups.threatGroupId, group.id))
-        .orderBy(desc(articles.publishedAt))
-        .limit(20);
-
-      // ATT&CK techniques, software and CVE links (WHA-55).
-      const [techniqueRows, softwareRows, cveRows] = await Promise.all([
-        db.execute(sql`
-          SELECT t.attack_id, t.name, t.tactics, t.is_subtechnique, at.description
-          FROM actor_techniques at JOIN attack_techniques t ON t.stix_id = at.technique_stix_id
-          WHERE at.threat_group_id = ${group.id}
-          ORDER BY t.attack_id
-        `),
-        db.execute(sql`
-          SELECT s.attack_id, s.name, s.software_type, s.aliases, asw.description
-          FROM actor_software asw JOIN attack_software s ON s.stix_id = asw.software_stix_id
-          WHERE asw.threat_group_id = ${group.id}
-          ORDER BY s.name
-        `),
-        // One row per CVE, keeping the strongest source. KEV and CVSS help readers judge the link.
-        db.execute(sql`
-          SELECT DISTINCT ON (c.cve_id) c.cve_id, c.source, c.confidence, c.evidence, c.evidence_url, c.evidence_count,
-                 (k.cve_id IS NOT NULL) AS in_kev, v.cvss_v3_score, v.cvss_v3_severity
-          FROM actor_cves c
-          LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = c.cve_id
-          LEFT JOIN vulnerabilities v ON v.id = c.cve_id
-          WHERE c.threat_group_id = ${group.id}
-          ORDER BY c.cve_id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END
-        `),
-      ]);
-
-      const cves = cveRows.rows
-        .map((row: any) => ({
-          cveId: row.cve_id,
-          source: row.source,
-          confidence: row.confidence,
-          evidence: cleanAttackText(row.evidence),
-          evidenceUrl: row.evidence_url,
-          evidenceCount: row.evidence_count,
-          inKev: row.in_kev,
-          cvssV3Score: row.cvss_v3_score !== null ? Number(row.cvss_v3_score) : null,
-          cvssV3Severity: row.cvss_v3_severity,
-        }))
-        .sort((a: any, b: any) => (a.confidence === b.confidence ? b.cveId.localeCompare(a.cveId) : a.confidence === 'high' ? -1 : 1));
+      // Reached only when the published copy could not be read (snapshotApiResponse answers first).
+      const { neon } = await import('@neondatabase/serverless');
+      const actor = await loadActorDetail(neon(process.env.DATABASE_URL!) as any, idMatch[1]);
+      if (!actor) return res.status(404).json({ message: 'Threat group not found' });
 
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
-      return res.json({
-        ...group,
-        attackUrl: group.attackId ? `https://attack.mitre.org/groups/${group.attackId}/` : null,
-        // The written profile (WHA-20). Decided here so unreviewed drafts never reach production.
-        profile: publishedProfile(group.slug, showDrafts(process.env.VERCEL_ENV)),
-        recentArticles: linkedArticles,
-        techniques: techniqueRows.rows.map((row: any) => ({
-          attackId: row.attack_id,
-          name: row.name,
-          tactics: row.tactics ?? [],
-          isSubtechnique: row.is_subtechnique,
-          procedure: cleanAttackText(row.description),
-        })),
-        software: softwareRows.rows.map((row: any) => ({
-          attackId: row.attack_id,
-          name: row.name,
-          type: row.software_type,
-          aliases: row.aliases ?? [],
-          procedure: cleanAttackText(row.description),
-        })),
-        cves,
-      });
+      // The written profile (WHA-20). Decided here so unreviewed drafts never reach production.
+      return res.json({ ...actor, profile: publishedProfile(actor.slug, showDrafts(process.env.VERCEL_ENV)) });
     }
 
     // GET /api/threat-groups (List/Search)
