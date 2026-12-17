@@ -54,6 +54,7 @@ const GlossaryPage = lazy(() => import("@/pages/glossary"));
 const GlossaryTermPage = lazy(() => import("@/pages/glossary-term"));
 const GuidesPage = lazy(() => import("@/pages/guides"));
 const GuidePage = lazy(() => import("@/pages/guide"));
+const AuthorPage = lazy(() => import("@/pages/author"));
 const VendorsPage = lazy(() => import("@/pages/vendors"));
 const VendorDetailPage = lazy(() => import("@/pages/vendor-detail"));
 const ProductDetailPage = lazy(() => import("@/pages/product-detail"));
@@ -154,6 +155,7 @@ function Router() {
         <Route path="/glossary/:slug" component={GlossaryTermPage} />
         <Route path="/guides" component={GuidesPage} />
         <Route path="/guides/:slug" component={GuidePage} />
+        <Route path="/authors/:slug" component={AuthorPage} />
         <Route path="/reports/kev" component={KevReportsPage} />
         <Route path="/reports/kev/:month" component={KevReportPage} />
         <Route path="/reports/patch-tuesday" component={PatchTuesdayReportsPage} />

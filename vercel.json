@@ -132,7 +132,7 @@
       "destination": "/api/page"
     },
     {
-      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools|reports|docs|glossary|guides)/:id",
+      "source": "/:section(article|blog|threat-actors|cve|vendors|cwe|tools|reports|docs|glossary|guides|authors)/:id",
       "destination": "/api/page"
     },
     {

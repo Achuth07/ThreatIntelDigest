@@ -14,10 +14,19 @@ export const GUIDES_INTRO =
 
 /** The person named on each guide. The bio is exactly what the author supplied. */
 export const GUIDE_AUTHOR = {
+  slug: 'achuth-chandra',
   name: 'Achuth Chandra',
   jobTitle: 'Security Engineer',
   bio: 'Achuth Chandra is a security engineer who works on vulnerability management, security engineering and automation at a large technology company. Achuth also builds WhatCyber, the threat intelligence site you are reading.',
 };
+
+export const AUTHORS_PATH = '/authors';
+export const authorPath = (slug: string) => `${AUTHORS_PATH}/${slug}`;
+export const findAuthor = (slug: string) => (slug === GUIDE_AUTHOR.slug ? GUIDE_AUTHOR : null);
+export const authorMeta = () => ({
+  title: `${GUIDE_AUTHOR.name}, ${GUIDE_AUTHOR.jobTitle}: Author at WhatCyber`,
+  description: `${GUIDE_AUTHOR.bio} Read the guides ${GUIDE_AUTHOR.name} has written on threat intelligence feeds and patch prioritisation.`.slice(0, 300),
+});
 
 export interface Guide {
   slug: string;

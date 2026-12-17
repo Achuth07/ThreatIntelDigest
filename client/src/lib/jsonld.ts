@@ -194,7 +194,7 @@ export function glossaryTermJsonLd(input: { path: string; term: string; descript
 }
 
 /** A guide (WHA-26): an article with a named author, plus its breadcrumb. */
-export function guideJsonLd(input: { path: string; title: string; description: string; published: string; modified: string; authorName: string; authorJobTitle: string; authorBio: string }): Json {
+export function guideJsonLd(input: { path: string; title: string; description: string; published: string; modified: string; authorName: string; authorJobTitle: string; authorBio: string; authorPath: string }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;
   return {
     '@context': CONTEXT,
@@ -208,10 +208,35 @@ export function guideJsonLd(input: { path: string; title: string; description: s
         description: input.description,
         datePublished: iso(input.published),
         dateModified: iso(input.modified),
-        author: { '@type': 'Person', name: input.authorName, jobTitle: input.authorJobTitle, description: input.authorBio },
+        author: { '@id': `${SITE_URL}${input.authorPath}#person` },
         publisher: { '@id': ORGANIZATION_ID },
       }),
+      personNode(input),
       breadcrumbNode(pageUrl, [{ name: 'Home', path: '/' }, { name: 'Guides', path: '/guides' }, { name: input.title, path: input.path }]),
+    ],
+  };
+}
+
+const personNode = (input: { authorName: string; authorJobTitle: string; authorBio: string; authorPath: string }): Json => ({
+  '@type': 'Person',
+  '@id': `${SITE_URL}${input.authorPath}#person`,
+  name: input.authorName,
+  jobTitle: input.authorJobTitle,
+  description: input.authorBio,
+  url: `${SITE_URL}${input.authorPath}`,
+  worksFor: { '@id': ORGANIZATION_ID },
+});
+
+/** An author page (WHA-27): a profile page for the person named on the guides. */
+export function authorJsonLd(input: { path: string; title: string; description: string; authorName: string; authorJobTitle: string; authorBio: string }): Json {
+  const pageUrl = `${SITE_URL}${input.path}`;
+  return {
+    '@context': CONTEXT,
+    '@graph': [
+      ...siteNodes(),
+      webPageNode(pageUrl, { '@type': 'ProfilePage', name: input.title, description: input.description, mainEntity: { '@id': `${pageUrl}#person` } }),
+      personNode({ ...input, authorPath: input.path }),
+      breadcrumbNode(pageUrl, [{ name: 'Home', path: '/' }, { name: input.authorName, path: input.path }]),
     ],
   };
 }
