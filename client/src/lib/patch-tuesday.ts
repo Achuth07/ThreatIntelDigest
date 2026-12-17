@@ -107,7 +107,7 @@ export interface PatchTuesdayIndexRow {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-export const pct = (value: number | null) => (value === null ? 'not scored' : `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`);
+export const pct = (value: number | null) => (value === null ? 'not scored' : `${(value * 100).toFixed(1)}%`);
 
 export const PATCH_TUESDAY_ANSWER =
   "Microsoft releases its security updates on the second Tuesday of each month, known as Patch Tuesday. These reports count what Microsoft released each time, straight from its Security Update Guide, and add what WhatCyber knows about each flaw: whether CISA lists it as exploited and how likely exploitation is. Counts for the same Patch Tuesday differ between news sites, so every report says exactly how it counts.";
