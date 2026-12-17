@@ -4,6 +4,7 @@
  */
 
 const BRAND_SUFFIX = ' | WhatCyber';
+const TITLE_MAX = 70;
 
 /**
  * Turns source text (e.g. a MITRE ATT&CK description with markdown links and
@@ -38,7 +39,7 @@ export function plainSummary(text: string | null | undefined, max = 155): string
 }
 
 /** Returns the first candidate (without brand suffix) that fits, with the brand suffix added. */
-export function fitTitle(candidates: string[], max = 70): string {
+export function fitTitle(candidates: string[], max = TITLE_MAX): string {
   for (const candidate of candidates) {
     const title = `${candidate}${BRAND_SUFFIX}`;
     if (title.length <= max) return title;
@@ -69,17 +70,94 @@ export function actorSeo(group: { name: string; aliases?: string[] | null; descr
   };
 }
 
+// CISA names some flaws by their long CWE title. These are the usual shorter names, used only when the
+// full one does not fit. Matched at the end of the name, so the longer wordings come first.
+const SHORT_FLAWS: [RegExp, string][] = [
+  [/Remote Code Execution$/i, 'RCE'],
+  [/Deserialization of Untrusted Data$/i, 'Deserialization'],
+  [/Missing Authentication for (a )?Critical Function$/i, 'Missing Authentication'],
+  [/Authentication Bypass (Using an Alternate Path or Channel|by Spoofing)$/i, 'Authentication Bypass'],
+  [/Cross-Site Scripting$/i, 'XSS'],
+  [/Cross-Site Request Forgery$/i, 'CSRF'],
+  [/Server[- ]Side Request Forgery$/i, 'SSRF'],
+  [/Improper Restriction of XML External Entity Reference$/i, 'XXE'],
+  [/Unrestricted Upload of File( with Dangerous Type)?$/i, 'File Upload'],
+  [/Use of Hard-Coded Credentials$/i, 'Hard-Coded Credentials'],
+  [/Improper Restriction of Operations within the Bounds of a Memory Buffer$/i, 'Memory Corruption'],
+  [/Integer Overflow or Wraparound$/i, 'Integer Overflow'],
+  [/Authorization Bypass Through User-Controlled Key$/i, 'Authorization Bypass'],
+  [/Improper Verification of Cryptographic Signature$/i, 'Signature Verification Flaw'],
+  [/Improper Neutralization of Input During Web Page Generation$/i, 'XSS'],
+  [/Improper Neutralization of Special Elements Used in a Template Engine$/i, 'Template Injection'],
+  [/Improper Check for Unusual or Exceptional Conditions$/i, 'Improper Condition Check'],
+  [/Exposure of Sensitive Information to an Unauthorized Actor$/i, 'Information Disclosure'],
+  [/Insertion of Sensitive Information Into Log File$/i, 'Information Disclosure'],
+  [/Unchecked Return Value to NULL Pointer Dereference$/i, 'NULL Pointer Dereference'],
+  [/Incorrect Use of Privileged APIs$/i, 'Privileged API Misuse'],
+  [/Improper Neutralization of Null Byte or NUL Character$/i, 'Null Byte Injection'],
+  [/Path Transversal$/i, 'Path Traversal'],
+];
+
+// Flaw names recognised at the end of a CISA name, so a long component name in front can be left out:
+// "Microsoft Windows Common Log File System Driver Privilege Escalation".
+const FLAW_AT_END =
+  /\b((?:(?:Stack|Heap)(?:-Based)? |Classic )?Buffer Overflow|Privilege Escalation|(?:Arbitrary |Remote )?(?:Code|Command) Execution|(?:OS )?Command Injection|(?:Code|SQL|Template) Injection|Out-of-Bounds (?:Read|Write)|Use-After-Free|Type Confusion|Memory Corruption|Denial-of-Service|(?:Authentication|Authorization|Security Feature|Sandbox) Bypass|(?:Path|Directory) Traversal|Information Disclosure|Improper (?:Input Validation|Privilege Management|Access Control|Authentication|Authorization)|Insufficient Access Control|Race Condition|Integer (?:Over|Under)flow|Uncontrolled Search Path(?: Element)?|Embedded Malicious Code|Protection Mechanism Failure|NULL Pointer Dereference|Missing Authorization|Spoofing|Deserialization|Missing Authentication)$/i;
+
+const shortenFlaw = (text: string) => {
+  const match = SHORT_FLAWS.find(([pattern]) => pattern.test(text));
+  return match ? text.replace(match[0], match[1]) : text;
+};
+
+const withoutBrackets = (text: string) => text.replace(/\s*\([^)]*\)/g, '').trim();
+
+/** "UnrealIRCd UnrealIRCd" and "TYPO3 TYPO3 CMS" name the vendor once. */
+const withoutRepeat = (text: string) => text.replace(/^(\S.*?)\s+\1(?=[\s/]|$)/i, '$1');
+
+/**
+ * Titles for a KEV entry, best first, from CISA's name for it ("Apache Log4j2 Remote Code Execution
+ * Vulnerability"). The product and the flaw are what people search for, so the brand goes before they do.
+ */
+function kevTitle(cveID: string, vulnerabilityName: string, vendor: string, subject: string): string | null {
+  const firstFit = (texts: string[]) => {
+    const titles = texts.map((text) => `${cveID}: ${text}`);
+    return [...titles.map((t) => `${t}${BRAND_SUFFIX}`), ...titles].find((t) => t.length <= TITLE_MAX) ?? null;
+  };
+
+  const name = withoutRepeat(vulnerabilityName.trim().replace(/\s+Vulnerab\w*$/i, ''));
+  if (!name) return null;
+
+  const plain = withoutBrackets(name);
+  // "Oracle JRE Unspecified Vulnerability": CISA gives no flaw type.
+  if (/\sUnspecified$/i.test(name)) {
+    return firstFit([name, plain].map((n) => n.replace(/\s+Unspecified$/i, ' Vulnerability')));
+  }
+
+  const short = shortenFlaw(plain);
+  const full = firstFit([`${name} Vulnerability`, name, plain, short]);
+  if (full) return full;
+
+  const product = withoutBrackets(subject);
+  const flaw =
+    SHORT_FLAWS.find(([pattern]) => pattern.test(plain))?.[1] ??
+    plain.match(FLAW_AT_END)?.[1] ??
+    (plain.toLowerCase().startsWith(`${product.toLowerCase()} `) ? plain.slice(product.length).trim() : null);
+  return flaw ? firstFit([`${product} ${flaw}`]) ?? firstFit([`${vendor} ${flaw}`]) : null;
+}
+
 /** Title and meta description for a CVE detail page. */
 export function cveSeo(cve: {
   cveID: string;
   vendor?: string | null;
   product?: string | null;
+  /** CISA's name for the entry, which carries the flaw type. Only KEV CVEs have one. */
+  vulnerabilityName?: string | null;
   isKev: boolean;
   description?: string | null;
 }) {
   const vendor = cve.vendor && cve.vendor !== 'Unknown Vendor' ? cve.vendor : '';
   const product = cve.product ?? '';
-  const subject = [vendor, product].filter(Boolean).join(' ');
+  const subject = withoutRepeat([vendor, product].filter(Boolean).join(' '));
+  const fromCisa = cve.isKev && cve.vulnerabilityName ? kevTitle(cve.cveID, cve.vulnerabilityName, vendor, subject) : null;
 
   const candidates = subject
     ? [
@@ -93,7 +171,7 @@ export function cveSeo(cve: {
   const lead = cve.isKev ? `${cve.cveID} is in CISA's Known Exploited Vulnerabilities catalog.` : `${cve.cveID}:`;
 
   return {
-    title: fitTitle(candidates),
+    title: fromCisa ?? fitTitle(candidates),
     description:
       plainSummary(`${lead} ${detail}`) ||
       `${cve.cveID}: severity, CVSS score, affected products and references.`,
