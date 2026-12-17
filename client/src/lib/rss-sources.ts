@@ -182,12 +182,6 @@ export const VENDOR_THREAT_RESEARCH = [
     color: "#dc2626",
   },
   {
-    name: "Veracode Security Blog",
-    url: "http://www.veracode.com/blog/feed/",
-    icon: "fas fa-shield-alt",
-    color: "#3498db",
-  },
-  {
     name: "Virus Bulletin",
     url: "https://virusbulletin.com/rss",
     icon: "fas fa-bug",
@@ -381,12 +375,6 @@ export const GENERAL_SECURITY_NEWS = [
     url: "http://www.techrepublic.com/rssfeeds/topic/security/?feedType=rssfeeds",
     icon: "fas fa-briefcase",
     color: "#3498db",
-  },
-  {
-    name: "Threatpost",
-    url: "https://threatpost.com/feed/",
-    icon: "fas fa-exclamation-triangle",
-    color: "#dc2626",
   },
   {
     name: "Troy Hunt",

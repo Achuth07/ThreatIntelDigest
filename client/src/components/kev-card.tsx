@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Shield, AlertTriangle, Calendar, ExternalLink, Newspaper, Activity } from 'lucide-react';
-import { format } from 'date-fns';
+import { shortDate } from '@/lib/cve-summary';
 import { Link } from 'wouter';
 import { KnownExploitedVulnerability } from '@shared/schema';
 
@@ -98,7 +98,7 @@ export function KEVCard({ kev, onRelatedNewsClick }: KEVCardProps) {
             <CardFooter className="pt-2 pb-4 flex justify-between items-center border-t border-slate-700/50 mt-auto">
                 <div className="text-xs text-slate-500 flex items-center">
                     <Calendar className="w-3 h-3 mr-1" />
-                    {format(new Date(kev.dateAdded), 'MMM dd, yyyy')}
+                    {shortDate(kev.dateAdded)}
                 </div>
 
                 <Button

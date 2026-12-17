@@ -29,6 +29,8 @@ const RETIRED: [string, string][] = [
   ['https://blogs.juniper.net/threat-research/feed', 'redirects to HPE, which refuses the request'],
   ['https://www.mcafee.com/blogs/feed', 'blocks automated requests'],
   ['https://www.intezer.com/blog/feed/', 'redirects the feed to robots.txt'],
+  ['https://threatpost.com/feed/', 'stopped publishing in 2022'],
+  ['http://www.veracode.com/blog/feed/', 'the feed is empty'],
 ];
 
 // CISA Alerts only exists now as the feed "US-Cert (Current Activity)" already uses.
