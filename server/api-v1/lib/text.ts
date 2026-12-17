@@ -4,6 +4,10 @@
 
 export const SUMMARY_MAX = 300;
 
+// What is stored for each article. Feeds sometimes send the whole post; we keep an excerpt and link
+// to the publisher. CVEs and threat actors are linked from the full text before it is cut.
+export const ARTICLE_EXCERPT_MAX = 500;
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
 
 export function decodeEntities(text: string): string {
