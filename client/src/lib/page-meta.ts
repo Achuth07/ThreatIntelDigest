@@ -86,6 +86,12 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Guides on free threat intelligence feeds and on prioritising vulnerability patching with CISA KEV, EPSS and CVSS, written by a security engineer.',
     keywords: 'threat intelligence feeds, free threat intelligence feeds, vulnerability prioritization, KEV EPSS CVSS, patch priority',
   },
+  '/reports/patch-tuesday': {
+    title: 'Patch Tuesday Reports: Microsoft Security Updates by Month | WhatCyber',
+    description:
+      'Monthly reports on Microsoft Patch Tuesday: how many CVEs were fixed, how many are exploited or in the CISA KEV catalog, the highest EPSS, and exactly how the count is made.',
+    keywords: 'patch tuesday, microsoft patch tuesday, patch tuesday zero-day, microsoft security updates, patch tuesday CVE count',
+  },
   '/feeds': {
     title: 'RSS and JSON Feeds: New CISA KEV Entries and Critical CVEs | WhatCyber',
     description:

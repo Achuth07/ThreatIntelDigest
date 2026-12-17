@@ -403,6 +403,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Vendor and CWE hub data (WHA-24)
+    if (pathname === '/api/cron/patch-tuesday') {
+      return handlePatchTuesdayCron(req, res);
+    }
     if (pathname.startsWith('/api/hubs/') || pathname === '/api/cron/refresh-hub-stats') {
       return handleHubEndpoints(req, res);
     }
@@ -5453,6 +5456,25 @@ async function handleKevEndpoints(req: VercelRequest, res: VercelResponse, actio
 
 // GET /api/hubs/vendors, /api/hubs/vendors/:slug, /api/hubs/cwe, /api/hubs/cwe/:id
 // The same data the server-rendered vendor and CWE pages are built from (server/services/hub-data.ts).
+/** Daily cron (WHA-27): builds the Patch Tuesday snapshots that are missing or still inside their refresh window. */
+async function handlePatchTuesdayCron(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  if (process.env.CRON_SECRET && req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+    const { neon } = await import('@neondatabase/serverless');
+    const { refreshPatchTuesday } = await import('../server/services/patch-tuesday.js');
+    const result = await refreshPatchTuesday(neon(process.env.DATABASE_URL) as any);
+    if (result.failed.length) console.error('[patch-tuesday] failed', result.failed);
+    return res.json(result);
+  } catch (error) {
+    console.error('[patch-tuesday] cron error:', error);
+    return res.status(500).json({ error: 'Failed to refresh Patch Tuesday reports' });
+  }
+}
+
 async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
   const { pathname } = new URL(req.url!, `https://${req.headers.host}`);
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -5493,6 +5515,8 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
     else if (kind === 'vendors' && id) result = await hubs.getVendorHub(query, id.toLowerCase());
     else if (kind === 'kev-reports' && !id) result = await (await import('../server/services/kev-report.js')).getKevReportIndex(query);
     else if (kind === 'kev-report' && id && /^\d{4}-\d{2}$/.test(id)) result = await (await import('../server/services/kev-report.js')).getKevReport(query, id);
+    else if (kind === 'patch-tuesday-reports' && !id) result = await (await import('../server/services/patch-tuesday.js')).readPatchTuesdayIndex();
+    else if (kind === 'patch-tuesday-report' && id && /^\d{4}-\d{2}$/.test(id)) result = await (await import('../server/services/patch-tuesday.js')).readPatchTuesdayReport(id);
     else if (kind === 'ransomware-groups' && !id) result = await (await import('../server/services/ransomware-hub.js')).getRansomwareHub(query);
     else if (kind === 'cwe' && !id) result = await hubs.getCweIndex(query);
     else if (kind === 'cwe' && id && /^CWE-\d{1,5}$/i.test(id)) result = await hubs.getCweHub(query, id.toUpperCase());

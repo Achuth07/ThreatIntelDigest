@@ -1,5 +1,7 @@
 import { createClient } from '@sanity/client';
 import { sql } from 'drizzle-orm';
+import { PATCH_TUESDAY_PATH, patchTuesdayReportPath } from '../../client/src/lib/patch-tuesday.js';
+import { readPatchTuesdayIndex } from './patch-tuesday.js';
 import { KEV_REPORT_PATH, availableMonths, reportPath } from '../../client/src/lib/kev-report.js';
 import { actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { GUIDES, GUIDES_PATH, guidePath } from '../../client/src/lib/guides.js';
@@ -138,8 +140,13 @@ export async function renderSitemap(
   if (!(SITEMAP_NAMES as readonly string[]).includes(name)) return null;
 
   switch (name as SitemapName) {
-    case 'core':
-      return urlset([...CORE_PATHS, KEV_REPORT_PATH, ...availableMonths(new Date()).map(reportPath)].map((path) => ({ path })));
+    case 'core': {
+      // Patch Tuesday reports are listed only once they are stored (WHA-27); a storage error leaves them out, not the sitemap.
+      const patchMonths = await readPatchTuesdayIndex().catch(() => []);
+      return urlset(
+        [...CORE_PATHS, KEV_REPORT_PATH, ...availableMonths(new Date()).map(reportPath), PATCH_TUESDAY_PATH, ...patchMonths.map((r) => patchTuesdayReportPath(r.month))].map((path) => ({ path })),
+      );
+    }
 
     case 'blog': {
       const posts: { slug?: string; publishedAt?: string; _updatedAt?: string }[] =

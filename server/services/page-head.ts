@@ -22,6 +22,7 @@ import { MIN_CVES_FOR_INDEX } from './hub-data.js';
 import { KEV_FAQ } from '../../client/src/lib/kev-content.js';
 import { CVSS4_LEGACY_PATH, CVSS_TOOL_PATH, CVSS_VERSION_SLUGS, CVSS_VIEW_TEXT, cvssPath, faqFor, isCvssVersionSlug, type CvssView } from '../../client/src/lib/cvss-content.js';
 import { EXPOSURE_FAQ, EXPOSURE_META, EXPOSURE_TOOL_PATH } from '../../client/src/lib/exposure-content.js';
+import { PATCH_TUESDAY_PATH, formatDay as patchDay, isMonthSlug as isPatchMonth, patchTuesdayMeta, patchTuesdayReportPath, type PatchTuesdayIndexRow, type PatchTuesdayReport } from '../../client/src/lib/patch-tuesday.js';
 import { KEV_REPORT_PATH, isMonthSlug, monthLabel, monthRange, reportMeta, reportPath, type KevReport } from '../../client/src/lib/kev-report.js';
 import type { KevReportIndexRow } from './kev-report.js';
 import { GUIDES_PATH, findGuide, guideMeta, guidePath, GUIDE_AUTHOR } from '../../client/src/lib/guides.js';
@@ -33,7 +34,7 @@ import { profileDescription, publishedProfile, showDrafts, type ActorFacts } fro
 import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd, glossaryTermJsonLd, guideJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
 import { REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
-import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderGlossaryIndexBody, renderGlossaryTermBody, renderGuidesIndexBody, renderGuideBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
+import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderGlossaryIndexBody, renderGlossaryTermBody, renderGuidesIndexBody, renderGuideBody, renderPatchTuesdayBody, renderPatchTuesdayIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
   status: 200 | 301 | 404;
@@ -65,6 +66,9 @@ export interface PageData {
   /** A monthly KEV report, or null when there is none for that month (WHA-30). */
   getKevReport(month: string): Promise<KevReport | null>;
   getKevReportIndex(): Promise<KevReportIndexRow[]>;
+  /** A monthly Patch Tuesday report read from storage, or null when there is none (WHA-27). */
+  getPatchTuesdayReport(month: string): Promise<PatchTuesdayReport | null>;
+  getPatchTuesdayIndex(): Promise<PatchTuesdayIndexRow[]>;
   /** The actors MITRE ATT&CK links to a ransomware family, and the KEV entries used in ransomware (WHA-20). */
   getRansomwareHub(): Promise<RansomwareHub>;
   /** One page of the threat actor directory, most recently updated first. */
@@ -272,6 +276,41 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
 
   // Monthly CISA KEV reports (WHA-30): /reports/kev and /reports/kev/YYYY-MM.
   if (section === 'reports' && (segments.length === 2 || segments.length === 3)) {
+    if (id === 'patch-tuesday') {
+      if (segments.length === 2) {
+        const meta = STATIC_PAGE_META[PATCH_TUESDAY_PATH];
+        return {
+          status: 200,
+          title: meta.title,
+          description: meta.description,
+          canonical: canonicalFor(pathname),
+          jsonLd: hubJsonLd({ path: pathname, name: 'Patch Tuesday reports', title: meta.title, description: meta.description }),
+          body: renderPatchTuesdayIndexBody(await data.getPatchTuesdayIndex()),
+        };
+      }
+      const month = segments[2];
+      const report = isPatchMonth(month) ? await data.getPatchTuesdayReport(month) : null;
+      if (!report) return notFound('Report Not Found | WhatCyber', 'This report could not be found.');
+      const meta = patchTuesdayMeta(report);
+      return {
+        status: 200,
+        title: meta.title,
+        description: meta.description,
+        canonical: canonicalFor(pathname),
+        jsonLd: kevReportJsonLd({
+          path: patchTuesdayReportPath(month),
+          title: `Patch Tuesday report: ${report.label}`,
+          description: meta.description,
+          published: report.releaseDate,
+          modified: report.generatedAt,
+          crumbs: [
+            { name: 'Patch Tuesday reports', path: PATCH_TUESDAY_PATH },
+            { name: report.label, path: patchTuesdayReportPath(month) },
+          ],
+        }),
+        body: renderPatchTuesdayBody(report),
+      };
+    }
     if (id !== 'kev') return notFound('Report Not Found | WhatCyber', 'This report could not be found.');
     if (segments.length === 2) {
       const meta = STATIC_PAGE_META[KEV_REPORT_PATH];
