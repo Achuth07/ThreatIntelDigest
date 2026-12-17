@@ -11,6 +11,8 @@ import { extractCveMentions, getArticleCveIds, getArticlesMentioningCve, linkArt
 import { checkSiteRateLimit, clientIp, isExemptFromSiteLimit, isNoDatabaseRoute, limitsFor } from '../server/services/site-rate-limit.js';
 import { getDb as getSharedDb } from '../server/db.js';
 import { FEED_HEADERS } from '../server/services/feed-request.js';
+import { linkArticleActors, loadActors } from '../server/services/actor-news.js';
+import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js';
 import { cvePageApiResponse,publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
@@ -4129,6 +4131,7 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
     let totalSkippedOld = 0;
     let cveLinksCreated = 0;
     const feedResults: any[] = [];
+    let actors: ReturnType<typeof loadActors> | undefined; // loaded once, when the first new article arrives
     const CONCURRENCY = 10;
 
     async function fetchSourceFeed(source: any) {
@@ -4200,7 +4203,9 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
             const threatLevel = determineThreatLevel(item.title || "", item.contentSnippet || "");
             const targetedIndustries = extractTargetedIndustries(item.title || "", item.contentSnippet || "");
             const readTime = estimateReadTime(item.contentSnippet || item.content || "");
-            const summary = (item.contentSnippet || item.content?.substring(0, 300) || "") + ((item.content && item.content.length > 300) ? "..." : "");
+            // Only an excerpt is stored. CVEs and actors are linked from the full text below.
+            const fullText = item.contentSnippet || item.content || "";
+            const summary = shortSummary(fullText, ARTICLE_EXCERPT_MAX) ?? "";
 
             let articleId: string | null = null;
             try {
@@ -4220,10 +4225,16 @@ async function handleFetchFeedsEndpoints(req: VercelRequest, res: VercelResponse
             // Link the CVEs the item names. A failure here must not lose the article.
             if (articleId) {
               try {
-                const mentions = extractCveMentions({ title: item.title, summary, content: item.content || item.contentSnippet });
+                const mentions = extractCveMentions({ title: item.title, summary, content: `${item.contentSnippet ?? ''} ${item.content ?? ''}` });
                 cveLinksCreated += await linkArticleCves(db, { id: articleId, url: item.link, title: item.title, source: source.name, publishedAt }, mentions);
               } catch (linkError: any) {
                 sourceResult.errors.push(`CVE linking failed: ${linkError?.message || 'Unknown error'}`);
+              }
+              try {
+                actors ??= loadActors(db);
+                await linkArticleActors(db, await actors, articleId, `${item.title} ${fullText}`);
+              } catch (linkError: any) {
+                sourceResult.errors.push(`Actor linking failed: ${linkError?.message || 'Unknown error'}`);
               }
             }
           }
