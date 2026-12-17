@@ -48,6 +48,8 @@ const RansomwareGroupsPage = lazy(() => import("@/pages/ransomware-groups"));
 const KevReportsPage = lazy(() => import("@/pages/kev-reports"));
 const FeedsPage = lazy(() => import("@/pages/feeds"));
 const KevReportPage = lazy(() => import("@/pages/kev-report"));
+const PatchTuesdayReportsPage = lazy(() => import("@/pages/patch-tuesday-reports"));
+const PatchTuesdayReportPage = lazy(() => import("@/pages/patch-tuesday-report"));
 const GlossaryPage = lazy(() => import("@/pages/glossary"));
 const GlossaryTermPage = lazy(() => import("@/pages/glossary-term"));
 const GuidesPage = lazy(() => import("@/pages/guides"));
@@ -154,6 +156,8 @@ function Router() {
         <Route path="/guides/:slug" component={GuidePage} />
         <Route path="/reports/kev" component={KevReportsPage} />
         <Route path="/reports/kev/:month" component={KevReportPage} />
+        <Route path="/reports/patch-tuesday" component={PatchTuesdayReportsPage} />
+        <Route path="/reports/patch-tuesday/:month" component={PatchTuesdayReportPage} />
         {/* The CVSS 4.0 calculator is a tab of the one calculator page; the server answers this with a 301, this covers in-app links. */}
         <Route path="/tools/cvss-4-calculator">{() => <Redirect to={`/tools/cvss-calculator/4-0${window.location.search}`} replace />}</Route>
         <Route path="/vendors" component={VendorsPage} />

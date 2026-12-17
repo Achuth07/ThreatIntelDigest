@@ -9,6 +9,7 @@ import { actorSnippet, publishedProfile, showDrafts } from '../client/src/lib/ac
 import { loadActorFacts } from '../server/services/actor-facts.js';
 import { getRansomwareHub } from '../server/services/ransomware-hub.js';
 import { getKevReport, getKevReportIndex } from '../server/services/kev-report.js';
+import { readPatchTuesdayIndex, readPatchTuesdayReport } from '../server/services/patch-tuesday.js';
 import { injectHead } from '../server/services/head-inject.js';
 import { getCweHub, getCweIndex, getProductHub, getHubCweIds, getHubVendorSlugs, getVendorHub, getVendorIndex } from '../server/services/hub-data.js';
 import { injectBody, stripBody } from '../server/services/page-body.js';
@@ -313,6 +314,15 @@ function createDataSource(): PageData {
 
     async getKevReportIndex() {
       return getKevReportIndex(sql());
+    },
+
+    // Patch Tuesday reports come from R2 only, so crawlers never reach the database (WHA-27).
+    async getPatchTuesdayReport(month) {
+      return readPatchTuesdayReport(month);
+    },
+
+    async getPatchTuesdayIndex() {
+      return readPatchTuesdayIndex();
     },
 
     async getRansomwareHub() {

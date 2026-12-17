@@ -9,6 +9,7 @@
  * Keep this in step with what the pages show: same facts, simpler layout.
  */
 
+import { PATCH_TUESDAY_ANSWER, PATCH_TUESDAY_METHOD, formatDay as patchDay, patchTuesdayAnswer, patchTuesdayCitation, patchTuesdayFaq, patchTuesdayReportPath, pct, type PatchTuesdayIndexRow, type PatchTuesdayReport, type PatchTuesdayRow } from '../../client/src/lib/patch-tuesday.js';
 import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, formatDay, guidePath, type Guide } from '../../client/src/lib/guides.js';
 import { ACTORS_HUB, CVE_HUB, CWE_HUB, KEV_HUB, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
@@ -377,7 +378,7 @@ ${page === 1 ? `<h2>Frequently asked questions</h2>\n${KEV_FAQ.map(({ question, 
 ${provenance('kev', page === 1 ? entries[0]?.dateAdded : undefined, 'Newest entry added')}
 ${glossaryLine('kev')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/feeds">RSS and JSON feeds</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
+<ul><li><a href="/reports/kev">KEV monthly reports</a></li><li><a href="/reports/patch-tuesday">Patch Tuesday reports</a></li><li><a href="/feeds">RSS and JSON feeds</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="${esc(CVE_HUB)}">Latest CVEs</a></li><li><a href="${esc(ACTORS_HUB)}">Threat actor profiles</a></li><li><a href="/threatfeed">Threat feed</a></li></ul>`;
 
   return shell('CISA KEV catalog', inner);
 }
@@ -817,7 +818,7 @@ export function renderKevReportIndexBody(rows: KevReportIndexRow[]): string {
 <h2>Method</h2>
 ${KEV_REPORT_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
 <h2>More on WhatCyber</h2>
-<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li></ul>`;
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/ransomware-groups">Ransomware groups</a></li><li><a href="/tools/kev-exposure-checker">KEV exposure checker</a></li><li><a href="/reports/patch-tuesday">Patch Tuesday reports</a></li></ul>`;
   return shell('CISA KEV monthly reports', inner);
 }
 
@@ -848,6 +849,71 @@ ${term.details.map((p) => `<p>${esc(p)}</p>`).join('')}
 <h2>Related terms</h2>
 <ul>${term.related.map((slug) => `<li><a href="${esc(termPath(slug))}">${esc(findTerm(slug)?.term)}</a></li>`).join('')}</ul>`;
   return shell(termHeading(term), inner);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Patch Tuesday reports (WHA-27)
+
+const patchRows = (rows: PatchTuesdayRow[]) =>
+  `<table><thead><tr><th>CVE</th><th>Title</th><th>Severity</th><th>CVSS</th><th>CISA KEV</th><th>EPSS</th></tr></thead><tbody>${rows
+    .map(
+      (r) =>
+        `<tr><td><a href="${esc(cveUrl(r.cve))}">${esc(r.cve)}</a></td><td>${esc(r.title)}</td><td>${esc(r.severity ?? 'Not stated')}</td><td>${r.cvss ?? '-'}</td><td>${r.inKev ? `Listed${r.kevAdded ? ` ${esc(patchDay(r.kevAdded))}` : ''}` : 'Not listed'}</td><td>${esc(pct(r.epss))}</td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+
+export function renderPatchTuesdayIndexBody(rows: PatchTuesdayIndexRow[]): string {
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / Patch Tuesday reports</p>
+<h1>Patch Tuesday reports</h1>
+<p>${esc(PATCH_TUESDAY_ANSWER)}</p>
+<h2>Reports</h2>
+${rows.length ? `<ul>${rows
+    .map(
+      (r) =>
+        `<li><a href="${esc(patchTuesdayReportPath(r.month))}">Patch Tuesday report: ${esc(r.label)}</a>: ${r.total.toLocaleString('en-US')} CVEs (${r.microsoft.toLocaleString('en-US')} Microsoft products, ${r.azureLinux.toLocaleString('en-US')} Azure Linux), ${r.exploitedCount} flagged as exploited.</li>`,
+    )
+    .join('')}</ul>` : '<p>The first report appears after the next Patch Tuesday.</p>'}
+<h2>Method</h2>
+${PATCH_TUESDAY_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
+<h2>More on WhatCyber</h2>
+<ul><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">CISA KEV monthly reports</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li><li><a href="/guides/prioritise-patching-kev-epss-cvss">Guide: prioritise patching with KEV, EPSS and CVSS</a></li></ul>`;
+  return shell('Patch Tuesday reports', inner);
+}
+
+export function renderPatchTuesdayBody(report: PatchTuesdayReport): string {
+  const s = report.severity;
+  const inner = `
+<p class="crumbs"><a href="/">WhatCyber</a> / <a href="/reports/patch-tuesday">Patch Tuesday reports</a> / ${esc(report.label)}</p>
+<h1>Patch Tuesday report: ${esc(report.label)}</h1>
+<p class="lede">${esc(patchTuesdayAnswer(report))}</p>
+<p class="crumbs">Release date ${esc(patchDay(report.releaseDate))}. Snapshot built ${esc(patchDay(report.generatedAt.slice(0, 10)))}.</p>
+<h2>What was fixed</h2>
+<table><thead><tr><th>Count</th><th>CVEs</th></tr></thead><tbody>
+<tr><td>All CVEs first released on ${esc(patchDay(report.releaseDate))}</td><td>${report.total.toLocaleString('en-US')}</td></tr>
+<tr><td>Microsoft products</td><td>${report.microsoft.toLocaleString('en-US')}</td></tr>
+<tr><td>Azure Linux (tagged Mariner)</td><td>${report.azureLinux.toLocaleString('en-US')}</td></tr>
+<tr><td>Flagged exploited by Microsoft</td><td>${report.exploitedCount}</td></tr>
+<tr><td>Publicly disclosed</td><td>${report.disclosedCount}</td></tr>
+<tr><td>In the CISA KEV catalog</td><td>${report.kevCount}</td></tr>
+</tbody></table>
+<h2>Severity of the Microsoft-product CVEs</h2>
+<table><thead><tr><th>Severity</th><th>CVEs</th></tr></thead><tbody><tr><td>Critical</td><td>${s.critical.toLocaleString('en-US')}</td></tr><tr><td>Important</td><td>${s.important.toLocaleString('en-US')}</td></tr><tr><td>Moderate</td><td>${s.moderate.toLocaleString('en-US')}</td></tr><tr><td>Low</td><td>${s.low.toLocaleString('en-US')}</td></tr>${s.unrated ? `<tr><td>Not rated</td><td>${s.unrated.toLocaleString('en-US')}</td></tr>` : ''}</tbody></table>
+<h2>Impact type</h2>
+<table><thead><tr><th>Impact</th><th>CVEs</th></tr></thead><tbody>${report.impacts.map((i) => `<tr><td>${esc(i.label)}</td><td>${i.count.toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>
+${report.exploited.length ? `<h2>Flagged as exploited</h2>${patchRows(report.exploited)}` : '<h2>Flagged as exploited</h2><p>Microsoft has flagged none of this month\'s CVEs as exploited.</p>'}
+${report.disclosed.length ? `<h2>Publicly disclosed</h2>${patchRows(report.disclosed)}` : ''}
+<h2>Highest EPSS</h2>
+<p>${report.epss10} of the ${report.epssKnown.toLocaleString('en-US')} Microsoft-product CVEs with an EPSS score have an EPSS of 10% or more. The highest, excluding those already flagged as exploited:</p>
+${patchRows(report.topEpss)}
+<h2>Frequently asked questions</h2>
+${patchTuesdayFaq(report).map(({ question, answer }) => `<h3>${esc(question)}</h3><p>${esc(answer)}</p>`).join('\n')}
+<h2>Method</h2>
+${PATCH_TUESDAY_METHOD.map((p) => `<p>${esc(p)}</p>`).join('')}
+<p class="crumbs">Cite as: ${esc(patchTuesdayCitation(report))}</p>
+<h2>More on WhatCyber</h2>
+<ul><li><a href="/reports/patch-tuesday">All Patch Tuesday reports</a></li><li><a href="${esc(KEV_HUB)}">CISA Known Exploited Vulnerabilities catalog</a></li><li><a href="/reports/kev">CISA KEV monthly reports</a></li><li><a href="/tools/cve-prioritiser">CVE prioritiser</a></li></ul>`;
+  return shell(`Patch Tuesday report: ${report.label}`, inner);
 }
 
 // ---------------------------------------------------------------------------------------------
