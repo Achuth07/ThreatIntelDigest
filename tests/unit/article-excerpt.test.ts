@@ -12,7 +12,7 @@ beforeAll(() => { db = getDb(); });
 // An article whose actor is named far past the excerpt.
 async function storeLongArticle(url: string) {
   const { rows: [group] } = await db.execute(sql`
-    INSERT INTO threat_groups (name, aliases, attack_status) VALUES (${`Velvet Heron ${url}`}, '{}', 'active') RETURNING id, name`);
+    INSERT INTO threat_groups (stix_id, name, slug, aliases, attack_status) VALUES (${url}, ${`Velvet Heron ${url.slice(-1).toUpperCase()}1`}, ${url}, '[]', 'active') RETURNING id, name`);
   const fullText = `${'Attackers moved through the network. '.repeat(60)} We attribute this to ${group.name}.`;
   const excerpt = shortSummary(fullText, ARTICLE_EXCERPT_MAX)!;
   const { rows: [article] } = await db.execute(sql`
