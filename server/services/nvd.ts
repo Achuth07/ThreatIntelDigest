@@ -122,6 +122,71 @@ export async function upsertVulnerabilityRows(db: { execute(query: SQL): Promise
   `);
 }
 
+export interface StoredCve {
+    id: string;
+    description: string;
+    publishedDate: string;
+    lastModifiedDate: string;
+    vulnStatus: string;
+    cvssV3Score: number | null;
+    cvssV3Severity: string | null;
+    cvssV2Score: number | null;
+    cvssV2Severity: string | null;
+    cvssVector: string | null;
+    exploitabilityScore: number | null;
+    impactScore: number | null;
+    weaknesses: string[];
+    vendors: string[];
+    affectedProducts: { vendor: string; product: string; versions?: string[] }[];
+    references: { url: string; source: string; tags: string[] }[];
+}
+
+// The record kept in R2 at cves/<id>.json, built from one NVD API 2.0 entry.
+export function buildStoredCve(cve: any): StoredCve {
+    const v3 = cve.metrics?.cvssMetricV31?.[0] ?? cve.metrics?.cvssMetricV30?.[0];
+    const v2 = cve.metrics?.cvssMetricV2?.[0];
+
+    const vendors = new Set<string>();
+    const affectedProducts: StoredCve['affectedProducts'] = [];
+    for (const config of cve.configurations ?? []) {
+        for (const node of config.nodes ?? []) {
+            for (const match of node.cpeMatch ?? []) {
+                const parts = (match.criteria ?? '').split(':');
+                if (parts.length < 5) continue;
+                const [vendor, product, version] = [parts[3], parts[4], parts[5]];
+                if (!vendor || vendor === '*') continue;
+                vendors.add(vendor);
+                if (!product || product === '*') continue;
+                const existing = affectedProducts.find(p => p.vendor === vendor && p.product === product);
+                if (!existing) {
+                    affectedProducts.push({ vendor, product, versions: version && version !== '*' ? [version] : [] });
+                } else if (version && version !== '*' && existing.versions && !existing.versions.includes(version) && existing.versions.length < 10) {
+                    existing.versions.push(version);
+                }
+            }
+        }
+    }
+
+    return {
+        id: cve.id,
+        description: cve.descriptions?.find((desc: any) => desc.lang === 'en')?.value || 'No description available',
+        publishedDate: cve.published,
+        lastModifiedDate: cve.lastModified,
+        vulnStatus: cve.vulnStatus,
+        cvssV3Score: v3?.cvssData.baseScore ?? null,
+        cvssV3Severity: v3?.cvssData.baseSeverity ?? null,
+        cvssV2Score: v2?.cvssData.baseScore ?? null,
+        cvssV2Severity: v2?.baseSeverity ?? null,
+        cvssVector: v3?.cvssData.vectorString ?? null,
+        exploitabilityScore: v3?.exploitabilityScore ?? null,
+        impactScore: v3?.impactScore ?? null,
+        weaknesses: cve.weaknesses?.map((w: any) => w.description?.find((d: any) => d.lang === 'en')?.value).filter(Boolean) || [],
+        vendors: Array.from(vendors),
+        affectedProducts,
+        references: cve.references?.map((ref: any) => ({ url: ref.url, source: ref.source || 'Unknown', tags: ref.tags || [] })) || [],
+    };
+}
+
 export async function fetchAndStoreNvdCves(
     startDate: Date,
     endDate: Date,
@@ -179,107 +244,11 @@ export async function fetchAndStoreNvdCves(
                         if (isUnchanged || isOutOfCoverage) continue;
                     }
 
-                    const description = cve.descriptions?.find((desc: any) => desc.lang === 'en')?.value || 'No description available';
-                    const metrics = cve.metrics;
-
-                    // Extract Scores
-                    let cvssV3Score = null;
-                    let cvssV3Severity = null;
-                    let cvssVector = null;
-                    let exploitabilityScore = null;
-                    let impactScore = null;
-
-                    if (metrics?.cvssMetricV31?.[0]) {
-                        const m = metrics.cvssMetricV31[0];
-                        cvssV3Score = m.cvssData.baseScore;
-                        cvssV3Severity = m.cvssData.baseSeverity;
-                        cvssVector = m.cvssData.vectorString;
-                        exploitabilityScore = m.exploitabilityScore;
-                        impactScore = m.impactScore;
-                    } else if (metrics?.cvssMetricV30?.[0]) {
-                        const m = metrics.cvssMetricV30[0];
-                        cvssV3Score = m.cvssData.baseScore;
-                        cvssV3Severity = m.cvssData.baseSeverity;
-                        cvssVector = m.cvssData.vectorString;
-                        exploitabilityScore = m.exploitabilityScore;
-                        impactScore = m.impactScore;
-                    }
-
-                    let cvssV2Score = null;
-                    let cvssV2Severity = null;
-                    if (metrics?.cvssMetricV2?.[0]) {
-                        cvssV2Score = metrics.cvssMetricV2[0].cvssData.baseScore;
-                        cvssV2Severity = metrics.cvssMetricV2[0].baseSeverity;
-                    }
-
-                    const weaknesses = cve.weaknesses?.map((w: any) =>
-                        w.description?.find((d: any) => d.lang === 'en')?.value
-                    ).filter(Boolean) || [];
-
-                    const references = cve.references?.map((ref: any) => ({
-                        url: ref.url,
-                        source: ref.source || 'Unknown',
-                        tags: ref.tags || []
-                    })) || [];
-
-                    // Extract Vendors and Products
-                    const vendors = new Set<string>();
-                    const affectedProducts: { vendor: string, product: string, versions?: string[] }[] = [];
-                    const processedProducts = new Set<string>();
-
-                    if (cve.configurations) {
-                        for (const config of cve.configurations) {
-                            if (config.nodes) {
-                                for (const node of config.nodes) {
-                                    if (node.cpeMatch) {
-                                        for (const match of node.cpeMatch) {
-                                            if (match.criteria) {
-                                                const parts = match.criteria.split(':');
-                                                if (parts.length >= 5) {
-                                                    const vendor = parts[3];
-                                                    const product = parts[4];
-                                                    const version = parts[5];
-                                                    if (vendor && vendor !== '*') {
-                                                        vendors.add(vendor);
-                                                        if (product && product !== '*') {
-                                                            const key = `${vendor}:${product}`;
-                                                            if (!processedProducts.has(key)) {
-                                                                affectedProducts.push({
-                                                                    vendor, product,
-                                                                    versions: version && version !== '*' ? [version] : []
-                                                                });
-                                                                processedProducts.add(key);
-                                                            } else {
-                                                                const existing = affectedProducts.find(p => p.vendor === vendor && p.product === product);
-                                                                if (existing && version && version !== '*' && existing.versions && !existing.versions.includes(version)) {
-                                                                    if (existing.versions.length < 10) existing.versions.push(version);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    const vendorsArray = Array.from(vendors);
+                    const fullData = buildStoredCve(cve);
+                    const { description, cvssV3Score, cvssV3Severity, cvssV2Score, cvssV2Severity, cvssVector,
+                        exploitabilityScore, impactScore, weaknesses, affectedProducts, references } = fullData;
+                    const vendorsArray = fullData.vendors;
                     const weaknessesLiteral = '{' + weaknesses.map((w: string) => `"${w?.replace(/"/g, '\\"') || ''}"`).join(',') + '}';
-
-                    // R2 Upload Construction
-                    const fullData = {
-                        id: cveId,
-                        description,
-                        publishedDate: cve.published,
-                        lastModifiedDate: cve.lastModified,
-                        vulnStatus: cve.vulnStatus,
-                        cvssV3Score, cvssV3Severity, cvssV2Score, cvssV2Severity, cvssVector,
-                        exploitabilityScore, impactScore,
-                        weaknesses, vendors: vendorsArray, affectedProducts, references
-                    };
 
                     // Search Vector Construction
                     const searchRef = references.map((r: any) => r.url).join(' ') || '';

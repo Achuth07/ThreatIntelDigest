@@ -5,6 +5,7 @@ import axios from "axios";
 import { getDb } from "../db.js";
 import { recordDatasetFailure, recordDatasetSync, safely } from "./dataset-status.js";
 import { publishKev, publishSafely } from "./cve-page-data.js";
+import { fillMissingCveRecords } from "./kev-records.js";
 
 const CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
@@ -85,6 +86,8 @@ export async function fetchCisaKevData(storage: IStorage) {
         }
 
         console.log(`CISA KEV fetch fetch complete. Processed: ${processedCount}, Errors: ${errorCount}`);
+        // KEV entries for CVEs the NVD sync never stored would otherwise have CVE pages that use the database.
+        await publishSafely("missing CVE records", () => fillMissingCveRecords(data.vulnerabilities.map(item => item.cveID)));
         // Freshness for GET /v1/status (WHA-65): a run with failed batches counts as a failure.
         await safely(errorCount === 0
             ? recordDatasetSync(getDb() as any, "kev", { sourceUpdatedAt: data.dateReleased })
