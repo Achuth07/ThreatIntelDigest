@@ -33,7 +33,7 @@ import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../cli
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
 import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd, glossaryTermJsonLd, guideJsonLd, authorJsonLd, aboutJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
-import { REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
+import { DOCS_ROOT, REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
 import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderGlossaryIndexBody, renderGlossaryTermBody, renderGuidesIndexBody, renderGuideBody, renderAuthorBody, renderPatchTuesdayBody, renderPatchTuesdayIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
 
 export interface PageHead extends HeadTags {
@@ -113,7 +113,14 @@ const HUB_NAMES: Record<string, string> = {
   '/vendors': 'Vendors',
   '/cwe': 'Weaknesses (CWE)',
   '/ransomware-groups': 'Ransomware groups',
+  // Breadcrumbs only (WHA-108): these pages had no structured data.
+  '/blog': 'Blog',
+  '/threatfeed': 'Threat feed',
+  '/feeds': 'RSS and JSON feeds',
 };
+
+/** Pages that are one document, not a list, so they are typed WebPage. */
+const SINGLE_PAGES = new Set(['/feeds']);
 
 const redirectTo = (path: string): PageHead => ({
   status: 301,
@@ -121,6 +128,17 @@ const redirectTo = (path: string): PageHead => ({
   title: DEFAULT_TITLE,
   description: DEFAULT_DESCRIPTION,
 });
+
+/** Breadcrumbs for the developer docs (WHA-108): Home > API docs > page. */
+const docsJsonLd = (pathname: string, title: string, description: string, name: string) =>
+  hubJsonLd({
+    path: pathname,
+    name,
+    title,
+    description,
+    pageType: 'WebPage',
+    parent: pathname === DOCS_ROOT ? undefined : { name: 'API docs', path: DOCS_ROOT },
+  });
 
 const notFound = (title: string, description: string): PageHead => ({
   status: 404,
@@ -137,11 +155,11 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
   // Developer docs (WHA-71): guides from docs/api/*.md and the API reference.
   if (section === 'docs') {
     if (pathname === REFERENCE_PATH) {
-      return { status: 200, ...REFERENCE_META, canonical: canonicalFor(pathname), body: renderReferenceBody() };
+      return { status: 200, ...REFERENCE_META, canonical: canonicalFor(pathname), jsonLd: docsJsonLd(pathname, REFERENCE_META.title, REFERENCE_META.description, 'API reference'), body: renderReferenceBody() };
     }
     const page = findDocPage(pathname);
     if (!page) return notFound('Page Not Found | WhatCyber API docs', 'This page of the developer docs could not be found.');
-    return { status: 200, title: docTitle(page), description: page.description, canonical: canonicalFor(pathname), body: renderDocBody(page) };
+    return { status: 200, title: docTitle(page), description: page.description, canonical: canonicalFor(pathname), jsonLd: docsJsonLd(pathname, docTitle(page), page.description, page.slug === 'index' ? 'API docs' : page.title), body: renderDocBody(page) };
   }
 
   // Fixed pages with their own title and description.
@@ -225,6 +243,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
             name: hubName,
             title: meta.title,
             description: meta.description,
+            pageType: SINGLE_PAGES.has(pathname) ? 'WebPage' : undefined,
             // The FAQ is on the first page of the KEV catalog only.
             faq: pathname === '/cisa-kev' && listPage === 1 ? KEV_FAQ : pathname === '/ransomware-groups' ? RANSOMWARE_FAQ : undefined,
           })

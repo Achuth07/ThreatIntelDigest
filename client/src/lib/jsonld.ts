@@ -140,13 +140,15 @@ export function hubJsonLd(input: {
   faq?: { question: string; answer: string }[];
   /** The hub this page sits under, shown as the middle breadcrumb (e.g. Vendors > Fortinet). */
   parent?: { name: string; path: string };
+  /** CollectionPage for lists (the default); WebPage for a single page such as a docs guide. */
+  pageType?: 'CollectionPage' | 'WebPage';
 }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;
   return {
     '@context': CONTEXT,
     '@graph': [
       ...siteNodes(),
-      webPageNode(pageUrl, { '@type': 'CollectionPage', name: input.title, description: input.description }),
+      webPageNode(pageUrl, { '@type': input.pageType ?? 'CollectionPage', name: input.title, description: input.description }),
       breadcrumbNode(pageUrl, [
         { name: 'Home', path: '/' },
         ...(input.parent ? [input.parent] : []),
