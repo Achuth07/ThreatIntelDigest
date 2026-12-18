@@ -6,6 +6,8 @@
  * Keep this file free of React and browser APIs.
  */
 
+import { CVE_TOTAL_LABEL } from './site-stats.js';
+
 export interface PageMeta {
   title: string;
   description: string;
@@ -16,7 +18,7 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
   '/': {
     title: 'Threat Intelligence: CVEs, CISA KEV & Threat Actors | WhatCyber',
     description:
-      'Threat intelligence in one dashboard: CISA KEV tracking, 215,000+ CVEs, 175+ threat actor profiles and cybersecurity news from trusted sources.',
+      `Threat intelligence in one dashboard: CISA KEV tracking, ${CVE_TOTAL_LABEL} CVEs, 175+ threat actor profiles and cybersecurity news from trusted sources.`,
     keywords: 'cybersecurity, threat intelligence, CVE, vulnerabilities, security news, cyber threats',
   },
   '/threatfeed': {

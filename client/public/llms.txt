@@ -1,6 +1,6 @@
 # WhatCyber
 
-> WhatCyber is a threat intelligence site. It tracks more than 270,000 CVEs from the National Vulnerability Database, the CISA Known Exploited Vulnerabilities (KEV) catalog, threat actor profiles based on MITRE ATT&CK, and cybersecurity news from trusted sources. Every page is plain HTML that can be read without JavaScript, shows the date of its latest entry, and links to the primary source.
+> WhatCyber is a threat intelligence site. It tracks more than 290,000 CVEs from the National Vulnerability Database, the CISA Known Exploited Vulnerabilities (KEV) catalog, threat actor profiles based on MITRE ATT&CK, and cybersecurity news from trusted sources. Every page is plain HTML that can be read without JavaScript, shows the date of its latest entry, and links to the primary source.
 
 The pages below answer the questions people most often ask about vulnerabilities: which flaws are being exploited, how severe a CVE is, which vendors and products are affected, and which threat groups are active.
 
