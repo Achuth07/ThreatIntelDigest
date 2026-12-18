@@ -194,7 +194,7 @@ export function glossaryTermJsonLd(input: { path: string; term: string; descript
 }
 
 /** A guide (WHA-26): an article with a named author, plus its breadcrumb. */
-export function guideJsonLd(input: { path: string; title: string; description: string; published: string; modified: string; authorName: string; authorJobTitle: string; authorBio: string; authorPath: string }): Json {
+export function guideJsonLd(input: { path: string; title: string; description: string; published: string; modified: string; authorName: string; authorJobTitle: string; authorBio: string; authorPath: string; authorSameAs?: string[] }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;
   return {
     '@context': CONTEXT,
@@ -217,18 +217,36 @@ export function guideJsonLd(input: { path: string; title: string; description: s
   };
 }
 
-const personNode = (input: { authorName: string; authorJobTitle: string; authorBio: string; authorPath: string }): Json => ({
-  '@type': 'Person',
-  '@id': `${SITE_URL}${input.authorPath}#person`,
-  name: input.authorName,
-  jobTitle: input.authorJobTitle,
-  description: input.authorBio,
-  url: `${SITE_URL}${input.authorPath}`,
-  worksFor: { '@id': ORGANIZATION_ID },
-});
+const personNode = (input: { authorName: string; authorJobTitle: string; authorBio: string; authorPath: string; authorSameAs?: string[] }): Json =>
+  compact({
+    '@type': 'Person',
+    '@id': `${SITE_URL}${input.authorPath}#person`,
+    name: input.authorName,
+    jobTitle: input.authorJobTitle,
+    description: input.authorBio,
+    url: `${SITE_URL}${input.authorPath}`,
+    worksFor: { '@id': ORGANIZATION_ID },
+    sameAs: input.authorSameAs?.length ? input.authorSameAs : undefined,
+  });
+
+/** The About page (WHA-105): an AboutPage about the organization, naming its founder. */
+export function aboutJsonLd(input: { title: string; description: string; authorName: string; authorJobTitle: string; authorBio: string; authorPath: string; authorSameAs?: string[] }): Json {
+  const pageUrl = `${SITE_URL}/about`;
+  const personId = `${SITE_URL}${input.authorPath}#person`;
+  return {
+    '@context': CONTEXT,
+    '@graph': [
+      websiteNode(),
+      { ...organizationNode(), founder: { '@id': personId } },
+      webPageNode(pageUrl, { '@type': 'AboutPage', name: input.title, description: input.description, about: { '@id': ORGANIZATION_ID }, mainEntity: { '@id': ORGANIZATION_ID } }),
+      personNode(input),
+      breadcrumbNode(pageUrl, [{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }]),
+    ],
+  };
+}
 
 /** An author page (WHA-27): a profile page for the person named on the guides. */
-export function authorJsonLd(input: { path: string; title: string; description: string; authorName: string; authorJobTitle: string; authorBio: string }): Json {
+export function authorJsonLd(input: { path: string; title: string; description: string; authorName: string; authorJobTitle: string; authorBio: string; authorSameAs?: string[] }): Json {
   const pageUrl = `${SITE_URL}${input.path}`;
   return {
     '@context': CONTEXT,

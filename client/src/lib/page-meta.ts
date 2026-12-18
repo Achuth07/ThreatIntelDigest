@@ -129,9 +129,9 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
       'Read the latest articles on cybersecurity trends, threat intelligence analysis, and updates from the WhatCyber team.',
   },
   '/about': {
-    title: 'About WhatCyber - Our Mission & Team | Cybersecurity News Aggregator',
+    title: 'About WhatCyber: Who Builds It and How the Data Is Checked',
     description:
-      "Learn about WhatCyber's mission to make cybersecurity accessible and effective for everyone. Discover our story, values, and team behind the cybersecurity news aggregator platform.",
+      'WhatCyber is built by Achuth Chandra, a security engineer. See where its CVE, CISA KEV, EPSS, threat actor and news data comes from, how often it updates and how to report an error.',
     keywords: 'cybersecurity, about us, company story, cybersecurity team, threat intelligence platform, security mission',
   },
   '/sources': {

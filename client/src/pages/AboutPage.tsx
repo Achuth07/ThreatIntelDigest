@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { useDropServerTags } from '@/components/seo';
 import { STATIC_PAGE_META } from '@/lib/page-meta';
 import { ABOUT } from '@/lib/static-page-content';
+import { GUIDE_AUTHOR, authorPath, profileLabel } from '@/lib/guides';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { Link } from 'wouter';
 import { Menu, X } from 'lucide-react';
@@ -13,7 +14,6 @@ export default function AboutPage() {
   useSsrHandoff(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
-  const teamMembers = ABOUT.team;
 
   const navItems = [
     { name: 'Home', href: '/' },
@@ -316,36 +316,71 @@ export default function AboutPage() {
                 </div>
               </motion.div>
 
-              {/* Team Section */}
+              {/* How the data is collected and checked (WHA-105) */}
+              <motion.div
+                initial={false}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8 }}
+                viewport={{ once: true }}
+                className="mb-20"
+              >
+                <h2 className="text-3xl font-bold text-white text-center mb-12">{ABOUT.methodTitle}</h2>
+                <div className="bg-white/5 backdrop-blur-lg p-8 rounded-2xl border border-white/10 max-w-3xl mx-auto text-[#ccc] space-y-6">
+                  <p className="text-lg leading-relaxed">{ABOUT.methodIntro}</p>
+                  <ul className="space-y-3">
+                    {ABOUT.methodSources.map((source) => (
+                      <li key={source.name}>
+                        <strong className="text-white">{source.name}:</strong> {source.text}
+                      </li>
+                    ))}
+                  </ul>
+                  <div>
+                    <h3 className="text-xl font-bold text-white mb-3">How freshness is checked</h3>
+                    <ul className="list-disc pl-5 space-y-2">
+                      {ABOUT.methodChecks.map((check) => <li key={check}>{check}</li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-white mb-3">Corrections</h3>
+                    <p>{ABOUT.methodCorrections}</p>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* Who builds WhatCyber */}
               <motion.div
                 initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8 }}
                 viewport={{ once: true }}
               >
-                <h2 className="text-3xl font-bold text-white text-center mb-12">Our Team</h2>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {teamMembers.map((member, index) => (
-                    <div 
-                      key={index}
-                      className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 overflow-hidden"
-                    >
-                      <div className="p-6">
-                        <div className="flex items-center gap-4 mb-4">
-                          <div className="w-16 h-16 bg-gradient-to-r from-[#00d4ff] to-[#00ff88] rounded-full flex items-center justify-center">
-                            <span className="text-black font-bold text-xl">
-                              {member.name.split(' ').map(n => n[0]).join('')}
-                            </span>
-                          </div>
-                          <div>
-                            <h3 className="text-xl font-bold text-white">{member.name}</h3>
-                            <p className="text-[#00d4ff]">{member.role}</p>
-                          </div>
-                        </div>
-                        <p className="text-[#ccc]">{member.description}</p>
-                      </div>
+                <h2 className="text-3xl font-bold text-white text-center mb-12">Who builds WhatCyber</h2>
+                <div className="bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-6 max-w-3xl mx-auto">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-16 h-16 bg-gradient-to-r from-[#00d4ff] to-[#00ff88] rounded-full flex items-center justify-center" aria-hidden="true">
+                      <span className="text-black font-bold text-xl">
+                        {GUIDE_AUTHOR.name.split(' ').map((n) => n[0]).join('')}
+                      </span>
                     </div>
-                  ))}
+                    <div>
+                      <h3 className="text-xl font-bold text-white">
+                        <Link href={authorPath(GUIDE_AUTHOR.slug)} className="hover:text-[#00d4ff]">{GUIDE_AUTHOR.name}</Link>
+                      </h3>
+                      <p className="text-[#00d4ff]">{ABOUT.team[0].role}</p>
+                    </div>
+                  </div>
+                  <p className="text-[#ccc]">{GUIDE_AUTHOR.bio}</p>
+                  {GUIDE_AUTHOR.sameAs.length > 0 && (
+                    <p className="text-[#ccc] mt-4">
+                      Profiles:{' '}
+                      {GUIDE_AUTHOR.sameAs.map((url, index) => (
+                        <React.Fragment key={url}>
+                          {index > 0 && ', '}
+                          <a href={url} rel="me noopener noreferrer" target="_blank" className="text-[#00d4ff] hover:underline">{profileLabel(url)}</a>
+                        </React.Fragment>
+                      ))}
+                    </p>
+                  )}
                 </div>
               </motion.div>
             </div>

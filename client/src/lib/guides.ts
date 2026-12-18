@@ -18,6 +18,15 @@ export const GUIDE_AUTHOR = {
   name: 'Achuth Chandra',
   jobTitle: 'Security Engineer',
   bio: 'Achuth Chandra is a security engineer who works on vulnerability management, security engineering and automation at a large technology company. Achuth also builds WhatCyber, the threat intelligence site you are reading.',
+  /** Public professional profiles (Person sameAs, linked on /about and the author page). Add only URLs Achuth confirms. */
+  sameAs: [] as string[],
+};
+
+const PROFILE_SITES: Record<string, string> = { 'linkedin.com': 'LinkedIn', 'github.com': 'GitHub', 'x.com': 'X', 'twitter.com': 'X' };
+/** Link text for a profile URL, e.g. "LinkedIn" for https://www.linkedin.com/in/... */
+export const profileLabel = (url: string): string => {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  return PROFILE_SITES[host] ?? host;
 };
 
 export const AUTHORS_PATH = '/authors';

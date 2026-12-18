@@ -67,7 +67,7 @@ export const ABOUT = {
   "intro": "We're on a mission to make cybersecurity accessible and effective for everyone in the digital world.",
   "story": [
     "WhatCyber was born from a simple idea: cybersecurity shouldn't be complex or intimidating. In a world where digital threats are constantly evolving, we believe that staying protected should be straightforward and accessible to everyone.",
-    "Founded by cybersecurity professionals who have seen firsthand how confusing and overwhelming security tools can be, we set out to create a platform that cuts through the noise and delivers clear, actionable insights.",
+    "Founded by a security engineer who has seen firsthand how confusing and overwhelming security tools can be, we set out to create a platform that cuts through the noise and delivers clear, actionable insights.",
     "Today, WhatCyber serves as a trusted cybersecurity news aggregator, helping individuals and businesses stay informed about the latest threats and vulnerabilities without the technical jargon."
   ],
   "mission": "To empower individuals and organizations with the knowledge and tools they need to navigate the digital landscape safely and confidently.",
@@ -95,10 +95,25 @@ export const ABOUT = {
   "team": [
     {
       "name": "Achuth Chandra",
-      "role": "Founder & Lead Developer",
-      "description": "Cybersecurity expert with a passion for creating innovative solutions to protect digital assets."
+      "role": "Founder & Lead Developer"
     }
-  ]
+  ],
+  "methodTitle": "How the data is collected and checked",
+  "methodIntro": "WhatCyber does not write its own vulnerability or threat actor records. It copies them from the public sources below on a fixed schedule, keeps the source's wording and links back to the original.",
+  "methodSources": [
+    { "name": "CVEs", "text": "At least daily from the National Vulnerability Database (NVD) and CVE.org, with CVSS scores, affected products, weaknesses and references." },
+    { "name": "CISA KEV", "text": "Daily from the CISA Known Exploited Vulnerabilities catalog, including due dates and ransomware use." },
+    { "name": "EPSS scores", "text": "Daily from FIRST, after it publishes the day's scores." },
+    { "name": "Threat actors", "text": "Weekly from MITRE ATT&CK groups, with aliases and techniques." },
+    { "name": "Malware families", "text": "Daily from MalwareBazaar." },
+    { "name": "News", "text": "At least daily from the security news feeds listed on the sources page. Each item links to the original article." }
+  ],
+  "methodChecks": [
+    "Every sync is recorded with its time and record count. A dataset that misses its schedule is marked degraded on the public status endpoint, /api/v1/status, instead of being shown as current.",
+    "Pages show the date of their latest entry, so you can see how fresh a record is.",
+    "Automated tests check page titles, list paging and that every headline figure on the site matches."
+  ],
+  "methodCorrections": "If a record is wrong at the source, it is corrected there (NVD, CISA or MITRE) and the fix reaches WhatCyber on the next sync. If something WhatCyber wrote is wrong, or a page shows a record differently from its source, email contact@whatcyber.com with the page address and it will be fixed."
 };
 
 export const CONTACT_INTRO =
