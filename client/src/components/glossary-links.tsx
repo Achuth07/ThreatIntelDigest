@@ -9,7 +9,7 @@ export function GlossaryLinks({ context }: { context: GlossaryContext }) {
       {GLOSSARY_LINKS[context].map((t, i) => (
         <span key={t.slug}>
           {i > 0 && ' · '}
-          <Link href={`/glossary/${t.slug}`} className="text-slate-400 hover:text-whatcyber-teal hover:underline">{t.label}</Link>
+          <Link href={`/glossary/${t.slug}`} className="text-slate-400 underline underline-offset-2 hover:text-whatcyber-teal">{t.label}</Link>
         </span>
       ))}
     </p>

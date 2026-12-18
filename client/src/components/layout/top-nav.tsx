@@ -159,7 +159,7 @@ export function TopNav({ activeTab, onSidebarToggle, isSidebarOpen }: TopNavProp
         </Button>
 
         {/* Logo */}
-        <Link href="/threatfeed" className="flex shrink-0 items-center gap-2.5" data-testid="logo-link">
+        <Link href="/threatfeed" className="flex shrink-0 items-center gap-2.5" aria-label="WhatCyber ThreatFeed home" data-testid="logo-link">
           <img src={logoImage} alt="" className="h-9 w-9 rounded-lg logo-glow" />
           <span className="hidden flex-col sm:flex">
             <span className="font-display text-lg font-bold leading-tight text-slate-100">WhatCyber</span>
@@ -298,6 +298,7 @@ export function TopNav({ activeTab, onSidebarToggle, isSidebarOpen }: TopNavProp
             size="sm"
             className="p-2 text-slate-400 hover:text-slate-100"
             onClick={handleGoogleLogin}
+            aria-label="Sign in with Google"
             data-testid="button-google-login"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">

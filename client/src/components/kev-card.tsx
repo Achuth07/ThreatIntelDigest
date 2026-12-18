@@ -82,7 +82,7 @@ export function KEVCard({ kev, onRelatedNewsClick }: KEVCardProps) {
 
             <CardContent className="flex-grow py-2 space-y-3">
                 <div className="flex flex-wrap gap-2">
-                    <Badge variant="destructive" className="bg-red-500/10 text-red-500 border-red-500/20 hover:bg-red-500/20 flex items-center gap-1 text-[10px] px-2 py-0.5 h-6">
+                    <Badge variant="destructive" className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 hover:bg-red-500/20 flex items-center gap-1 text-[10px] px-2 py-0.5 h-6">
                         <Activity className="w-3 h-3" />
                         Active Exploitation
                     </Badge>
