@@ -10,7 +10,7 @@
  */
 
 import { PATCH_TUESDAY_ANSWER, PATCH_TUESDAY_METHOD, formatDay as patchDay, patchTuesdayAnswer, patchTuesdayCitation, patchTuesdayFaq, patchTuesdayReportPath, pct, type PatchTuesdayIndexRow, type PatchTuesdayReport, type PatchTuesdayRow } from '../../client/src/lib/patch-tuesday.js';
-import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, authorPath, formatDay, guidePath, type Guide } from '../../client/src/lib/guides.js';
+import { GUIDES, GUIDES_PATH, GUIDES_INTRO, GUIDE_AUTHOR, authorPath, formatDay, guidePath, profileLabel, type Guide } from '../../client/src/lib/guides.js';
 import { ACTORS_HUB, CVE_HUB, CWE_HUB, KEV_HUB, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import { LANDING_FAQ } from '../../client/src/lib/jsonld.js';
 import { CARD_COVER, POST_COVER } from '../../client/src/lib/cover-image.js';
@@ -945,12 +945,18 @@ ${others.length ? `<h2>More guides</h2><ul>${others.map((g) => `<li><a href="${e
 // ---------------------------------------------------------------------------------------------
 // Author page (WHA-27)
 
+function profileLinks(): string {
+  if (!GUIDE_AUTHOR.sameAs.length) return '';
+  return `<p>Profiles: ${GUIDE_AUTHOR.sameAs.map((url) => `<a href="${esc(url)}" rel="me noopener">${esc(profileLabel(url))}</a>`).join(', ')}</p>`;
+}
+
 export function renderAuthorBody(): string {
   const inner = `
 <p class="crumbs"><a href="/">WhatCyber</a> / ${esc(GUIDE_AUTHOR.name)}</p>
 <h1>${esc(GUIDE_AUTHOR.name)}</h1>
 <p class="lede">${esc(GUIDE_AUTHOR.jobTitle)}</p>
 <p>${esc(GUIDE_AUTHOR.bio)}</p>
+${profileLinks()}
 <h2>Guides</h2>
 <ul>${GUIDES.map((g) => `<li><a href="${esc(guidePath(g.slug))}">${esc(g.title)}</a>, published ${esc(formatDay(g.published))}</li>`).join('')}</ul>`;
   return shell(GUIDE_AUTHOR.name, inner);
@@ -1134,8 +1140,17 @@ ${ABOUT.values.map((value) => `<h3>${esc(value.title)}</h3><p>${esc(value.descri
 <h3>${esc(ABOUT.curationTitle)}</h3>
 <p>${esc(ABOUT.curation)}</p>
 <p><a href="/sources">View All Sources</a></p>
-<h2>Our Team</h2>
-${ABOUT.team.map((member) => `<h3>${esc(member.name)}</h3><p>${esc(member.role)}. ${esc(member.description)}</p>`).join('\n')}`;
+<h2>${esc(ABOUT.methodTitle)}</h2>
+<p>${esc(ABOUT.methodIntro)}</p>
+<ul>${ABOUT.methodSources.map((source) => `<li><strong>${esc(source.name)}:</strong> ${esc(source.text)}</li>`).join('')}</ul>
+<h3>How freshness is checked</h3>
+<ul>${ABOUT.methodChecks.map((check) => `<li>${esc(check)}</li>`).join('')}</ul>
+<h3>Corrections</h3>
+<p>${esc(ABOUT.methodCorrections)}</p>
+<h2>Who builds WhatCyber</h2>
+<h3><a href="${esc(authorPath(GUIDE_AUTHOR.slug))}">${esc(GUIDE_AUTHOR.name)}</a></h3>
+<p>${esc(ABOUT.team[0].role)}. ${esc(GUIDE_AUTHOR.bio)}</p>
+${profileLinks()}`;
   return shell('About WhatCyber', inner);
 }
 

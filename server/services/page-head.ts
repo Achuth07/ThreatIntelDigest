@@ -31,7 +31,7 @@ import { RANSOMWARE_FAQ } from '../../client/src/lib/ransomware-content.js';
 import type { RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { PRIORITISE_FAQ, PRIORITISE_META, PRIORITISE_TOOL_PATH } from '../../client/src/lib/prioritise-content.js';
 import { profileDescription, publishedProfile, showDrafts, type ActorFacts } from '../../client/src/lib/actor-profile.js';
-import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd, glossaryTermJsonLd, guideJsonLd, authorJsonLd } from '../../client/src/lib/jsonld.js';
+import { kevReportJsonLd, actorJsonLd, blogPostJsonLd, cveJsonLd, hubJsonLd, landingJsonLd, glossaryTermJsonLd, guideJsonLd, authorJsonLd, aboutJsonLd } from '../../client/src/lib/jsonld.js';
 import type { HeadTags } from './head-inject.js';
 import { REFERENCE_META, REFERENCE_PATH, docTitle, findDocPage } from '../../client/src/lib/docs/meta.js';
 import { renderActorBody, renderActorsHubBody, renderCveBody, renderCveHubBody, renderCvssToolBody, renderExposureToolBody, renderPrioritiseToolBody, renderRansomwareHubBody, renderKevReportBody, renderKevReportIndexBody, renderGlossaryIndexBody, renderGlossaryTermBody, renderGuidesIndexBody, renderGuideBody, renderAuthorBody, renderPatchTuesdayBody, renderPatchTuesdayIndexBody, renderCweHubBody, renderCweIndexBody, renderFeedBody, renderFeedsBody, renderKevHubBody, renderLandingBody, renderAboutBody, renderBlogIndexBody, renderBlogPostBody, renderContactBody, renderPrivacyBody, renderSourcesBody, renderTermsBody, renderProductHubBody, renderVendorHubBody, renderVendorsIndexBody, renderDocBody, renderReferenceBody, type ActorBodyData, type ActorsHubData, type BlogListItem, type BlogPostBodyData, type CveBodyData, type FeedArticle, type CveHubData, type KevHubData } from './page-body.js';
@@ -217,7 +217,9 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       canonical: canonicalFor(pathname, pathname === '/threatfeed' ? '' : search),
       noindex: isNoindexPath(pathname),
       body,
-      jsonLd: hubName
+      jsonLd: pathname === '/about'
+        ? aboutJsonLd({ title: meta.title, description: meta.description, authorName: GUIDE_AUTHOR.name, authorJobTitle: GUIDE_AUTHOR.jobTitle, authorBio: GUIDE_AUTHOR.bio, authorPath: authorPath(GUIDE_AUTHOR.slug), authorSameAs: GUIDE_AUTHOR.sameAs })
+        : hubName
         ? hubJsonLd({
             path: pathname,
             name: hubName,
@@ -275,7 +277,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: meta.title,
       description: meta.description,
       canonical: canonicalFor(pathname),
-      jsonLd: authorJsonLd({ path: authorPath(author.slug), title: meta.title, description: meta.description, authorName: author.name, authorJobTitle: author.jobTitle, authorBio: author.bio }),
+      jsonLd: authorJsonLd({ path: authorPath(author.slug), title: meta.title, description: meta.description, authorName: author.name, authorJobTitle: author.jobTitle, authorBio: author.bio, authorSameAs: author.sameAs }),
       body: renderAuthorBody(),
     };
   }
@@ -290,7 +292,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: meta.title,
       description: meta.description,
       canonical: canonicalFor(pathname),
-      jsonLd: guideJsonLd({ path: guidePath(guide.slug), title: guide.title, description: guide.description, published: guide.published, modified: guide.updated, authorName: GUIDE_AUTHOR.name, authorJobTitle: GUIDE_AUTHOR.jobTitle, authorBio: GUIDE_AUTHOR.bio, authorPath: authorPath(GUIDE_AUTHOR.slug) }),
+      jsonLd: guideJsonLd({ path: guidePath(guide.slug), title: guide.title, description: guide.description, published: guide.published, modified: guide.updated, authorName: GUIDE_AUTHOR.name, authorJobTitle: GUIDE_AUTHOR.jobTitle, authorBio: GUIDE_AUTHOR.bio, authorPath: authorPath(GUIDE_AUTHOR.slug), authorSameAs: GUIDE_AUTHOR.sameAs }),
       body: renderGuideBody(guide),
     };
   }
