@@ -52,6 +52,7 @@ import type { ActorProfile } from '../../client/src/lib/actor-profiles.js';
 import { FEEDS_ANSWER, FEEDS_FAQ, FEEDS_RULES, FEED_DOCS, FEED_EXAMPLE_JSON, feedUrl } from '../../client/src/lib/public-feeds-docs.js';
 import { ABOUT, CONTACT_INTRO, PRIVACY_BLOCKS, SOURCES_INTRO, TERMS_BLOCKS, type ContentBlock } from '../../client/src/lib/static-page-content.js';
 import { portableTextToHtml, type PortableBlock } from './portable-text-html.js';
+import { CVE_TOTAL_LABEL } from '../../client/src/lib/site-stats.js';
 
 const esc = (value: unknown) =>
   String(value ?? '')
@@ -967,7 +968,7 @@ const LANDING_SECTIONS = [
   {
     href: CVE_HUB,
     title: 'Latest CVEs',
-    text: 'Search 215,000+ CVEs from the National Vulnerability Database with CVSS scores, affected products, weaknesses and references.',
+    text: `Search ${CVE_TOTAL_LABEL} CVEs from the National Vulnerability Database with CVSS scores, affected products, weaknesses and references.`,
   },
   {
     href: ACTORS_HUB,
@@ -993,7 +994,7 @@ const LANDING_SECTIONS = [
 export function renderLandingBody(): string {
   const inner = `
 <h1>Threat intelligence for security teams</h1>
-<p class="lede">Track exploited vulnerabilities from the CISA KEV catalog, 215,000+ CVEs and threat actor profiles, with cybersecurity news from trusted sources, in one dashboard.</p>
+<p class="lede">Track exploited vulnerabilities from the CISA KEV catalog, ${CVE_TOTAL_LABEL} CVEs and threat actor profiles, with cybersecurity news from trusted sources, in one dashboard.</p>
 <p><a href="/threatfeed">Open the threat feed</a> &middot; <a href="/register">Create a free account</a></p>
 <h2>What you can track</h2>
 <ul>${LANDING_SECTIONS.map((section) => `<li><a href="${esc(section.href)}">${esc(section.title)}</a>: ${esc(section.text)}</li>`).join('')}</ul>

@@ -7,6 +7,7 @@ import { LANDING_FAQ, landingJsonLd } from '@/lib/jsonld';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { ACTORS_HUB, CVE_HUB, KEV_HUB, cveUrl } from '@/lib/urls';
+import { CVE_TOTAL_LABEL } from '@/lib/site-stats';
 import './landing-page.css';
 
 /*
@@ -51,7 +52,7 @@ const MARQUEE = [
 
 const INDEX_ROWS = [
   { href: THREAT_FEED, count: '(20,000+)', title: 'News', text: 'Cybersecurity news from trusted sources such as Bleeping Computer, Unit 42 and Dark Reading, aggregated in real time.' },
-  { href: CVE_HUB, count: '(215,000+)', title: 'CVEs', text: 'Every CVE from the National Vulnerability Database with CVSS and EPSS scores, affected products and references.' },
+  { href: CVE_HUB, count: `(${CVE_TOTAL_LABEL})`, title: 'CVEs', text: 'Every CVE from the National Vulnerability Database with CVSS and EPSS scores, affected products and references.' },
   { href: KEV_HUB, count: '(1,750+)', title: 'Exploited', text: 'The CISA Known Exploited Vulnerabilities catalog, so you patch what attackers already use.' },
   { href: ACTORS_HUB, count: '(175+)', title: 'Threat actors', text: 'Profiles built on MITRE ATT&CK, with aliases, targeted sectors, techniques and related news.' },
   { href: '/blog', count: '(Guides)', title: 'Blog', text: 'Analysis and guides on vulnerabilities, threat intelligence and security operations.' },
@@ -225,7 +226,7 @@ function Hero() {
         </p>
         <div className="wcl-hero-low">
           <p className="wcl-lede">
-            Track exploited vulnerabilities from the CISA KEV catalog, 215,000+ CVEs and threat actor profiles, with
+            Track exploited vulnerabilities from the CISA KEV catalog, {CVE_TOTAL_LABEL} CVEs and threat actor profiles, with
             cybersecurity news from trusted sources, in one place. Free to read.
           </p>
           <div className="wcl-hero-act">
@@ -373,7 +374,7 @@ function Platform() {
             <Corners />
             <span className="wcl-m">(CVE) /Vulnerability intelligence</span>
             <h3 className="wcl-disp">Sort every CVE by what matters.</h3>
-            <p>Search 215,000+ CVEs by vendor, product, CVSS score, EPSS probability and weakness.</p>
+            <p>Search {CVE_TOTAL_LABEL} CVEs by vendor, product, CVSS score, EPSS probability and weakness.</p>
             <div className="wcl-chips">
               <span className="wcl-chip on">CVSS</span>
               <span className="wcl-chip">EPSS</span>
