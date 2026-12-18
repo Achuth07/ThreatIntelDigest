@@ -44,7 +44,7 @@ export function EpssCard({ score, percentile }: { score: number; percentile: num
         </p>
         <p className="text-xs text-slate-500">
           Score from{' '}
-          <a href="https://www.first.org/epss/" target="_blank" rel="noreferrer" className="text-whatcyber-teal hover:underline">
+          <a href="https://www.first.org/epss/" target="_blank" rel="noreferrer" className="text-whatcyber-teal underline underline-offset-2">
             EPSS by FIRST
           </a>
           , updated daily.

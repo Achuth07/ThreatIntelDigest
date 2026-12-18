@@ -124,7 +124,7 @@ function MalwareWidget({ onArticleClick }: MalwareWidgetProps) {
                         </CardDescription>
                     </div>
                     <Select value={timeRange} onValueChange={setTimeRange}>
-                        <SelectTrigger className="w-[140px] bg-slate-900 border-slate-700 text-slate-200">
+                        <SelectTrigger className="w-[140px] bg-slate-900 border-slate-700 text-slate-200" aria-label="Time range">
                             <SelectValue placeholder="Select range" />
                         </SelectTrigger>
                         <SelectContent className="bg-slate-800 border-slate-700 text-slate-200">
