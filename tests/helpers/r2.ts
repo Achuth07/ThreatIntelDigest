@@ -13,6 +13,10 @@ const notInTests = (name: string) => async () => { throw new Error(`R2 ${name} i
 export const fakeR2Module = {
   fetchCveFromR2: async (cveId: string) => (r2.failing ? null : r2.records.get(cveId) ?? null),
   checkCveInR2: async (cveId: string) => !r2.failing && r2.records.has(cveId),
+  cveRecordExists: async (cveId: string) => {
+    if (r2.failing) throw new Error('R2 is down');
+    return r2.records.has(cveId);
+  },
   readStoredCve: async (cveId: string) => {
     if (r2.failing) throw new Error('R2 is down');
     return r2.records.get(cveId) ?? null;

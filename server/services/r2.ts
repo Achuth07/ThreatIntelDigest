@@ -152,6 +152,17 @@ export async function saveCvelistSyncState(state: CvelistSyncState): Promise<voi
     await writeR2Json('sync/cvelist-state.json', state);
 }
 
+// false only when R2 says the record does not exist; any other failure throws.
+export async function cveRecordExists(cveId: string): Promise<boolean> {
+    try {
+        await getR2().send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: `cves/${cveId}.json` }));
+        return true;
+    } catch (error: any) {
+        if (error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === 404) return false;
+        throw error;
+    }
+}
+
 export async function checkCveInR2(cveId: string) {
     try {
         const r2 = getR2();
