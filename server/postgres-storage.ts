@@ -947,9 +947,10 @@ export class PostgresStorage implements IStorage {
       const sort = params?.sort || 'newest';
       // @ts-ignore
       if (sort === 'oldest') {
-        queryBuilder.orderBy(asc(knownExploitedVulnerabilities.dateAdded));
+        queryBuilder.orderBy(asc(knownExploitedVulnerabilities.dateAdded), asc(knownExploitedVulnerabilities.cveID));
       } else {
-        queryBuilder.orderBy(desc(knownExploitedVulnerabilities.dateAdded));
+        // cve_id breaks ties: many entries share a date, and without it pages repeat or skip entries.
+        queryBuilder.orderBy(desc(knownExploitedVulnerabilities.dateAdded), desc(knownExploitedVulnerabilities.cveID));
       }
 
       // Pagination

@@ -185,7 +185,7 @@ function createDataSource(): PageData {
         query`SELECT cve_id, vendor_project, product, vulnerability_name, date_added, short_description,
                      known_ransomware_campaign_use
               FROM known_exploited_vulnerabilities
-              ORDER BY date_added DESC
+              ORDER BY date_added DESC, cve_id DESC
               LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       ]);
       const total = Number((countRows[0] as any)?.total ?? 0);

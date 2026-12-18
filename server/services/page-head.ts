@@ -14,7 +14,7 @@ import {
   canonicalFor,
   isNoindexPath,
 } from '../../client/src/lib/seo-core.js';
-import { NOT_FOUND_META, STATIC_PAGE_META } from '../../client/src/lib/page-meta.js';
+import { NOT_FOUND_META, pagedMeta, STATIC_PAGE_META } from '../../client/src/lib/page-meta.js';
 import { actorSeo, cveSeo, cweSeo, productSeo, vendorSeo } from '../../client/src/lib/seo-text.js';
 import { CWE_HUB, CWE_ID_PATTERN, UUID_PATTERN, VENDORS_HUB, actorUrl, cveUrl, cweUrl, productUrl, vendorUrl } from '../../client/src/lib/urls.js';
 import type { CweHub, CweIndexRow, ProductHub, VendorHub, VendorIndexRow } from './hub-data.js';
@@ -159,15 +159,21 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
   if (fixed && segments.length <= 1) {
     const hubName = HUB_NAMES[pathname];
     let body: string | undefined;
-    let kevPage = 1;
+    // The paged lists: page N gets its own title, and a page past the last one does not exist.
+    const requested = parseInt(new URLSearchParams(search).get('page') ?? '1', 10);
+    const listPage = Number.isFinite(requested) && requested > 1 ? requested : 1;
+    const pastTheEnd = () => notFound(NOT_FOUND_META.title, NOT_FOUND_META.description);
+    let meta = fixed;
     if (pathname === '/cisa-kev') {
-      const requested = parseInt(new URLSearchParams(search).get('page') ?? '1', 10);
-      kevPage = Number.isFinite(requested) && requested > 1 ? requested : 1;
-      const kev = await data.getKevPage(kevPage, KEV_PAGE_SIZE);
+      const kev = await data.getKevPage(listPage, KEV_PAGE_SIZE);
+      if (listPage > kev.totalPages) return pastTheEnd();
+      meta = pagedMeta(fixed, listPage);
       body = renderKevHubBody(kev);
     } else if (pathname === '/threat-actors') {
-      const requested = parseInt(new URLSearchParams(search).get('page') ?? '1', 10);
-      body = renderActorsHubBody(await data.getActorsPage(Number.isFinite(requested) && requested > 1 ? requested : 1, ACTORS_PAGE_SIZE));
+      const actors = await data.getActorsPage(listPage, ACTORS_PAGE_SIZE);
+      if (listPage > actors.totalPages) return pastTheEnd();
+      meta = pagedMeta(fixed, listPage);
+      body = renderActorsHubBody(actors);
     } else if (pathname === '/glossary') {
       body = renderGlossaryIndexBody();
     } else if (pathname === GUIDES_PATH) {
@@ -205,8 +211,8 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
     }
     return {
       status: 200,
-      title: fixed.title,
-      description: fixed.description,
+      title: meta.title,
+      description: meta.description,
       // The feed pages in the app, not by URL, so ?page=N is never a separate page.
       canonical: canonicalFor(pathname, pathname === '/threatfeed' ? '' : search),
       noindex: isNoindexPath(pathname),
@@ -215,10 +221,10 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
         ? hubJsonLd({
             path: pathname,
             name: hubName,
-            title: fixed.title,
-            description: fixed.description,
+            title: meta.title,
+            description: meta.description,
             // The FAQ is on the first page of the KEV catalog only.
-            faq: pathname === '/cisa-kev' && kevPage === 1 ? KEV_FAQ : pathname === '/ransomware-groups' ? RANSOMWARE_FAQ : undefined,
+            faq: pathname === '/cisa-kev' && listPage === 1 ? KEV_FAQ : pathname === '/ransomware-groups' ? RANSOMWARE_FAQ : undefined,
           })
         : undefined,
     };
