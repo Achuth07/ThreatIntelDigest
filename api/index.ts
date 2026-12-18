@@ -5598,7 +5598,7 @@ async function handleThreatGroupsEndpoints(req: VercelRequest, res: VercelRespon
         .select()
         .from(threatGroups)
         .where(conditions)
-        .orderBy(desc(threatGroups.lastUpdated))
+        .orderBy(desc(threatGroups.lastUpdated), threatGroups.name)
         .limit(limit)
         .offset(offset);
 

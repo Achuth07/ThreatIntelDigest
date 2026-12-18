@@ -14,7 +14,7 @@ import { formatDistanceToNow } from "date-fns";
 import { AppShell } from "@/components/layout/app-shell";
 import { ActorsSidebar } from "@/components/layout/sidebars/actors-sidebar";
 import { SEO } from "@/components/seo";
-import { STATIC_PAGE_META } from "@/lib/page-meta";
+import { pagedMeta, STATIC_PAGE_META } from "@/lib/page-meta";
 import { useSsrHandoff } from "@/lib/ssr-handoff";
 
 export default function ThreatActorsPage() {
@@ -43,7 +43,7 @@ export default function ThreatActorsPage() {
     return (
         <AppShell activeTab="actors" sidebar={<ActorsSidebar />}>
             <SEO
-                {...STATIC_PAGE_META['/threat-actors']}
+                {...pagedMeta(STATIC_PAGE_META['/threat-actors'], page)}
             />
             <div className="container mx-auto p-4 lg:p-8 space-y-6">
                 <div className="flex flex-col gap-4">

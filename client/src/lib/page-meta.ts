@@ -164,3 +164,19 @@ export const NOT_FOUND_META: PageMeta = {
   title: 'Page Not Found - WhatCyber ThreatFeed',
   description: "The page you're looking for doesn't exist on WhatCyber ThreatFeed.",
 };
+
+/**
+ * Title and description for page N of a paged list (/cisa-kev?page=2), so each page has its own.
+ * The title keeps the brand when it still fits in 70 characters.
+ */
+export function pagedMeta(meta: PageMeta, page: number): PageMeta {
+  if (page <= 1) return meta;
+  const brand = ' | WhatCyber';
+  const base = meta.title.endsWith(brand) ? meta.title.slice(0, -brand.length) : meta.title;
+  const branded = `${base}, Page ${page}${brand}`;
+  return {
+    ...meta,
+    title: branded.length <= 70 ? branded : `${base}, Page ${page}`,
+    description: `Page ${page}. ${meta.description}`,
+  };
+}
