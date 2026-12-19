@@ -25,6 +25,7 @@ import { EXPOSURE_FAQ, EXPOSURE_META, EXPOSURE_TOOL_PATH } from '../../client/sr
 import { PATCH_TUESDAY_PATH, formatDay as patchDay, isMonthSlug as isPatchMonth, patchTuesdayMeta, patchTuesdayReportPath, type PatchTuesdayIndexRow, type PatchTuesdayReport } from '../../client/src/lib/patch-tuesday.js';
 import { KEV_REPORT_PATH, isMonthSlug, monthLabel, monthRange, reportMeta, reportPath, type KevReport } from '../../client/src/lib/kev-report.js';
 import type { KevReportIndexRow } from './kev-report.js';
+import { ogCardForPath, ogImageForPath } from '../../client/src/lib/og-image.js';
 import { GUIDES_PATH, findGuide, guideMeta, guidePath, GUIDE_AUTHOR, authorMeta, authorPath, findAuthor } from '../../client/src/lib/guides.js';
 import { GLOSSARY_PATH, findTerm, termHeading, termMeta, termPath } from '../../client/src/lib/glossary.js';
 import { RANSOMWARE_FAQ } from '../../client/src/lib/ransomware-content.js';
@@ -146,6 +147,12 @@ const notFound = (title: string, description: string): PageHead => ({
   description,
   noindex: true,
 });
+
+/** The page's own social preview image and its alt text (WHA-111), or nothing when it uses the shared image. */
+const ownImage = (pathname: string) => {
+  const image = ogImageForPath(pathname);
+  return image ? { image, imageAlt: ogCardForPath(pathname)!.alt } : {};
+};
 
 export async function resolvePageHead(rawPathname: string, data: PageData, search = ''): Promise<PageHead> {
   const pathname = rawPathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
@@ -311,6 +318,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: meta.title,
       description: meta.description,
       canonical: canonicalFor(pathname),
+      ...ownImage(pathname),
       jsonLd: guideJsonLd({ path: guidePath(guide.slug), title: guide.title, description: guide.description, published: guide.published, modified: guide.updated, authorName: GUIDE_AUTHOR.name, authorJobTitle: GUIDE_AUTHOR.jobTitle, authorBio: GUIDE_AUTHOR.bio, authorPath: authorPath(GUIDE_AUTHOR.slug), authorSameAs: GUIDE_AUTHOR.sameAs }),
       body: renderGuideBody(guide),
     };
@@ -326,6 +334,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
           title: meta.title,
           description: meta.description,
           canonical: canonicalFor(pathname),
+          ...ownImage(pathname),
           jsonLd: hubJsonLd({ path: pathname, name: 'Patch Tuesday reports', title: meta.title, description: meta.description }),
           body: renderPatchTuesdayIndexBody(await data.getPatchTuesdayIndex()),
         };
@@ -339,6 +348,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
         title: meta.title,
         description: meta.description,
         canonical: canonicalFor(pathname),
+        ...ownImage(pathname),
         jsonLd: kevReportJsonLd({
           path: patchTuesdayReportPath(month),
           title: `Patch Tuesday report: ${report.label}`,
@@ -361,6 +371,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
         title: meta.title,
         description: meta.description,
         canonical: canonicalFor(pathname),
+        ...ownImage(pathname),
         jsonLd: hubJsonLd({ path: pathname, name: 'KEV reports', title: meta.title, description: meta.description }),
         body: renderKevReportIndexBody(await data.getKevReportIndex()),
       };
@@ -374,6 +385,7 @@ export async function resolvePageHead(rawPathname: string, data: PageData, searc
       title: meta.title,
       description: meta.description,
       canonical: canonicalFor(pathname),
+      ...ownImage(pathname),
       jsonLd: kevReportJsonLd({
         path: reportPath(month),
         title: `CISA KEV report: ${report.label}`,

@@ -22,6 +22,8 @@ export interface HeadTags {
   type?: string;
   /** Absolute image URL. Defaults to the shared social image (with its size and alt text). */
   image?: string;
+  /** Alt text for a page's own image (guides and reports, WHA-111). Those cards are always 1200x630. */
+  imageAlt?: string;
   /** Structured data (schema.org JSON-LD) for the page. Replaces the generic block in the shell. */
   jsonLd?: Record<string, any> | Record<string, any>[];
 }
@@ -57,13 +59,11 @@ export function injectHead(shell: string, tags: HeadTags): string {
     `<meta property="og:description" content="${description}">`,
     `<meta property="og:image" content="${escapeAttribute(image)}">`
   );
-  if (isDefaultImage) {
-    lines.push(
-      '<meta property="og:image:width" content="1200">',
-      '<meta property="og:image:height" content="630">',
-      `<meta property="og:image:alt" content="${escapeAttribute(DEFAULT_OG_IMAGE_ALT)}">`
-    );
+  const imageAlt = isDefaultImage ? DEFAULT_OG_IMAGE_ALT : tags.imageAlt;
+  if (isDefaultImage || tags.imageAlt) {
+    lines.push('<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">');
   }
+  if (imageAlt) lines.push(`<meta property="og:image:alt" content="${escapeAttribute(imageAlt)}">`);
 
   lines.push(
     '<meta name="twitter:card" content="summary_large_image">',
@@ -71,9 +71,7 @@ export function injectHead(shell: string, tags: HeadTags): string {
     `<meta name="twitter:description" content="${description}">`,
     `<meta name="twitter:image" content="${escapeAttribute(image)}">`
   );
-  if (isDefaultImage) {
-    lines.push(`<meta name="twitter:image:alt" content="${escapeAttribute(DEFAULT_OG_IMAGE_ALT)}">`);
-  }
+  if (imageAlt) lines.push(`<meta name="twitter:image:alt" content="${escapeAttribute(imageAlt)}">`);
 
   // Marked so the app can swap them for its own when a page supplies structured data (SEO component).
   for (const block of tags.jsonLd ? ([] as Record<string, any>[]).concat(tags.jsonLd) : []) {

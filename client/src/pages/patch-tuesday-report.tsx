@@ -1,3 +1,4 @@
+import { ogImageForPath } from '@/lib/og-image';
 import { Link, useRoute } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
   patchTuesdayCitation,
   patchTuesdayFaq,
   patchTuesdayMeta,
+  patchTuesdayReportPath,
   pct,
   type PatchTuesdayReport,
   type PatchTuesdayRow,
@@ -95,7 +97,7 @@ export default function PatchTuesdayReportPage() {
   const s = data.severity;
   return (
     <AppShell activeTab="vulnerabilities" sidebar={<VulnsSidebar />}>
-      <SEO title={meta.title} description={meta.description} type="article" />
+      <SEO title={meta.title} description={meta.description} type="article" image={ogImageForPath(patchTuesdayReportPath(data.month))} />
       <div className="mx-auto max-w-5xl space-y-10 p-4 pb-20 lg:p-8">
         <div className="space-y-3">
           <p className="text-sm text-slate-500">

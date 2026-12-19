@@ -18,6 +18,10 @@
     },
     "api/v1.ts": {
       "maxDuration": 30
+    },
+    "api/og.ts": {
+      "maxDuration": 15,
+      "includeFiles": "server/assets/fonts/**"
     }
   },
   "crons": [
@@ -86,6 +90,10 @@
     {
       "source": "/api/v1/(.*)",
       "destination": "/api/v1"
+    },
+    {
+      "source": "/og/:path*",
+      "destination": "/api/og?p=:path*"
     },
     {
       "source": "/api/(.*)",
