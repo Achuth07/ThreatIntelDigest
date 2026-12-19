@@ -368,6 +368,16 @@ export async function getHubCweIds(sql: Sql, ids: string[]): Promise<string[]> {
 // Daily refresh
 
 /**
+ * The date a hub row keeps when its figures did not change since the last refresh, or null when
+ * the row is new or changed (the insert then stamps now()). Exported for the tests (WHA-109).
+ */
+export function unchangedSince(previous: { updated_at?: unknown } | undefined, same: boolean): string | null {
+  if (!previous || !same || !previous.updated_at) return null;
+  const date = new Date(previous.updated_at as string | number | Date);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/**
  * Recomputes vendor_stats and cwe_stats. `client` is the neon client (it needs .transaction), so
  * the tables are swapped in one step and a page never sees a half-filled list.
  */
@@ -434,23 +444,43 @@ export async function refreshHubStats(client: any): Promise<{ vendors: number; c
     if (productRows.length === TOP_PRODUCTS) break;
   }
 
+  // updated_at feeds the sitemap's <lastmod> (WHA-109), so it must move only when a hub's numbers
+  // change. The tables are rebuilt every day; a row keeps its old date when its figures are the same.
+  const [prevVendors, prevCwes, prevProducts] = await Promise.all([
+    client`SELECT slug AS k, cve_count, kev_count, updated_at FROM vendor_stats`,
+    client`SELECT id AS k, cve_count, kev_count, top_vendors, updated_at FROM cwe_stats`,
+    client`SELECT vendor_slug || '/' || product_slug AS k, kev_count, updated_at FROM product_stats`,
+  ]);
+  const before = (rows: any[]) => new Map<string, any>(rows.map((r) => [r.k, r]));
+  const vendorBefore = before(prevVendors);
+  const cweBefore = before(prevCwes);
+  const productBefore = before(prevProducts);
+
   const statements: any[] = [client`DELETE FROM vendor_stats`, client`DELETE FROM cwe_stats`, client`DELETE FROM product_stats`];
   vendorRows.forEach((v, i) => {
+    const old = vendorBefore.get(v.slug);
+    const stamp = unchangedSince(old, Number(old?.cve_count) === v.n && Number(old?.kev_count) === v.kev);
     statements.push(
-      client`INSERT INTO vendor_stats (slug, vendor, display_name, cve_count, kev_count, rank)
-             VALUES (${v.slug}, ${v.vendor}, ${v.name}, ${v.n}, ${v.kev}, ${i + 1})`
+      client`INSERT INTO vendor_stats (slug, vendor, display_name, cve_count, kev_count, rank, updated_at)
+             VALUES (${v.slug}, ${v.vendor}, ${v.name}, ${v.n}, ${v.kev}, ${i + 1}, COALESCE(${stamp}::timestamptz, now()))`
     );
   });
   (cwes as any[]).forEach((c, i) => {
+    const old = cweBefore.get(c.id);
+    const top = JSON.stringify(topVendorsByCwe.get(c.id) ?? []);
+    const kev = kevCwe.get(c.id) ?? 0;
+    const same = Number(old?.cve_count) === Number(c.n) && Number(old?.kev_count) === kev && JSON.stringify(old?.top_vendors ?? []) === top;
     statements.push(
-      client`INSERT INTO cwe_stats (id, cve_count, kev_count, rank, top_vendors)
-             VALUES (${c.id}, ${Number(c.n)}, ${kevCwe.get(c.id) ?? 0}, ${i + 1}, ${JSON.stringify(topVendorsByCwe.get(c.id) ?? [])}::jsonb)`
+      client`INSERT INTO cwe_stats (id, cve_count, kev_count, rank, top_vendors, updated_at)
+             VALUES (${c.id}, ${Number(c.n)}, ${kev}, ${i + 1}, ${top}::jsonb, COALESCE(${unchangedSince(old, same)}::timestamptz, now()))`
     );
   });
   productRows.forEach((p, i) => {
+    const old = productBefore.get(`${p.vendorSlug}/${p.productSlug}`);
+    const stamp = unchangedSince(old, Number(old?.kev_count) === p.n);
     statements.push(
-      client`INSERT INTO product_stats (vendor_slug, product_slug, vendor_name, product_name, kev_count, rank)
-             VALUES (${p.vendorSlug}, ${p.productSlug}, ${p.vendorName}, ${p.productName}, ${p.n}, ${i + 1})`
+      client`INSERT INTO product_stats (vendor_slug, product_slug, vendor_name, product_name, kev_count, rank, updated_at)
+             VALUES (${p.vendorSlug}, ${p.productSlug}, ${p.vendorName}, ${p.productName}, ${p.n}, ${i + 1}, COALESCE(${stamp}::timestamptz, now()))`
     );
   });
   await client.transaction(statements);
