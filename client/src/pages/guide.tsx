@@ -1,3 +1,4 @@
+import { ogImageForPath } from '@/lib/og-image';
 import { useMemo } from 'react';
 import { Link, useParams } from 'wouter';
 import { AppShell } from '@/components/layout/app-shell';
@@ -24,7 +25,7 @@ export default function GuidePage() {
 
   return (
     <AppShell activeTab="vulnerabilities" sidebar={<VulnsSidebar />}>
-      <SEO title={meta.title} description={meta.description} type="article" />
+      <SEO title={meta.title} description={meta.description} type="article" image={ogImageForPath(guidePath(guide.slug))} />
       <article className="mx-auto max-w-3xl space-y-6 p-4 pb-20 lg:p-8">
         <p className="text-sm text-slate-500">
           <Link href="/" className="hover:text-slate-300">WhatCyber</Link> / <Link href={GUIDES_PATH} className="hover:text-slate-300">Guides</Link>

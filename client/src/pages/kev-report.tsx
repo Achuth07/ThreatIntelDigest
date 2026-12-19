@@ -1,3 +1,4 @@
+import { ogImageForPath } from '@/lib/og-image';
 import { useMemo, useState } from 'react';
 import { Link, useRoute } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
@@ -82,7 +83,7 @@ export default function KevReportPage() {
 
   return (
     <AppShell activeTab="vulnerabilities" sidebar={<VulnsSidebar />}>
-      {data && <SEO {...reportMeta(data)} />}
+      {data && <SEO {...reportMeta(data)} image={ogImageForPath(reportPath(data.month))} />}
       <div className="mx-auto max-w-5xl space-y-10 p-4 pb-20 lg:p-8">
         <div className="space-y-2">
           <p className="text-sm text-slate-500">

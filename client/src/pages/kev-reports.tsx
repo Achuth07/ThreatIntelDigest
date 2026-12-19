@@ -1,3 +1,4 @@
+import { ogImageForPath } from '@/lib/og-image';
 import { Link } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -25,7 +26,7 @@ export default function KevReportsPage() {
 
   return (
     <AppShell activeTab="vulnerabilities" sidebar={<VulnsSidebar />}>
-      <SEO {...STATIC_PAGE_META[KEV_REPORT_PATH]} />
+      <SEO {...STATIC_PAGE_META[KEV_REPORT_PATH]} image={ogImageForPath(KEV_REPORT_PATH)} />
       <div className="mx-auto max-w-5xl space-y-10 p-4 pb-20 lg:p-8">
         <div className="space-y-3">
           <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">CISA KEV monthly reports</h1>
