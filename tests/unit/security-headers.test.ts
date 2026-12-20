@@ -7,6 +7,11 @@ import { describe, expect, it } from 'vitest';
 const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
 const siteWide = config.headers.find((block: any) => block.source === '/(.*)' && !block.has);
 const header = (key: string) => siteWide?.headers.find((h: any) => h.key === key)?.value as string | undefined;
+const blockFor = (source: string) => config.headers.find((block: any) => block.source === source);
+const cspFor = (source: string) => blockFor(source)?.headers.find((h: any) => h.key === 'Content-Security-Policy-Report-Only')?.value as string | undefined;
+// WHA-112: the full CSP has its own rule that skips /docs/reference, which gets its own policy.
+const SITE_CSP_SOURCE = '/((?!docs/reference$).*)';
+const siteCsp = () => cspFor(SITE_CSP_SOURCE)!;
 const directives = (policy: string) => Object.fromEntries(policy.split(';').map((d) => d.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
 
 describe('security headers (WHA-107)', () => {
@@ -31,7 +36,7 @@ describe('security headers (WHA-107)', () => {
   });
 
   it('keeps the full CSP report-only and allows what the site loads', () => {
-    const csp = directives(header('Content-Security-Policy-Report-Only')!);
+    const csp = directives(siteCsp());
     expect(csp['default-src']).toEqual(["'self'"]);
     expect(csp['object-src']).toEqual(["'none'"]);
     expect(csp['script-src']).toContain('https://www.googletagmanager.com');
@@ -46,8 +51,43 @@ describe('security headers (WHA-107)', () => {
   it('lists in connect-src every outside host the client fetches', () => {
     const sources = ['client/src/pages/contact.tsx', 'client/src/pages/report-bugs.tsx'].map((file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
     const hosts = new Set(sources.flatMap((source) => [...source.matchAll(/fetch\(\s*['"`](https:\/\/[^/'"`]+)/g)].map((m) => m[1])));
-    const connect = directives(header('Content-Security-Policy-Report-Only')!)['connect-src'];
+    const connect = directives(siteCsp())['connect-src'];
     expect(hosts.size).toBeGreaterThan(0);
     for (const host of hosts) expect(connect).toContain(host);
+  });
+});
+
+describe('CSP reporting and the API reference exception (WHA-112)', () => {
+  const matches = (source: string, path: string) => new RegExp(`^${source}$`).test(path);
+
+  it('applies the site-wide CSP everywhere except /docs/reference', () => {
+    expect(matches(SITE_CSP_SOURCE, '/')).toBe(true);
+    expect(matches(SITE_CSP_SOURCE, '/cve/CVE-2024-3400')).toBe(true);
+    expect(matches(SITE_CSP_SOURCE, '/docs')).toBe(true);
+    expect(matches(SITE_CSP_SOURCE, '/docs/reference-guide')).toBe(true);
+    expect(matches(SITE_CSP_SOURCE, '/docs/reference')).toBe(false);
+  });
+
+  it("allows 'unsafe-eval' only on /docs/reference, where the Scalar viewer needs it", () => {
+    expect(directives(siteCsp())['script-src']).not.toContain("'unsafe-eval'");
+    const docs = directives(cspFor('/docs/reference')!);
+    expect(docs['script-src']).toContain("'unsafe-eval'");
+    // Otherwise the two policies are the same.
+    const strip = (policy: string) => policy.replace(" 'unsafe-eval'", '');
+    expect(strip(cspFor('/docs/reference')!)).toBe(siteCsp());
+  });
+
+  it('sends violation reports to the logging endpoint', () => {
+    const csp = directives(siteCsp());
+    expect(csp['report-uri']).toEqual(['/api/csp-report']);
+    expect(csp['report-to']).toEqual(['csp']);
+    expect(header('Reporting-Endpoints')).toBe('csp="/api/csp-report"');
+    expect(config.functions['api/csp-report.ts']).toBeDefined();
+  });
+
+  it('keeps the report endpoint away from the database', () => {
+    const source = readFileSync(new URL('../../api/csp-report.ts', import.meta.url), 'utf8');
+    const imports = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+    expect(imports.sort()).toEqual(['../server/services/csp-report.js', '@vercel/node']);
   });
 });
