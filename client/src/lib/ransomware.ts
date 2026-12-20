@@ -10,7 +10,13 @@
  * Keep this file free of React and browser APIs, the server uses it too.
  */
 
-/** ATT&CK software IDs of ransomware families. Checked against the ATT&CK descriptions on 2026-12-12. */
+/**
+ * ATT&CK software IDs of ransomware families. Checked against the ATT&CK descriptions on 2026-12-12, and again
+ * against ATT&CK v20.1 (released 2026-10-13) on 2026-12-19 (WHA-99): every software entry MITRE describes as
+ * ransomware is listed, except three left out on purpose: S1133 Apostle (a wiper later reused as ransomware; its
+ * group Agrius is already listed through Moneybird), S1178 ShrinkLocker (not labelled ransomware by MITRE) and
+ * S0524 AndroidOS/MalLocker.B (mobile, linked to no group).
+ */
 export const RANSOMWARE_FAMILY_IDS: string[] = [
   'S1129', // Akira
   'S1194', // Akira _v2
