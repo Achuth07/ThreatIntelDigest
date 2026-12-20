@@ -22,6 +22,9 @@
     "api/og.ts": {
       "maxDuration": 15,
       "includeFiles": "server/assets/fonts/**"
+    },
+    "api/csp-report.ts": {
+      "maxDuration": 5
     }
   },
   "crons": [
@@ -185,8 +188,26 @@
           "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         },
         {
+          "key": "Reporting-Endpoints",
+          "value": "csp=\"/api/csp-report\""
+        }
+      ]
+    },
+    {
+      "source": "/((?!docs/reference$).*)",
+      "headers": [
+        {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.whatcyber.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://formspree.io https://*.apicdn.sanity.io https://*.api.sanity.io; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io; frame-ancestors 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.whatcyber.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://formspree.io https://*.apicdn.sanity.io https://*.api.sanity.io; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io; frame-ancestors 'self'; report-uri /api/csp-report; report-to csp"
+        }
+      ]
+    },
+    {
+      "source": "/docs/reference",
+      "headers": [
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.whatcyber.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://formspree.io https://*.apicdn.sanity.io https://*.api.sanity.io; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io; frame-ancestors 'self'; report-uri /api/csp-report; report-to csp"
         }
       ]
     },
