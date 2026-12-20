@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 // Refreshes vendor_cve_counts and product_cve_counts (migration 017, WHA-61) and cwe_cve_counts
-// (migration 021, WHA-60). Each refresh reads
+// (migration 022, WHA-60). Each refresh reads
 // every CVE once per table (well under a second each on 290k CVEs) and writes only rows whose
 // counts changed, so an hourly run leaves almost no dead rows behind.
 

@@ -14,7 +14,7 @@ import type { ApiEnv } from '../app.js';
 
 // The CWE catalog (WHA-60), on OpenCVE's paths: /weaknesses, /weaknesses/{cwe_id},
 // /weaknesses/{cwe_id}/cves. Scope: catalog:read. The catalog is cwe_categories (MITRE's full CWE
-// list, scripts/ingest_cwe_catalog.ts); counts come from the cwe_cve_counts rollup (migration 021),
+// list, scripts/ingest_cwe_catalog.ts); counts come from the cwe_cve_counts rollup (migration 022),
 // refreshed after each hourly sync, never from a live COUNT. /cves runs the GET /v1/cves query
 // with the cwe taken from the path, so it uses the GIN index on vulnerabilities.weaknesses.
 

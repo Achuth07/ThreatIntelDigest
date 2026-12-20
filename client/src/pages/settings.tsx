@@ -21,6 +21,7 @@ import { AppShell } from '@/components/layout/app-shell';
 import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar';
 import { SEO } from '@/components/seo';
 import { ApiKeysSection } from '@/components/settings/api-keys-section';
+import { AlertChannelsSection } from '@/components/settings/alert-channels-section';
 
 interface UserSettings {
   displayName?: string;
@@ -437,6 +438,12 @@ export default function Settings() {
                     onCheckedChange={(checked) => setSettings({ ...settings, emailWatchlistAlerts: checked })}
                   />
                 </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-slate-900/60 border-slate-800">
+              <CardContent className="pt-6">
+                <AlertChannelsSection isAdmin={!!user.isAdmin} />
               </CardContent>
             </Card>
           </TabsContent>

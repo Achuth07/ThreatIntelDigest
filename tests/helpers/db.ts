@@ -14,7 +14,7 @@ const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'
 
 // Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
 // npm run test:schema has picked them up; remove them from this list then.
-const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_cwe_catalog.sql']
+const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql']
   .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
 
 export async function createTestDb() {
@@ -35,7 +35,7 @@ export function useTestDb() {
   const handle = {} as Awaited<ReturnType<typeof createTestDb>>;
   beforeAll(async () => { Object.assign(handle, await createTestDb()); });
   beforeEach(async () => {
-    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status');
+    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels');
     r2.reset();
   });
   afterAll(async () => {

@@ -21,6 +21,7 @@ import { pruneOldUsage, recordUsage } from './usage.js';
 import { registerAccountUsageRoutes } from './routes/account-usage.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMetaRoutes } from './routes/meta.js';
+import { registerAccountChannelRoutes, registerNotificationLinkRoutes } from './routes/account-channels.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
 function clientIp(c: Context): string {
@@ -43,6 +44,8 @@ async function afterResponse(c: Context, task: Promise<unknown>): Promise<void> 
 const PUBLIC_SPEC_PATH = /^\/(api\/)?v1\/openapi\.json$/;
 // Public, but still limited per IP: it reads the database (at most once a minute per instance).
 const PUBLIC_STATUS_PATH = /^\/(api\/)?v1\/status\/?$/;
+// Confirm and unsubscribe links in alert emails (WHA-81): opened by people who are not signed in.
+const PUBLIC_NOTIFICATION_PATH = /^\/(api\/)?v1\/notifications\/(confirm|unsubscribe)\/?$/;
 
 export type ApiEnv = { Variables: { requestId: string; admin: AdminIdentity } };
 
@@ -69,6 +72,9 @@ export function createV1() {
   });
   // Admin-only controls for the admin dashboard. Plain routes, so they stay out of the public spec.
   registerAdminRoutes(v1);
+  // Alert channels (WHA-81): plain routes too, until WHA-92 puts them in the API.
+  registerAccountChannelRoutes(v1);
+  registerNotificationLinkRoutes(v1);
   return v1;
 }
 
@@ -119,7 +125,7 @@ export function createApp() {
       if (ipResults.some(r => r.exceeded)) {
         return c.json(errorBody(c, 'rate_limited', 'Too many requests. Wait for the time in Retry-After.'), 429);
       }
-      if (PUBLIC_STATUS_PATH.test(c.req.path)) return next();
+      if (PUBLIC_STATUS_PATH.test(c.req.path) || PUBLIC_NOTIFICATION_PATH.test(c.req.path)) return next();
 
       const auth = await authenticateAdmin(db, c.req.header('authorization'), c.req.header('x-api-key'));
       if (!auth.ok) return c.json(errorBody(c, auth.code, auth.message), auth.status);
