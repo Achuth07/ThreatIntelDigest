@@ -320,7 +320,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
   },
 
   // Drafts written 2026-12-19 for WHA-99 from the MITRE ATT&CK pages (content v20.1) and the advisories
-  // listed, each fetched and read. Not published until a person checks them and sets reviewedOn.
+  // listed, each fetched and read. Reviewed and approved for publishing on 2026-12-20.
   'water-galura': {
     summary:
       'Water Galura is the name MITRE ATT&CK gives to the operators of Qilin, a ransomware-as-a-service operation active since at least 2022. MITRE says the operators recruit affiliates on Russian-language cybercrime forums and run the service behind them: they build the ransomware payloads, negotiate ransoms and publish stolen data on a leak site hosted on Tor. Victims are pressed twice, once to buy a decryption key and again to keep their stolen data from being published. Security vendors also track the operators as GOLD FEATHER. MITRE ATT&CK does not attribute the group to any country.',
@@ -328,6 +328,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (extortion)',
     targets: 'Not limited to one sector in MITRE ATT&CK; affiliates choose the victims',
     sources: [mitre('G1050', 'Water Galura')],
+    reviewedOn: '2026-12-20',
   },
   'indrik-spider': {
     summary:
@@ -336,6 +337,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (bank fraud, later ransomware)',
     targets: 'Banks and financial institutions, especially in the US and UK (per the US Treasury); later ransomware victims across sectors',
     sources: [mitre('G0119', 'Indrik Spider'), treasury('sm845', 'Treasury Sanctions Evil Corp, the Russia-Based Cybercriminal Group Behind Dridex Malware')],
+    reviewedOn: '2026-12-20',
   },
   ta505: {
     summary:
@@ -344,6 +346,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (fraud, ransomware and data extortion)',
     targets: 'Organisations worldwide; the advisory counts thousands of US and global organisations, many reached through file transfer software',
     sources: [mitre('G0092', 'TA505'), cisa('aa23-158a', '#StopRansomware: CL0P Ransomware Gang Exploits CVE-2023-34362 MOVEit Vulnerability')],
+    reviewedOn: '2026-12-20',
   },
   hafnium: {
     summary:
@@ -352,6 +355,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Mainly US organisations: infectious disease researchers, law firms, higher education, defence contractors, policy think tanks and NGOs',
     sources: [mitre('G0125', 'HAFNIUM'), cisa('aa21-062a', 'Mitigate Microsoft Exchange Server Vulnerabilities')],
+    reviewedOn: '2026-12-20',
   },
   'medusa-group': {
     summary:
@@ -360,6 +364,7 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Financial gain (extortion)',
     targets: 'Many sectors; the advisory names healthcare, education, legal, insurance, technology and manufacturing',
     sources: [mitre('G1051', 'Medusa Group'), cisa('aa25-071a', '#StopRansomware: Medusa Ransomware')],
+    reviewedOn: '2026-12-20',
   },
   leviathan: {
     summary:
@@ -368,5 +373,6 @@ export const ACTOR_PROFILES: Record<string, ActorProfile> = {
     motivation: 'Espionage',
     targets: 'Academia, aerospace, biomedical, defence industry, government, healthcare, manufacturing, maritime and transportation in North America, Australia, Europe, the Middle East and Southeast Asia',
     sources: [mitre('G0065', 'Leviathan'), cisa('aa24-190a', "People's Republic of China (PRC) Ministry of State Security APT40 Tradecraft in Action")],
+    reviewedOn: '2026-12-20',
   },
 };
