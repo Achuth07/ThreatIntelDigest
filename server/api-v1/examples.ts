@@ -11,7 +11,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "title": "Mitel MiCollab OS Command Injection Vulnerability",
         "description": "A command injection vulnerability in the Audio, Web, and Video (AWV) conferencing component of Mitel MiCollab through 10.3 (10.3.0.18) could allow an unauthenticated remote attacker with prior knowledge of an active conference call identifier to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, integrity, and availability of the system. It was exploited in the wild in December 2026.",
         "published_at": "2026-12-18T16:18:01.110Z",
-        "modified_at": "2026-12-18T22:32:08.437Z",
+        "modified_at": "2026-12-20T21:07:04.240Z",
         "status": "Deferred",
         "severity": "critical",
         "cvss": {
@@ -36,7 +36,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "title": "Mitel MiCollab and MiVoice Unrestricted Upload of File with Dangerous Type Vulnerability",
         "description": "An arbitrary file upload vulnerability in the MiCollab Client Service component of Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) could allow an authenticated attacker to upload a crafted file due to insufficient validation of uploaded content. A successful exploit could allow an attacker to execute arbitrary code within the context of the web server, potentially allowing access to sensitive information, modification of system configuration and application data, and disruption of services, with potential impacts on the confidentiality, integrity and availability of the system. This vulnerability affects MiCollab through 10.3 (10.3.0.18) and MiVoice Business Solution Virtual Instance (MiVB SVI) through 2.1 (2.1.0.9). It was exploited in the wild in December 2026.",
         "published_at": "2026-12-18T15:18:20.373Z",
-        "modified_at": "2026-12-18T22:31:43.000Z",
+        "modified_at": "2026-12-20T21:07:03.930Z",
         "status": "Awaiting Analysis",
         "severity": "critical",
         "cvss": {
@@ -432,7 +432,7 @@ export const EXAMPLES: Record<string, unknown> = {
     ]
   },
   "GET /news": {
-    "count": 1433,
+    "count": 1420,
     "next": "https://api.whatcyber.com/v1/news?page_size=2&page=2",
     "previous": null,
     "results": [
@@ -503,7 +503,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "feed_url": "https://blog.0patch.com/feeds/posts/default",
         "site_url": "https://blog.0patch.com",
         "article_count": 3,
-        "last_fetched_at": "2026-12-20T17:01:50.358Z"
+        "last_fetched_at": "2026-12-20T21:16:59.658Z"
       },
       {
         "name": "Ars Technica (Security)",
@@ -511,7 +511,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "feed_url": "https://arstechnica.com/tag/security/feed/",
         "site_url": "https://arstechnica.com",
         "article_count": 1,
-        "last_fetched_at": "2026-12-20T17:01:49.391Z"
+        "last_fetched_at": "2026-12-20T21:17:01.841Z"
       }
     ]
   },
@@ -726,7 +726,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "parents": [
           "CWE-284"
         ],
-        "cve_count": 3409,
+        "cve_count": 3419,
         "kev_count": 54,
         "links": {
           "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -764,7 +764,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "parents": [
       "CWE-284"
     ],
-    "cve_count": 3409,
+    "cve_count": 3419,
     "kev_count": 54,
     "links": {
       "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -773,29 +773,26 @@ export const EXAMPLES: Record<string, unknown> = {
     }
   },
   "GET /weaknesses/{cwe_id}/cves": {
-    "count": 3409,
+    "count": 3419,
     "next": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "cve_id": "CVE-2026-153053",
+        "cve_id": "CVE-2026-156192",
         "title": null,
-        "description": "Improper authentication, authorization, and certificate validation in LXD allow a restricted client to bypass project isolation, obtain unrestricted access or cluster secrets, and access cross-project volumes via crafted requests or certificates.",
-        "published_at": "2026-12-18T16:18:13.087Z",
-        "modified_at": "2026-12-18T18:19:12.223Z",
+        "description": "A security flaw has been discovered in Symetrix Edge Audio DSP 1.26. This issue affects the function IsUserAuthenticated of the component arc_mix_cgi/arc_web_cgi/dialer_cgi. The manipulation results in improper authentication. The attack may be launched remotely. The vendor was contacted early about this disclosure but did not respond in any way.",
+        "published_at": "2026-12-20T21:17:18.820Z",
+        "modified_at": "2026-12-20T21:17:19.040Z",
         "status": "Deferred",
         "severity": "critical",
         "cvss": {
-          "score": 9.9,
+          "score": 10,
           "version": "3.1",
           "severity": "critical",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
           "source": "nvd"
         },
-        "epss": {
-          "score": 0.00513,
-          "percentile": 0.45197
-        },
+        "epss": null,
         "is_kev": false,
         "weaknesses": [
           "CWE-287"
@@ -803,24 +800,21 @@ export const EXAMPLES: Record<string, unknown> = {
         "vendors": []
       },
       {
-        "cve_id": "CVE-2026-155626",
+        "cve_id": "CVE-2026-156004",
         "title": null,
-        "description": "GoTrue through 1.0.1 contains an account pre-hijacking vulnerability in internalExternalProviderCallback that confirms unconfirmed accounts on external provider login without clearing the existing encrypted_password. Unauthenticated attackers can register a victim's email via POST /signup with their own password, then log in with grant_type=password after the victim signs in through OAuth or SAML to obtain the victim's tokens.",
-        "published_at": "2026-12-18T13:18:01.027Z",
-        "modified_at": "2026-12-18T16:22:28.447Z",
-        "status": "Awaiting Analysis",
+        "description": "PinePods before 0.9.3 contains an improper authentication vulnerability in the OIDC login callback in rust-api/src/handlers/auth.rs that matches accounts by unverified email without checking email_verified or the OIDC subject. Attackers with an identity provider account can set their email to any PinePods user's address, including the administrator, to obtain the victim's long-lived API key.",
+        "published_at": "2026-12-20T21:16:32.400Z",
+        "modified_at": "2026-12-20T21:16:32.400Z",
+        "status": "Received",
         "severity": "high",
         "cvss": {
-          "score": 8.1,
+          "score": 8.8,
           "version": "3.1",
           "severity": "high",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
           "source": "nvd"
         },
-        "epss": {
-          "score": 0.00388,
-          "percentile": 0.34751
-        },
+        "epss": null,
         "is_kev": false,
         "weaknesses": [
           "CWE-287"
@@ -828,6 +822,83 @@ export const EXAMPLES: Record<string, unknown> = {
         "vendors": []
       }
     ]
+  },
+  "GET /stats/top-cwes": {
+    "results": [
+      {
+        "cwe_id": "CWE-79",
+        "name": "Improper Neutralization of Input During Web Page Generation",
+        "cve_count": 36853,
+        "kev_count": 36,
+        "kev_ratio": 0.0009768539874637071
+      },
+      {
+        "cwe_id": "CWE-89",
+        "name": "Improper Neutralization of Special Elements used in an SQL Command",
+        "cve_count": 13561,
+        "kev_count": 34,
+        "kev_ratio": 0.0025071897352702604
+      }
+    ]
+  },
+  "GET /stats/industries": {
+    "results": [
+      {
+        "name": "Technology",
+        "articles": 812
+      },
+      {
+        "name": "Government",
+        "articles": 369
+      }
+    ]
+  },
+  "GET /malware/families": {
+    "count": 2730,
+    "next": "https://api.whatcyber.com/v1/malware/families?page_size=2&page=2",
+    "previous": null,
+    "results": [
+      {
+        "family": "Mirai",
+        "type": "Malware",
+        "total_samples": 227696,
+        "first_seen": "2020-03-23",
+        "last_seen": "2026-12-20"
+      },
+      {
+        "family": "Heodo",
+        "type": "Malware",
+        "total_samples": 97461,
+        "first_seen": "2020-03-04",
+        "last_seen": "2026-12-16"
+      }
+    ],
+    "source": {
+      "name": "MalwareBazaar",
+      "provider": "abuse.ch",
+      "url": "https://bazaar.abuse.ch/"
+    }
+  },
+  "GET /malware/daily": {
+    "family": "AgentTesla",
+    "type": null,
+    "from": "2026-12-14",
+    "to": "2026-12-19",
+    "results": [
+      {
+        "date": "2026-12-14",
+        "samples": 12
+      },
+      {
+        "date": "2026-12-16",
+        "samples": 20
+      }
+    ],
+    "source": {
+      "name": "MalwareBazaar",
+      "provider": "abuse.ch",
+      "url": "https://bazaar.abuse.ch/"
+    }
   },
   "GET /changes": {
     "results": [

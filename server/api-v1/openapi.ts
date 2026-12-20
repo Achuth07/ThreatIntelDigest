@@ -128,33 +128,6 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
       { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
     ],
   },
-  // Written by hand until scripts/capture-api-examples.ts can capture them from production (the
-  // routes must be live first). Remove these four entries after capturing.
-  'GET /stats/top-cwes': {
-    results: [
-      { cwe_id: 'CWE-79', name: "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')", cve_count: 36806, kev_count: 36, kev_ratio: 0.000978 },
-      { cwe_id: 'CWE-89', name: "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')", cve_count: 13556, kev_count: 41, kev_ratio: 0.003024 },
-    ],
-  },
-  'GET /stats/industries': { results: [{ name: 'Healthcare', articles: 412 }, { name: 'Government', articles: 388 }] },
-  'GET /malware/families': {
-    count: 2730,
-    next: 'https://api.whatcyber.com/v1/malware/families?page_size=2&page=2',
-    previous: null,
-    results: [
-      { family: 'AgentTesla', type: 'Malware', total_samples: 52114, first_seen: '2020-02-13', last_seen: '2026-12-19' },
-      { family: 'Formbook', type: 'Malware', total_samples: 31872, first_seen: '2020-02-13', last_seen: '2026-12-19' },
-    ],
-    source: { name: 'MalwareBazaar', provider: 'abuse.ch', url: 'https://bazaar.abuse.ch/' },
-  },
-  'GET /malware/daily': {
-    family: 'AgentTesla',
-    type: null,
-    from: '2026-12-17',
-    to: '2026-12-19',
-    results: [{ date: '2026-12-17', samples: 31 }, { date: '2026-12-18', samples: 27 }, { date: '2026-12-19', samples: 35 }],
-    source: { name: 'MalwareBazaar', provider: 'abuse.ch', url: 'https://bazaar.abuse.ch/' },
-  },
   'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },
   'PATCH /account/keys/{id}': KEY_SUMMARY,

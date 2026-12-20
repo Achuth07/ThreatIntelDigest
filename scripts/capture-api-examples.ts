@@ -64,6 +64,10 @@ async function main() {
     await take('GET /weaknesses', '/weaknesses?search=authentication&page_size=2');
     await take('GET /weaknesses/{cwe_id}', '/weaknesses/CWE-287');
     await take('GET /weaknesses/{cwe_id}/cves', '/weaknesses/CWE-287/cves?page_size=2');
+    await take('GET /stats/top-cwes', '/stats/top-cwes');
+    await take('GET /stats/industries', '/stats/industries');
+    await take('GET /malware/families', '/malware/families?page_size=2');
+    await take('GET /malware/daily', '/malware/daily?family=AgentTesla&from=2026-12-14&to=2026-12-19');
     await take('GET /changes', '/changes?change_type=kev_added&since=2026-12-01T00:00:00Z&page_size=2');
   } finally {
     await revokeKey(db as any, admin.id, summary.id);
