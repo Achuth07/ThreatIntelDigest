@@ -3,7 +3,6 @@ import { useTestDb } from '../helpers/db.js';
 import { apiKey, call } from '../helpers/request.js';
 import { expectContract } from '../helpers/contract.js';
 import { ARTICLE_2, ARTICLE_ID, PRIVATE_ARTICLE } from '../helpers/seed.js';
-import { SUMMARY_MAX } from '../../server/api-v1/lib/text.js';
 
 useTestDb();
 
@@ -25,15 +24,14 @@ describe('GET /v1/news', () => {
     expect(body.count).toBe(2);
   });
 
-  it('returns a short plain-text summary, never the full article', async () => {
+  it('returns the headline and link only, never the publisher\'s text (WHA-73)', async () => {
     const { body } = await list();
     const item = body.results.find((r: any) => r.id === ARTICLE_ID);
     expect(item.title).toBe('FortiOS bug "exploited"');
-    expect(item.summary.length).toBeLessThanOrEqual(SUMMARY_MAX);
-    expect(item.summary.startsWith('Attackers & partners exploited FortiOS.')).toBe(true);
-    expect(item.summary.endsWith('…')).toBe(true);
-    expect(item.summary).not.toMatch(/<[a-z/]|&amp;/i);
-    expect(JSON.stringify(body)).not.toContain('Full article text that must never be served in full. '.repeat(10));
+    expect(item.summary).toBeNull();
+    expect(item.url).toMatch(/^https?:\/\//);
+    expect(JSON.stringify(body)).not.toContain('Attackers & partners exploited FortiOS');
+    expect(JSON.stringify(body)).not.toContain('Full article text that must never be served');
   });
 
   it('links CVEs and threat actors', async () => {

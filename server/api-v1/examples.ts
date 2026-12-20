@@ -439,7 +439,7 @@ export const EXAMPLES: Record<string, unknown> = {
       {
         "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
         "title": "Senate approves FISA renewal, sending it to Trump",
-        "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+        "summary": null,
         "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
         "source": "The Record",
         "published_at": "2026-12-20T16:43:00.000Z",
@@ -458,7 +458,7 @@ export const EXAMPLES: Record<string, unknown> = {
       {
         "id": "fb2bb9e1-6992-4721-8a4d-2256b53d062e",
         "title": "Cyber czar nominee in jeopardy as lawmakers adjourn for the year",
-        "summary": "Kirsten Davies, the nominee to be the new National Cyber Director, wasn’t taken up by Congress — and it’s unclear whether she will be before Democrats retake the majority in January.",
+        "summary": null,
         "url": "https://therecord.media/cyber-czar-nominee-in-jeopardy-as-congress-adjourns",
         "source": "The Record",
         "published_at": "2026-12-20T16:22:00.000Z",
@@ -476,7 +476,7 @@ export const EXAMPLES: Record<string, unknown> = {
   "GET /news/{id}": {
     "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
     "title": "Senate approves FISA renewal, sending it to Trump",
-    "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+    "summary": null,
     "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
     "source": "The Record",
     "published_at": "2026-12-20T16:43:00.000Z",

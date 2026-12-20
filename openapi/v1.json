@@ -255,6 +255,56 @@
           "request_id"
         ]
       },
+      "DataSource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "nvd"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids in datasets that use this source."
+          },
+          "licence": {
+            "type": "string"
+          },
+          "terms_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "notice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text the source asks you to show when you republish its data. null: none required."
+          },
+          "in_api": {
+            "type": "boolean",
+            "description": "false: used on whatcyber.com only, not served by the API."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "publisher",
+          "datasets",
+          "licence",
+          "terms_url",
+          "notice",
+          "in_api"
+        ]
+      },
       "Status": {
         "type": "object",
         "properties": {
@@ -354,13 +404,21 @@
                 "message"
               ]
             }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataSource"
+            },
+            "description": "Where the data comes from, its licence, and the notice to show if you republish it. See https://www.whatcyber.com/docs/data-sources."
           }
         },
         "required": [
           "status",
           "api_version",
           "time",
-          "datasets"
+          "datasets",
+          "sources"
         ]
       },
       "ApiKey": {
@@ -1611,7 +1669,7 @@
               "string",
               "null"
             ],
-            "description": "The feed's summary as plain text, at most 300 characters."
+            "description": "Always null. Publishers own their article text, so the API gives the headline and a link to the original article only. Kept so existing clients do not break."
           },
           "url": {
             "type": "string",
@@ -3072,6 +3130,44 @@
                       "schedule": "Daily from FIRST, after it publishes",
                       "message": "No successful sync in the last 36 hours."
                     }
+                  ],
+                  "sources": [
+                    {
+                      "id": "nvd",
+                      "name": "National Vulnerability Database",
+                      "publisher": "NIST",
+                      "datasets": [
+                        "cves"
+                      ],
+                      "licence": "NVD terms of use",
+                      "terms_url": "https://nvd.nist.gov/developers/terms-of-use",
+                      "notice": "This product uses the NVD API but is not endorsed or certified by the NVD.",
+                      "in_api": true
+                    },
+                    {
+                      "id": "cisa_kev",
+                      "name": "Known Exploited Vulnerabilities catalog",
+                      "publisher": "CISA",
+                      "datasets": [
+                        "kev"
+                      ],
+                      "licence": "CC0 1.0",
+                      "terms_url": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt",
+                      "notice": null,
+                      "in_api": true
+                    },
+                    {
+                      "id": "epss",
+                      "name": "Exploit Prediction Scoring System",
+                      "publisher": "FIRST",
+                      "datasets": [
+                        "epss"
+                      ],
+                      "licence": "Free to use; attribution requested",
+                      "terms_url": "https://www.first.org/epss/faq",
+                      "notice": "EPSS scores from FIRST, https://www.first.org/epss",
+                      "in_api": true
+                    }
                   ]
                 }
               }
@@ -3139,13 +3235,28 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "terms_accepted": {
+                      "type": "boolean",
+                      "description": "false until the current API terms are accepted; the next key created must send accept_terms: true."
+                    },
+                    "terms_version": {
+                      "type": "string",
+                      "description": "Date of the current API terms."
+                    },
+                    "terms_url": {
+                      "type": "string",
+                      "format": "uri"
                     }
                   },
                   "required": [
                     "keys",
                     "max_active_keys",
                     "can_create_keys",
-                    "create_blocked_reason"
+                    "create_blocked_reason",
+                    "terms_accepted",
+                    "terms_version",
+                    "terms_url"
                   ]
                 },
                 "example": {
@@ -3169,7 +3280,10 @@
                   ],
                   "max_active_keys": 5,
                   "can_create_keys": true,
-                  "create_blocked_reason": null
+                  "create_blocked_reason": null,
+                  "terms_accepted": true,
+                  "terms_version": "2026-12-20",
+                  "terms_url": "https://www.whatcyber.com/docs/terms"
                 }
               }
             },
@@ -3317,6 +3431,10 @@
                     "minimum": 1,
                     "maximum": 365,
                     "description": "Leave out for a key that does not expire."
+                  },
+                  "accept_terms": {
+                    "type": "boolean",
+                    "description": "true to accept the API terms (https://www.whatcyber.com/docs/terms). Needed until the current terms have been accepted; otherwise the request fails with terms_required."
                   }
                 },
                 "required": [
@@ -3374,7 +3492,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "Invalid request, or terms_required: the API terms have not been accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -6622,7 +6740,7 @@
                     {
                       "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
                       "title": "Senate approves FISA renewal, sending it to Trump",
-                      "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+                      "summary": null,
                       "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
                       "source": "The Record",
                       "published_at": "2026-12-20T16:43:00.000Z",
@@ -6641,7 +6759,7 @@
                     {
                       "id": "fb2bb9e1-6992-4721-8a4d-2256b53d062e",
                       "title": "Cyber czar nominee in jeopardy as lawmakers adjourn for the year",
-                      "summary": "Kirsten Davies, the nominee to be the new National Cyber Director, wasn’t taken up by Congress — and it’s unclear whether she will be before Democrats retake the majority in January.",
+                      "summary": null,
                       "url": "https://therecord.media/cyber-czar-nominee-in-jeopardy-as-congress-adjourns",
                       "source": "The Record",
                       "published_at": "2026-12-20T16:22:00.000Z",
@@ -6799,7 +6917,7 @@
                 "example": {
                   "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
                   "title": "Senate approves FISA renewal, sending it to Trump",
-                  "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+                  "summary": null,
                   "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
                   "source": "The Record",
                   "published_at": "2026-12-20T16:43:00.000Z",

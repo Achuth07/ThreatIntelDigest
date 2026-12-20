@@ -1,4 +1,6 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
+import { DATA_SOURCES } from './lib/data-sources.js';
+import { API_TERMS_URL, API_TERMS_VERSION } from './api-keys.js';
 import { EXAMPLES } from './examples.js';
 import { IP_LIMITS, ADMIN_LIMITS } from './rate-limit.js';
 
@@ -121,8 +123,9 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
       { id: 'kev', name: 'CISA KEV', status: 'ok', last_synced_at: '2026-12-14T00:00:31.000Z', record_count: 1484, source_updated_at: '2026-12-12T17:00:00.000Z', stale_after_hours: 30, schedule: 'Daily from CISA', message: null },
       { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
     ],
+    sources: DATA_SOURCES.filter(s => ['nvd', 'cisa_kev', 'epss'].includes(s.id)),
   },
-  'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
+  'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null, terms_accepted: true, terms_version: API_TERMS_VERSION, terms_url: API_TERMS_URL },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },
   'PATCH /account/keys/{id}': KEY_SUMMARY,
   'GET /account/api-usage': {
