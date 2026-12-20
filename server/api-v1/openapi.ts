@@ -40,6 +40,9 @@ export const OPERATION_IDS: Record<string, string> = {
   'GET /vendors/{name}/products': 'listVendorProducts',
   'GET /vendors/{name}/products/{product}': 'getProduct',
   'GET /vendors/{name}/products/{product}/cves': 'listProductCves',
+  'GET /weaknesses': 'listWeaknesses',
+  'GET /weaknesses/{cwe_id}': 'getWeakness',
+  'GET /weaknesses/{cwe_id}/cves': 'listWeaknessCves',
   'GET /changes': 'listChanges',
 };
 
@@ -47,6 +50,7 @@ const TAGS = [
   { name: 'CVEs', description: 'Vulnerabilities from NVD and the CVE List, with CVSS, EPSS, KEV status, SSVC and affected products.' },
   { name: 'KEV', description: "CISA's Known Exploited Vulnerabilities catalog." },
   { name: 'Vendors and products', description: 'Vendors and products from CPE data, with CVE counts.' },
+  { name: 'Weaknesses', description: 'The CWE catalog, with how many CVEs list each weakness.' },
   { name: 'Threat actors', description: 'MITRE ATT&CK groups with techniques, linked CVEs and news coverage.' },
   { name: 'News', description: 'Security news from curated sources, linked to CVEs and threat actors.' },
   { name: 'Sync', description: 'Keep a copy of the data up to date: walk a list once with cursor=start, then poll /changes.' },
@@ -96,6 +100,23 @@ const KEY_SUMMARY = {
   suspended_at: null,
 };
 
+const WEAKNESS_EXAMPLE = {
+  id: 'CWE-287',
+  name: 'Improper Authentication',
+  description: 'When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.',
+  kind: 'weakness',
+  abstraction: 'Class',
+  status: 'Draft',
+  parents: ['CWE-284'],
+  cve_count: 12840,
+  kev_count: 96,
+  links: {
+    cves: 'https://api.whatcyber.com/v1/weaknesses/CWE-287/cves',
+    mitre: 'https://cwe.mitre.org/data/definitions/287.html',
+    whatcyber: 'https://www.whatcyber.com/cwe/CWE-287',
+  },
+};
+
 // Success examples for routes that have no production capture (account data is private).
 export const STATIC_EXAMPLES: Record<string, unknown> = {
   'GET /ping': { status: 'ok', version: 'v1', time: '2026-12-13T08:00:00.000Z' },
@@ -117,6 +138,21 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
       { id: 'kev', name: 'CISA KEV', status: 'ok', last_synced_at: '2026-12-14T00:00:31.000Z', record_count: 1484, source_updated_at: '2026-12-12T17:00:00.000Z', stale_after_hours: 30, schedule: 'Daily from CISA', message: null },
       { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
     ],
+  },
+  // Written by hand until scripts/capture-api-examples.ts can capture them from production (the
+  // routes must be live first). Counts are illustrative; remove these three entries after capturing.
+  'GET /weaknesses': {
+    count: 944,
+    next: 'https://api.whatcyber.com/v1/weaknesses?search=authentication&page_size=1&page=2',
+    previous: null,
+    results: [WEAKNESS_EXAMPLE],
+  },
+  'GET /weaknesses/{cwe_id}': WEAKNESS_EXAMPLE,
+  'GET /weaknesses/{cwe_id}/cves': {
+    count: 1,
+    next: null,
+    previous: null,
+    results: (EXAMPLES['GET /cves'] as any).results.slice(0, 1),
   },
   'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },

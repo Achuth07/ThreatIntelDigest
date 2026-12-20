@@ -12,6 +12,7 @@ import { registerKevRoutes } from './routes/kev.js';
 import { registerThreatActorRoutes } from './routes/threat-actors.js';
 import { registerNewsRoutes } from './routes/news.js';
 import { registerVendorRoutes } from './routes/vendors.js';
+import { registerWeaknessRoutes } from './routes/weaknesses.js';
 import { registerChangeRoutes } from './routes/changes.js';
 import { errorBody } from './lib/responses.js';
 import { specJson } from './openapi.js';
@@ -59,6 +60,7 @@ export function createV1() {
   registerThreatActorRoutes(v1);
   registerNewsRoutes(v1);
   registerVendorRoutes(v1);
+  registerWeaknessRoutes(v1);
   registerChangeRoutes(v1);
   // Public, so docs sites, Postman and SDK generators can fetch it without a key (WHA-70).
   v1.get('/openapi.json', c => {

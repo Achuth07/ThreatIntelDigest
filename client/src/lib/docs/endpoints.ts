@@ -17,6 +17,10 @@ export const API_TAGS: { name: string; description: string }[] = [
     "description": "Vendors and products from CPE data, with CVE counts."
   },
   {
+    "name": "Weaknesses",
+    "description": "The CWE catalog, with how many CVEs list each weakness."
+  },
+  {
     "name": "Threat actors",
     "description": "MITRE ATT&CK groups with techniques, linked CVEs and news coverage."
   },
@@ -220,6 +224,27 @@ export const ENDPOINTS: EndpointSummary[] = [
     "path": "/vendors/{name}/products/{product}/cves",
     "summary": "List a product's CVEs",
     "tag": "Vendors and products"
+  },
+  {
+    "operationId": "listWeaknesses",
+    "method": "GET",
+    "path": "/weaknesses",
+    "summary": "List weaknesses",
+    "tag": "Weaknesses"
+  },
+  {
+    "operationId": "getWeakness",
+    "method": "GET",
+    "path": "/weaknesses/{cwe_id}",
+    "summary": "Get one weakness",
+    "tag": "Weaknesses"
+  },
+  {
+    "operationId": "listWeaknessCves",
+    "method": "GET",
+    "path": "/weaknesses/{cwe_id}/cves",
+    "summary": "List a weakness's CVEs",
+    "tag": "Weaknesses"
   },
   {
     "operationId": "listChanges",

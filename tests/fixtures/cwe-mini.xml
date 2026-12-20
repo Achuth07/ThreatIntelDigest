@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Weakness_Catalog Name="CWE" Version="5.1" Date="2026-12-01" xmlns="http://cwe.mitre.org/cwe-8">
+  <Weaknesses>
+    <Weakness ID="74" Name="Improper Neutralization of Special Elements in Output Used by a Downstream Component ('Injection')" Abstraction="Class" Structure="Simple" Status="Draft">
+      <Description>The product constructs all or part of a command using externally-influenced input.</Description>
+      <Related_Weaknesses>
+        <Related_Weakness Nature="ChildOf" CWE_ID="707" View_ID="1000" Ordinal="Primary"/>
+      </Related_Weaknesses>
+    </Weakness>
+    <Weakness ID="79" Name="Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')" Abstraction="Base" Structure="Simple" Status="Stable">
+      <Description>The product does not neutralize or incorrectly neutralizes
+        user-controllable input before it is placed in output that is used as a web page.</Description>
+      <Extended_Description><xhtml:p xmlns:xhtml="http://www.w3.org/1999/xhtml">Ignored: long text.</xhtml:p></Extended_Description>
+      <Related_Weaknesses>
+        <Related_Weakness Nature="ChildOf" CWE_ID="74" View_ID="1000" Ordinal="Primary"/>
+        <Related_Weakness Nature="ChildOf" CWE_ID="20" View_ID="699"/>
+        <Related_Weakness Nature="CanPrecede" CWE_ID="494" View_ID="1000"/>
+      </Related_Weaknesses>
+    </Weakness>
+    <Weakness ID="707" Name="Improper Neutralization" Abstraction="Pillar" Structure="Simple" Status="Incomplete">
+      <Description>The product does not ensure that structured messages or data are well-formed.</Description>
+    </Weakness>
+    <Weakness ID="287" Name="Improper Authentication" Abstraction="Class" Structure="Simple" Status="Draft">
+      <Description>When an actor claims to have a given identity, the product does not prove it.</Description>
+      <Related_Weaknesses>
+        <Related_Weakness Nature="ChildOf" CWE_ID="284" View_ID="1000" Ordinal="Primary"/>
+      </Related_Weaknesses>
+    </Weakness>
+    <Weakness ID="320" Name="Key Management Errors" Abstraction="Class" Structure="Simple" Status="Deprecated">
+      <Description>This entry has been deprecated.</Description>
+    </Weakness>
+  </Weaknesses>
+  <Groupings>
+    <Grouping ID="264" Name="Permissions, Privileges, and Access Controls" Status="Obsolete">
+      <Summary>Weaknesses in this category are related to the management of permissions, privileges, and other security features.</Summary>
+      <Relationships>
+        <Has_Member CWE_ID="284" View_ID="699"/>
+      </Relationships>
+    </Grouping>
+  </Groupings>
+  <Views>
+    <View ID="1000" Name="Research Concepts" Type="Graph" Status="Draft"><Objective>Not a weakness.</Objective></View>
+  </Views>
+</Weakness_Catalog>

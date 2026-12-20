@@ -31,6 +31,9 @@ const TESTED = [
   'GET /vendors/{name}/products',
   'GET /vendors/{name}/products/{product}',
   'GET /vendors/{name}/products/{product}/cves',
+  'GET /weaknesses',
+  'GET /weaknesses/{cwe_id}',
+  'GET /weaknesses/{cwe_id}/cves',
 ];
 
 describe('route coverage', () => {

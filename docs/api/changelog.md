@@ -37,6 +37,15 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an
   administrator lifts the suspension.
 
+## 2026-12-20
+
+- Added `GET /weaknesses`, `GET /weaknesses/{cwe_id}` and `GET /weaknesses/{cwe_id}/cves`: the CWE
+  catalog with how many CVEs and KEV entries list each weakness. Search by id or name.
+- The catalog now holds MITRE's full CWE list (weaknesses and groupings, deprecated and obsolete
+  ones included), plus NVD's two placeholders `NVD-CWE-noinfo` and `NVD-CWE-Other`, so every
+  `weaknesses` value on a CVE resolves.
+- The `cwe` filter on `GET /cves` also takes `NVD-CWE-noinfo` and `NVD-CWE-Other`.
+
 ## 2026-12-13
 
 - Added `GET /changes`: every change to every CVE, in the order recorded, with a signed cursor.

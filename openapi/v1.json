@@ -42,6 +42,10 @@
       "description": "Vendors and products from CPE data, with CVE counts."
     },
     {
+      "name": "Weaknesses",
+      "description": "The CWE catalog, with how many CVEs list each weakness."
+    },
+    {
       "name": "Threat actors",
       "description": "MITRE ATT&CK groups with techniques, linked CVEs and news coverage."
     },
@@ -2348,6 +2352,190 @@
           "results"
         ]
       },
+      "Weakness": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CWE id. Use it in paths and as the cwe filter on /cves.",
+            "example": "CWE-79"
+          },
+          "name": {
+            "type": "string",
+            "example": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weakness",
+              "grouping",
+              "nvd"
+            ],
+            "description": "weakness or grouping (formerly category) are MITRE entries. nvd marks NVD-CWE-noinfo and NVD-CWE-Other, which NVD assigns when no CWE fits."
+          },
+          "abstraction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pillar, Class, Base, Variant or Compound for weaknesses; null otherwise.",
+            "example": "Base"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "MITRE's status, e.g. Stable, Draft, Incomplete, Deprecated or Obsolete. Deprecated and obsolete entries still appear on old CVEs.",
+            "example": "Stable"
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parent CWE ids in MITRE's research view."
+          },
+          "cve_count": {
+            "type": "integer",
+            "description": "CVEs that list this weakness."
+          },
+          "kev_count": {
+            "type": "integer",
+            "description": "How many of those are in CISA KEV."
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "cves": {
+                "type": "string"
+              },
+              "mitre": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whatcyber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "cves",
+              "mitre",
+              "whatcyber"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "kind",
+          "abstraction",
+          "status",
+          "parents",
+          "cve_count",
+          "kev_count",
+          "links"
+        ]
+      },
+      "WeaknessList": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "count_estimated": {
+            "type": "boolean",
+            "description": "Present and true when count is an estimate."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only when paging with cursor: send it as cursor for the next page; null at the end."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weakness"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "next",
+          "previous",
+          "results"
+        ]
+      },
+      "WeaknessCveList": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "count_estimated": {
+            "type": "boolean",
+            "description": "Present and true when count is an estimate."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only when paging with cursor: send it as cursor for the next page; null at the end."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CveListItem"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "next",
+          "previous",
+          "results"
+        ]
+      },
       "ChangeEvent": {
         "type": "object",
         "properties": {
@@ -4064,7 +4252,8 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^(CWE-)?\\d+$"
+              "pattern": "^(?:(?:CWE-)?\\d{1,5}|NVD-CWE-(?:noinfo|other))$",
+              "description": "CWE id such as CWE-79, 79 or NVD-CWE-noinfo."
             },
             "required": false,
             "name": "cwe",
@@ -7410,7 +7599,8 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^(CWE-)?\\d+$"
+              "pattern": "^(?:(?:CWE-)?\\d{1,5}|NVD-CWE-(?:noinfo|other))$",
+              "description": "CWE id such as CWE-79, 79 or NVD-CWE-noinfo."
             },
             "required": false,
             "name": "cwe",
@@ -8208,7 +8398,8 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^(CWE-)?\\d+$"
+              "pattern": "^(?:(?:CWE-)?\\d{1,5}|NVD-CWE-(?:noinfo|other))$",
+              "description": "CWE id such as CWE-79, 79 or NVD-CWE-noinfo."
             },
             "required": false,
             "name": "cwe",
@@ -8537,6 +8728,758 @@
           }
         },
         "operationId": "listProductCves"
+      }
+    },
+    "/weaknesses": {
+      "get": {
+        "tags": [
+          "Weaknesses"
+        ],
+        "summary": "List weaknesses",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20
+            },
+            "required": false,
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "A CWE id (CWE-79 or 79) or words in the name, case-insensitive."
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "weakness",
+                "grouping",
+                "nvd"
+              ],
+              "description": "Only MITRE weaknesses, only groupings (what MITRE called categories before CWE 5), or only the NVD placeholders."
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "-id",
+                "name",
+                "-cve_count",
+                "-kev_count"
+              ],
+              "default": "id",
+              "description": "id (CWE-1 first), -id, name (A to Z), -cve_count or -kev_count."
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of weaknesses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeaknessList"
+                },
+                "example": {
+                  "count": 944,
+                  "next": "https://api.whatcyber.com/v1/weaknesses?search=authentication&page_size=1&page=2",
+                  "previous": null,
+                  "results": [
+                    {
+                      "id": "CWE-287",
+                      "name": "Improper Authentication",
+                      "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.",
+                      "kind": "weakness",
+                      "abstraction": "Class",
+                      "status": "Draft",
+                      "parents": [
+                        "CWE-284"
+                      ],
+                      "cve_count": 12840,
+                      "kev_count": 96,
+                      "links": {
+                        "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
+                        "mitre": "https://cwe.mitre.org/data/definitions/287.html",
+                        "whatcyber": "https://www.whatcyber.com/cwe/CWE-287"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "The request is not valid.",
+                    "details": {
+                      "fields": [
+                        {
+                          "field": "page_size",
+                          "message": "Number must be less than or equal to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks catalog:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "listWeaknesses"
+      }
+    },
+    "/weaknesses/{cwe_id}": {
+      "get": {
+        "tags": [
+          "Weaknesses"
+        ],
+        "summary": "Get one weakness",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "CWE-79, cwe-79, 79, NVD-CWE-noinfo or NVD-CWE-Other.",
+              "example": "CWE-79"
+            },
+            "required": true,
+            "name": "cwe_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The weakness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weakness"
+                },
+                "example": {
+                  "id": "CWE-287",
+                  "name": "Improper Authentication",
+                  "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.",
+                  "kind": "weakness",
+                  "abstraction": "Class",
+                  "status": "Draft",
+                  "parents": [
+                    "CWE-284"
+                  ],
+                  "cve_count": 12840,
+                  "kev_count": 96,
+                  "links": {
+                    "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
+                    "mitre": "https://cwe.mitre.org/data/definitions/287.html",
+                    "whatcyber": "https://www.whatcyber.com/cwe/CWE-287"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks catalog:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown weakness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "No CVE with id CVE-2099-0001."
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "getWeakness"
+      }
+    },
+    "/weaknesses/{cwe_id}/cves": {
+      "get": {
+        "tags": [
+          "Weaknesses"
+        ],
+        "summary": "List a weakness's CVEs",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "CWE-79, cwe-79, 79, NVD-CWE-noinfo or NVD-CWE-Other.",
+              "example": "CWE-79"
+            },
+            "required": true,
+            "name": "cwe_id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20
+            },
+            "required": false,
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "description": "Words in the ID, description or affected products. The last word matches as a prefix."
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One or more of critical, high, medium, low, none, comma-separated. Uses the same score as the cvss field."
+            },
+            "required": false,
+            "name": "severity",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "CPE vendor, e.g. apache."
+            },
+            "required": false,
+            "name": "vendor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150,
+              "description": "CPE product, e.g. http_server, or vendor:product."
+            },
+            "required": false,
+            "name": "product",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true: only CVEs in CISA KEV. false: only CVEs not in it."
+            },
+            "required": false,
+            "name": "kev",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 10
+            },
+            "required": false,
+            "name": "cvss_gte",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 10
+            },
+            "required": false,
+            "name": "cvss_lte",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "required": false,
+            "name": "epss_gte",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "published_after",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "published_before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "modified_after",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "published",
+                "-published",
+                "modified",
+                "-modified",
+                "cvss",
+                "-cvss",
+                "epss",
+                "-epss"
+              ],
+              "default": "-published",
+              "description": "Prefix with - for descending. CVEs without the value sort last either way."
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Walk every result in a stable order: send cursor=start, then next_cursor from each page. page and sort are ignored. Use it past the page limit or to copy a whole list; /changes then gives what changed afterwards."
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of CVEs, as GET /cves returns them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeaknessCveList"
+                },
+                "example": {
+                  "count": 1,
+                  "next": null,
+                  "previous": null,
+                  "results": [
+                    {
+                      "cve_id": "CVE-2026-147577",
+                      "title": "Fortinet FortiAnalyzer and FortiManager Improper Authentication Vulnerability",
+                      "description": "An improper authentication vulnerability in Fortinet FortiAnalyzer 8.0.1 through 8.0.2, FortiAnalyzer 7.6.8, FortiAnalyzer Cloud 8.0.1 through 8.0.2, FortiAnalyzer Cloud 7.6.8, FortiManager 8.0.1 through 8.0.2, FortiManager 7.6.8, FortiManager Cloud 8.0.1 through 8.0.2, FortiManager Cloud 7.6.8 may allow an unauthenticated attacker to execute unauthorized code or commands via crafted HTTP or HTTPS requests.",
+                      "published_at": "2026-12-09T22:17:53.057Z",
+                      "modified_at": "2026-12-11T19:22:44.230Z",
+                      "status": "Analyzed",
+                      "severity": "critical",
+                      "cvss": {
+                        "score": 9.8,
+                        "version": "3.1",
+                        "severity": "critical",
+                        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                        "source": "nvd"
+                      },
+                      "epss": {
+                        "score": 0.04002,
+                        "percentile": 0.91046
+                      },
+                      "is_kev": true,
+                      "weaknesses": [
+                        "CWE-287"
+                      ],
+                      "vendors": [
+                        "fortinet"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "The request is not valid.",
+                    "details": {
+                      "fields": [
+                        {
+                          "field": "page_size",
+                          "message": "Number must be less than or equal to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks catalog:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown weakness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "No CVE with id CVE-2099-0001."
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "listWeaknessCves"
       }
     },
     "/changes": {

@@ -10,6 +10,7 @@ import {
 } from '../lib/responses.js';
 import { CveDetailSchema, CveListItemSchema, serializeCveDetail, serializeCveListItem } from '../serializers/cve.js';
 import type { Context } from 'hono';
+import { CWE_ID_INPUT, normalizeCweId } from '../lib/cwe.js';
 import type { ApiEnv } from '../app.js';
 
 // GET /v1/cves and GET /v1/cves/{id} (WHA-57). Scope: catalog:read.
@@ -29,7 +30,7 @@ export const ListQuery = PageQuery.extend({
   severity: z.string().optional().openapi({ description: 'One or more of critical, high, medium, low, none, comma-separated. Uses the same score as the cvss field.' }),
   vendor: z.string().trim().min(1).max(100).optional().openapi({ description: 'CPE vendor, e.g. apache.' }),
   product: z.string().trim().min(1).max(150).optional().openapi({ description: 'CPE product, e.g. http_server, or vendor:product.' }),
-  cwe: z.string().trim().regex(/^(CWE-)?\d+$/i, 'Use a CWE id such as CWE-79').optional(),
+  cwe: z.string().trim().regex(CWE_ID_INPUT, 'Use a CWE id such as CWE-79').optional().openapi({ description: 'CWE id such as CWE-79, 79 or NVD-CWE-noinfo.' }),
   kev: bool.optional().openapi({ description: 'true: only CVEs in CISA KEV. false: only CVEs not in it.' }),
   cvss_gte: z.coerce.number().min(0).max(10).optional(),
   cvss_lte: z.coerce.number().min(0).max(10).optional(),
@@ -112,7 +113,7 @@ async function plan(db: any, q: z.infer<typeof ListQuery>): Promise<Plan | { err
     candidates.push(sql`SELECT cve_id FROM cve_products WHERE product_ids && ${`{${ids.join(',')}}`}::int[]`);
   }
   if (q.cwe) {
-    const cwe = q.cwe.toUpperCase().startsWith('CWE-') ? q.cwe.toUpperCase() : `CWE-${q.cwe}`;
+    const cwe = normalizeCweId(q.cwe) ?? q.cwe;
     candidates.push(sql`SELECT id FROM vulnerabilities WHERE weaknesses @> ARRAY[${cwe}]::text[]`);
   }
   if (q.kev === true) candidates.push(sql`SELECT cve_id FROM known_exploited_vulnerabilities`);
