@@ -7,7 +7,7 @@ import { ADMIN_LIMITS } from './rate-limit.js';
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
-export const ROUTE_GROUPS = ['cves', 'kev', 'vendors', 'threat-actors', 'news', 'changes', 'sources', 'account', 'ping'] as const;
+export const ROUTE_GROUPS = ['cves', 'kev', 'vendors', 'weaknesses', 'stats', 'malware', 'threat-actors', 'news', 'changes', 'sources', 'account', 'ping'] as const;
 export type RouteGroup = (typeof ROUTE_GROUPS)[number] | 'other';
 export const STATUS_GROUPS = ['2xx', '3xx', '4xx', '429', '5xx'] as const;
 export type StatusGroup = (typeof STATUS_GROUPS)[number];

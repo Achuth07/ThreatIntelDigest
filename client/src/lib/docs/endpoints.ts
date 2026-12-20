@@ -21,6 +21,14 @@ export const API_TAGS: { name: string; description: string }[] = [
     "description": "The CWE catalog, with how many CVEs list each weakness."
   },
   {
+    "name": "Statistics",
+    "description": "The same statistics the dashboard shows: top weaknesses and most targeted industries."
+  },
+  {
+    "name": "Malware",
+    "description": "Malware families and daily sample counts from MalwareBazaar (abuse.ch)."
+  },
+  {
     "name": "Threat actors",
     "description": "MITRE ATT&CK groups with techniques, linked CVEs and news coverage."
   },
@@ -245,6 +253,34 @@ export const ENDPOINTS: EndpointSummary[] = [
     "path": "/weaknesses/{cwe_id}/cves",
     "summary": "List a weakness's CVEs",
     "tag": "Weaknesses"
+  },
+  {
+    "operationId": "getTopCwes",
+    "method": "GET",
+    "path": "/stats/top-cwes",
+    "summary": "Top 25 weaknesses by CVE count",
+    "tag": "Statistics"
+  },
+  {
+    "operationId": "getIndustries",
+    "method": "GET",
+    "path": "/stats/industries",
+    "summary": "Most targeted industries",
+    "tag": "Statistics"
+  },
+  {
+    "operationId": "listMalwareFamilies",
+    "method": "GET",
+    "path": "/malware/families",
+    "summary": "List malware families",
+    "tag": "Malware"
+  },
+  {
+    "operationId": "getMalwareDaily",
+    "method": "GET",
+    "path": "/malware/daily",
+    "summary": "Malware samples per day",
+    "tag": "Malware"
   },
   {
     "operationId": "listChanges",

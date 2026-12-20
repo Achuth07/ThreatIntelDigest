@@ -15,6 +15,7 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 | Threat actors, techniques, software | [MITRE ATT&CK](https://attack.mitre.org/) | Weekly |
 | Actor and CVE links | ATT&CK plus our own matching, each link with its source and confidence | Weekly |
 | News | The curated sources listed by `GET /sources` | At least daily |
+| Malware families and daily sample counts | [MalwareBazaar](https://bazaar.abuse.ch/) by abuse.ch | Daily |
 
 ## Checking freshness
 
@@ -44,4 +45,4 @@ curl https://api.whatcyber.com/v1/status
 
 ## Attribution
 
-NVD, the CVE List, CISA KEV, EPSS and ATT&CK have their own terms. If you republish their data, credit them as their terms ask. News excerpts belong to their publishers; link to the original article.
+NVD, the CVE List, CISA KEV, EPSS, ATT&CK and MalwareBazaar have their own terms. Responses from `/malware/*` carry a `source` object naming MalwareBazaar and abuse.ch; credit them when you republish those counts. If you republish their data, credit them as their terms ask. News excerpts belong to their publishers; link to the original article.

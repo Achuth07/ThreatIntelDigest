@@ -43,6 +43,10 @@ export const OPERATION_IDS: Record<string, string> = {
   'GET /weaknesses': 'listWeaknesses',
   'GET /weaknesses/{cwe_id}': 'getWeakness',
   'GET /weaknesses/{cwe_id}/cves': 'listWeaknessCves',
+  'GET /stats/top-cwes': 'getTopCwes',
+  'GET /stats/industries': 'getIndustries',
+  'GET /malware/families': 'listMalwareFamilies',
+  'GET /malware/daily': 'getMalwareDaily',
   'GET /changes': 'listChanges',
 };
 
@@ -51,6 +55,8 @@ const TAGS = [
   { name: 'KEV', description: "CISA's Known Exploited Vulnerabilities catalog." },
   { name: 'Vendors and products', description: 'Vendors and products from CPE data, with CVE counts.' },
   { name: 'Weaknesses', description: 'The CWE catalog, with how many CVEs list each weakness.' },
+  { name: 'Statistics', description: 'The same statistics the dashboard shows: top weaknesses and most targeted industries.' },
+  { name: 'Malware', description: 'Malware families and daily sample counts from MalwareBazaar (abuse.ch).' },
   { name: 'Threat actors', description: 'MITRE ATT&CK groups with techniques, linked CVEs and news coverage.' },
   { name: 'News', description: 'Security news from curated sources, linked to CVEs and threat actors.' },
   { name: 'Sync', description: 'Keep a copy of the data up to date: walk a list once with cursor=start, then poll /changes.' },
@@ -121,6 +127,33 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
       { id: 'kev', name: 'CISA KEV', status: 'ok', last_synced_at: '2026-12-14T00:00:31.000Z', record_count: 1484, source_updated_at: '2026-12-12T17:00:00.000Z', stale_after_hours: 30, schedule: 'Daily from CISA', message: null },
       { id: 'epss', name: 'EPSS scores', status: 'degraded', last_synced_at: '2026-12-12T14:09:10.000Z', record_count: 288510, source_updated_at: '2026-12-12T00:00:00.000Z', stale_after_hours: 36, schedule: 'Daily from FIRST, after it publishes', message: 'No successful sync in the last 36 hours.' },
     ],
+  },
+  // Written by hand until scripts/capture-api-examples.ts can capture them from production (the
+  // routes must be live first). Remove these four entries after capturing.
+  'GET /stats/top-cwes': {
+    results: [
+      { cwe_id: 'CWE-79', name: "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')", cve_count: 36806, kev_count: 36, kev_ratio: 0.000978 },
+      { cwe_id: 'CWE-89', name: "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')", cve_count: 13556, kev_count: 41, kev_ratio: 0.003024 },
+    ],
+  },
+  'GET /stats/industries': { results: [{ name: 'Healthcare', articles: 412 }, { name: 'Government', articles: 388 }] },
+  'GET /malware/families': {
+    count: 2730,
+    next: 'https://api.whatcyber.com/v1/malware/families?page_size=2&page=2',
+    previous: null,
+    results: [
+      { family: 'AgentTesla', type: 'Malware', total_samples: 52114, first_seen: '2020-02-13', last_seen: '2026-12-19' },
+      { family: 'Formbook', type: 'Malware', total_samples: 31872, first_seen: '2020-02-13', last_seen: '2026-12-19' },
+    ],
+    source: { name: 'MalwareBazaar', provider: 'abuse.ch', url: 'https://bazaar.abuse.ch/' },
+  },
+  'GET /malware/daily': {
+    family: 'AgentTesla',
+    type: null,
+    from: '2026-12-17',
+    to: '2026-12-19',
+    results: [{ date: '2026-12-17', samples: 31 }, { date: '2026-12-18', samples: 27 }, { date: '2026-12-19', samples: 35 }],
+    source: { name: 'MalwareBazaar', provider: 'abuse.ch', url: 'https://bazaar.abuse.ch/' },
   },
   'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },

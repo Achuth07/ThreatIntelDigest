@@ -37,6 +37,11 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an
   administrator lifts the suspension.
 
+## 2026-12-21
+
+- Added `GET /stats/top-cwes` and `GET /stats/industries`: the same two lists the dashboard shows. Scope `stats:read`.
+- Added `GET /malware/families` and `GET /malware/daily`: malware families seen in MalwareBazaar with total samples and first and last day, and samples per day (at most 366 days per request). Responses carry a `source` object crediting MalwareBazaar (abuse.ch). Scope `stats:read`.
+
 ## 2026-12-20
 
 - Added `GET /weaknesses`, `GET /weaknesses/{cwe_id}` and `GET /weaknesses/{cwe_id}/cves`: the CWE

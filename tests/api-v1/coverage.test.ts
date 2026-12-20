@@ -34,6 +34,10 @@ const TESTED = [
   'GET /weaknesses',
   'GET /weaknesses/{cwe_id}',
   'GET /weaknesses/{cwe_id}/cves',
+  'GET /stats/top-cwes',
+  'GET /stats/industries',
+  'GET /malware/families',
+  'GET /malware/daily',
 ];
 
 describe('route coverage', () => {
