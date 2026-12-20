@@ -82,3 +82,13 @@ jobs:
       env:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: npx tsx scripts/refresh_catalog_counts.ts
+
+    # Retries alert deliveries that failed for a temporary reason (WHA-81).
+    - name: Retry failed alert deliveries
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        NOTIFICATION_ENCRYPTION_KEY: ${{ secrets.NOTIFICATION_ENCRYPTION_KEY }}
+        RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      run: npx tsx scripts/process_notification_retries.ts
