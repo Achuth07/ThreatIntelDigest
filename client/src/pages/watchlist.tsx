@@ -28,6 +28,7 @@ import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar
 import { SEO } from '@/components/seo';
 
 import { ArticleViewer } from '@/components/article-viewer';
+import { useFollows } from '@/lib/follows';
 
 interface WatchlistItem {
     id: string;
@@ -55,10 +56,22 @@ export default function WatchlistPage() {
         queryKey: ["/api/watchlist"],
     });
 
+    // Followed actors, KEV, topics and industries (WHA-80) feed the same matches as keywords.
+    const { follows } = useFollows();
+    const hasSomething = (watchlistItems?.length ?? 0) > 0 || follows.length > 0;
+
     const { data: feed, isLoading: isLoadingFeed } = useQuery<WatchlistFeed>({
         queryKey: ["/api/watchlist/feed"],
-        enabled: !!watchlistItems && watchlistItems.length > 0,
+        enabled: !!watchlistItems && hasSomething,
     });
+
+    const reasons = (item: { matchedBy?: string[] }) => item.matchedBy?.length ? (
+        <div className="mb-1 flex flex-wrap gap-1">
+            {item.matchedBy.map((reason) => (
+                <Badge key={reason} variant="outline" className="border-cyan-800 text-cyan-300 text-[11px] py-0">{reason}</Badge>
+            ))}
+        </div>
+    ) : null;
 
     // Mutations
     const addMutation = useMutation({
@@ -130,7 +143,7 @@ export default function WatchlistPage() {
                                 <Badge variant="outline" className="text-xs border-whatcyber-teal text-whatcyber-teal py-0 h-5">Beta</Badge>
                             </h1>
                             <p className="text-sm lg:text-base text-slate-400">
-                                Track specific keywords across articles, vulnerabilities, and exploited threats.
+                                Track keywords, and the threat actors, KEV updates, topics and industries you follow.
                             </p>
                         </div>
 
@@ -198,6 +211,24 @@ export default function WatchlistPage() {
                                             </div>
                                         )}
                                     </div>
+
+                                    <div className="space-y-2 border-t border-slate-800 pt-4">
+                                        <div className="flex items-center justify-between">
+                                            <h2 className="text-sm font-medium text-slate-200">Following</h2>
+                                            <Link href="/settings?tab=following" className="text-xs text-whatcyber-teal hover:underline">Manage</Link>
+                                        </div>
+                                        {follows.length === 0 ? (
+                                            <p className="text-sm text-muted-foreground">
+                                                Follow threat actors, KEV updates, topics or industries from their pages or in Settings.
+                                            </p>
+                                        ) : (
+                                            <div className="flex flex-wrap gap-2">
+                                                {follows.map((f) => (
+                                                    <Badge key={f.id} variant="outline" className="border-slate-700 text-slate-300">{f.label}</Badge>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </CardContent>
                             </Card>
 
@@ -205,16 +236,16 @@ export default function WatchlistPage() {
                             <Card className="md:col-span-2 glass-card border border-whatcyber-light-gray/20">
                                 <CardHeader>
                                     <CardTitle>Matches Found</CardTitle>
-                                    <CardDescription>Content matching your keywords</CardDescription>
+                                    <CardDescription>Content matching your keywords and what you follow</CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     {isLoadingFeed ? (
                                         <div className="flex justify-center p-8">
                                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                                         </div>
-                                    ) : !watchlistItems?.length ? (
+                                    ) : !hasSomething ? (
                                         <div className="text-center p-12 text-muted-foreground">
-                                            Add keywords to see matching content.
+                                            Add keywords or follow something to see matching content.
                                         </div>
                                     ) : (
                                         <Tabs defaultValue="articles" className="w-full">
@@ -238,6 +269,7 @@ export default function WatchlistPage() {
                                                         ) : (
                                                             feed?.articles?.map((article) => (
                                                                 <div key={article.id} className="mb-4">
+                                                                    {reasons(article)}
                                                                     <ArticleCard article={article} onReadHere={handleReadHere} />
                                                                 </div>
                                                             ))
@@ -302,6 +334,7 @@ export default function WatchlistPage() {
                                                                 {feed?.kevs?.map((kev) => (
                                                                     <TableRow key={kev.cveID} className="border-slate-700 hover:bg-slate-800/50">
                                                                         <TableCell className="font-medium text-slate-200">
+                                                                            {reasons(kev)}
                                                                             <Link href={`/cve/${kev.cveID}`} className="text-whatcyber-teal hover:underline">
                                                                                 {kev.cveID}
                                                                             </Link>

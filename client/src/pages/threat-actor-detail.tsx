@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
 import { ArticleCard } from "@/components/article-card";
+import { FollowButton } from "@/components/follow-button";
 import { AppShell } from "@/components/layout/app-shell";
 import { ActorsSidebar } from "@/components/layout/sidebars/actors-sidebar";
 import { SEO } from "@/components/seo";
@@ -149,6 +150,7 @@ export default function ThreatActorDetailPage() {
                                 </div>
                             </div>
                         </div>
+                        {group.slug && <FollowButton type="actor" target={group.slug} name={group.name} className="shrink-0 self-start" />}
                     </div>
                 </div>
 
