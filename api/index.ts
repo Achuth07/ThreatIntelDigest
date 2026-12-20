@@ -15,8 +15,8 @@ import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js'
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
-import { FollowError, addFollow, combineFeeds, followFeed, listFollows, removeFollow } from '../server/follows.js';
-import { MAX_FOLLOWS } from '../shared/follows.js';
+import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
+import { FOLLOW_PLANS } from '../shared/follows.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -5771,11 +5771,24 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
 
   try {
     if (!id && req.method === 'GET') {
-      return res.status(200).json({ follows: await listFollows(db, userId), max: MAX_FOLLOWS });
+      const plan = FOLLOW_PLANS[planFor(userId)];
+      return res.status(200).json({ follows: await listFollows(db, userId), max: plan.total, maxTechnology: plan.technology });
+    }
+    // Vendor and product picker (WHA-79).
+    if (id === 'search' && req.method === 'GET') {
+      return res.status(200).json({ results: await searchCatalog(db, String(req.query.q ?? '')) });
+    }
+    // Watchlist keywords that name a vendor, and turning one into a vendor follow (WHA-79).
+    if (id === 'keyword-matches' && req.method === 'GET') {
+      return res.status(200).json({ matches: await keywordVendorMatches(db, userId) });
+    }
+    if (id === 'convert' && req.method === 'POST') {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      return res.status(201).json({ follow: await convertKeyword(db, userId, body.keywordId) });
     }
     if (!id && req.method === 'POST') {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const { follow, created } = await addFollow(db, userId, body.type, body.target);
+      const { follow, created } = await addFollow(db, userId, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
       return res.status(created ? 201 : 200).json({ follow });
     }
     if (id && req.method === 'DELETE') {
@@ -5811,12 +5824,12 @@ async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse,
         storage.getArticlesByKeywords(keywords),
         storage.getCVEsByKeywords(keywords),
         storage.getKEVsByKeywords(keywords),
-        follows.length ? followFeed(db, follows) : Promise.resolve({ articles: [], kevs: [] }),
+        follows.length ? followFeed(db, follows) : Promise.resolve({ articles: [], kevs: [], cves: [] }),
       ]);
 
-      // Followed actors, KEV, topics and industries (WHA-80) join the keyword matches.
-      const combined = combineFeeds({ articles, kevs }, followed);
-      return res.status(200).json({ articles: combined.articles, cves, kevs: combined.kevs });
+      // Followed actors, KEV, topics and industries (WHA-80) and technology (WHA-79) join the keyword matches.
+      const combined = combineFeeds({ articles, kevs, cves }, followed);
+      return res.status(200).json(combined);
     } catch (error) {
       console.error('Error fetching watchlist feed:', error);
       return res.status(500).json({ error: 'Failed to fetch watchlist feed' });

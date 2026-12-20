@@ -28,7 +28,7 @@ import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar
 import { SEO } from '@/components/seo';
 
 import { ArticleViewer } from '@/components/article-viewer';
-import { useFollows } from '@/lib/follows';
+import { FOLLOWS_KEY, useFollows } from '@/lib/follows';
 
 interface WatchlistItem {
     id: string;
@@ -63,6 +63,27 @@ export default function WatchlistPage() {
     const { data: feed, isLoading: isLoadingFeed } = useQuery<WatchlistFeed>({
         queryKey: ["/api/watchlist/feed"],
         enabled: !!watchlistItems && hasSomething,
+    });
+
+    // Keywords that name a catalog vendor (WHA-79): offer to follow the vendor instead, which matches
+    // CVEs exactly rather than by text.
+    const { data: keywordMatches } = useQuery<{ matches: { keywordId: string; keyword: string; label: string }[] }>({
+        queryKey: ["/api/follows/keyword-matches"],
+        queryFn: async () => (await apiRequest("GET", "/api/follows/keyword-matches")).json(),
+        enabled: (watchlistItems?.length ?? 0) > 0,
+    });
+
+    const convertMutation = useMutation({
+        mutationFn: async (keywordId: string) => (await apiRequest("POST", "/api/follows/convert", { keywordId })).json(),
+        onSuccess: (_data, keywordId) => {
+            const match = keywordMatches?.matches.find((m) => m.keywordId === keywordId);
+            queryClient.invalidateQueries({ queryKey: ["/api/watchlist"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/watchlist/feed"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/follows/keyword-matches"] });
+            queryClient.invalidateQueries({ queryKey: FOLLOWS_KEY });
+            toast({ title: `Following ${match?.label ?? "the vendor"}`, description: "The keyword was replaced by a vendor follow." });
+        },
+        onError: () => toast({ title: "Could not convert the keyword", variant: "destructive" }),
     });
 
     const reasons = (item: { matchedBy?: string[] }) => item.matchedBy?.length ? (
@@ -212,6 +233,28 @@ export default function WatchlistPage() {
                                         )}
                                     </div>
 
+                                    {keywordMatches?.matches.length ? (
+                                        <div className="space-y-2 rounded-lg border border-cyan-900 bg-cyan-950/30 p-3">
+                                            <p className="text-xs text-slate-300">
+                                                These keywords name a vendor. Following the vendor shows exactly the CVEs in its products, not every mention.
+                                            </p>
+                                            {keywordMatches.matches.map((m) => (
+                                                <div key={m.keywordId} className="flex items-center justify-between gap-2">
+                                                    <span className="text-sm text-slate-200">{m.keyword}</span>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => convertMutation.mutate(m.keywordId)}
+                                                        disabled={convertMutation.isPending}
+                                                        className="h-7 px-2 text-xs"
+                                                    >
+                                                        Follow {m.label} instead
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : null}
+
                                     <div className="space-y-2 border-t border-slate-800 pt-4">
                                         <div className="flex items-center justify-between">
                                             <h2 className="text-sm font-medium text-slate-200">Following</h2>
@@ -295,9 +338,11 @@ export default function WatchlistPage() {
                                                                 {feed?.cves?.map((cve) => (
                                                                     <TableRow key={cve.id} className="border-slate-700 hover:bg-slate-800/50">
                                                                         <TableCell className="font-medium text-slate-200">
+                                                                            {reasons(cve)}
                                                                             <Link href={`/cve/${cve.id}`} className="text-whatcyber-teal hover:underline">
                                                                                 {cve.id}
                                                                             </Link>
+                                                                            {cve.isKev && <Badge variant="destructive" className="ml-2 text-[10px] py-0">KEV</Badge>}
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             <Badge variant={

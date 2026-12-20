@@ -17,17 +17,28 @@ export function canFollow(): boolean {
 
 export function useFollows() {
   const signedIn = canFollow();
-  const query = useQuery<{ follows: Follow[]; max: number }>({
+  const query = useQuery<{ follows: Follow[]; max: number; maxTechnology?: number }>({
     queryKey: FOLLOWS_KEY,
     queryFn: async () => (await apiRequest('GET', '/api/follows')).json(),
     enabled: signedIn,
     staleTime: 60_000,
   });
-  return { signedIn, follows: query.data?.follows ?? [], max: query.data?.max, isLoading: signedIn && query.isLoading, isError: query.isError };
+  return {
+    signedIn, follows: query.data?.follows ?? [], max: query.data?.max, maxTechnology: query.data?.maxTechnology,
+    isLoading: signedIn && query.isLoading, isError: query.isError,
+  };
 }
 
-export function findFollow(follows: Follow[], type: FollowType, target: string): Follow | undefined {
-  return follows.find((f) => f.type === type && f.target.toLowerCase() === target.toLowerCase());
+/** What a follow button points at. Vendors and products are found by their catalog slugs. */
+export interface FollowTarget { type: FollowType; target?: string; vendor?: string; product?: string }
+
+export function findFollow(follows: Follow[], type: FollowType, target?: string, slugs: { vendor?: string; product?: string } = {}): Follow | undefined {
+  const lower = (value?: string) => value?.toLowerCase();
+  if (type === 'vendor' && slugs.vendor) return follows.find((f) => f.type === 'vendor' && f.vendor === lower(slugs.vendor));
+  if (type === 'product' && slugs.vendor && slugs.product) {
+    return follows.find((f) => f.type === 'product' && f.vendor === lower(slugs.vendor) && f.product === lower(slugs.product));
+  }
+  return target === undefined ? undefined : follows.find((f) => f.type === type && f.target.toLowerCase() === target.toLowerCase());
 }
 
 async function errorMessage(error: unknown): Promise<string> {
@@ -44,8 +55,8 @@ export function useFollowMutations() {
     queryClient.invalidateQueries({ queryKey: FEED_KEY });
   };
   const follow = useMutation({
-    mutationFn: async ({ type, target }: { type: FollowType; target: string }) =>
-      (await apiRequest('POST', '/api/follows', { type, target })).json() as Promise<{ follow: Follow }>,
+    mutationFn: async (target: FollowTarget) =>
+      (await apiRequest('POST', '/api/follows', target)).json() as Promise<{ follow: Follow }>,
     onSuccess: refresh,
   });
   const unfollow = useMutation({

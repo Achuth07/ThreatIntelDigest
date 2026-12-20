@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { FollowButton } from '@/components/follow-button';
+import { TechnologyPicker } from './technology-picker';
 import { findFollow, useFollowMutations, useFollows } from '@/lib/follows';
 import { FOLLOW_INDUSTRIES, FOLLOW_TOPICS, type FollowType } from '@shared/follows';
 
-// Settings > Following (WHA-80): everything the user follows, with unfollow, and the topics and
-// industries to pick from. Topics chosen at onboarding are suggested, not followed automatically.
+// Settings > Following (WHA-80, WHA-79): everything the user follows, with unfollow, the vendor and
+// product picker, and the topics and industries to pick from. Topics chosen at onboarding are suggested, not followed automatically.
 
 function onboardingTopics(): string[] {
   try {
@@ -97,7 +98,7 @@ export function FollowingSection() {
             <Bell className="h-5 w-5 text-cyan-400" /> Following
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            New articles and KEV entries for what you follow appear on your{' '}
+            New articles, CVEs and KEV entries for what you follow appear on your{' '}
             <Link href="/watchlist" className="text-cyan-400 hover:underline">Watchlist</Link>.
           </p>
         </div>
@@ -132,6 +133,10 @@ export function FollowingSection() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section>
+        <TechnologyPicker />
       </section>
 
       <section className="space-y-3">

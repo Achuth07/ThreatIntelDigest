@@ -1,4 +1,5 @@
 import { Link, useRoute } from 'wouter';
+import { FollowButton } from '@/components/follow-button';
 import { DataProvenance } from '@/components/data-provenance';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -75,7 +76,10 @@ export default function ProductDetailPage() {
             )}{' '}
             / <span className="text-slate-300">{hub.productName}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{name} vulnerabilities</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{name} vulnerabilities</h1>
+            {vendor && product && <FollowButton type="product" vendor={vendor} product={product} name={name} />}
+          </div>
           <p className="max-w-3xl text-slate-400">
             CISA lists {hub.kevCount.toLocaleString('en-US')} {name} {hub.kevCount === 1 ? 'vulnerability' : 'vulnerabilities'} in its Known Exploited
             Vulnerabilities (KEV) catalog, which means attackers are exploiting {hub.kevCount === 1 ? 'it' : 'them'} in the wild. The newest are listed first.

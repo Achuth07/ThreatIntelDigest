@@ -1,12 +1,13 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  FOLLOW_TOPICS, MAX_FOLLOWS, checkFollow, fixedLabel, type Follow, type FollowType,
+  DEFAULT_PLAN, FOLLOW_PLANS, FOLLOW_TOPICS, TECH_TYPES, checkFollow, fixedLabel, isTech,
+  type Follow, type FollowPlan, type FollowRequest, type FollowType,
 } from '../shared/follows.js';
 import { CURATED_NAMES } from './api-v1/lib/sources.js';
 
-// Follows (WHA-80): threat actors, the KEV catalog, news topics and industries. Stored in
-// `subscriptions` (migrations/023_subscriptions.sql). Only signed-in users reach this module:
-// the routes in api/index.ts need a session token, so crawlers never query it.
+// Follows (WHA-80, WHA-79): threat actors, the KEV catalog, news topics and industries, and catalog
+// vendors and products. Stored in `subscriptions` (migrations/023_subscriptions.sql). Only signed-in
+// users reach this module: the routes in api/index.ts need a session token, so crawlers never query it.
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
@@ -17,55 +18,104 @@ export class FollowError extends Error {
 /** How many items of each kind the follow feed returns. */
 export const FEED_ARTICLE_LIMIT = 50;
 export const FEED_KEV_LIMIT = 50;
+export const FEED_CVE_LIMIT = 100;
 
 const CURATED = sql`a.source IN (${sql.join(CURATED_NAMES.map(name => sql`${name}`), sql`, `)})`;
 
+/** The user's plan. Everyone is on the default plan until paid plans exist. */
+export function planFor(_userId: number): FollowPlan {
+  return DEFAULT_PLAN;
+}
+
 function toFollow(row: any): Follow {
   const type = row.target_type as FollowType;
-  return {
+  const follow: Follow = {
     id: row.id,
     type,
     target: row.target_id,
-    label: type === 'actor' ? (row.actor_name ?? row.target_id) : fixedLabel(type, row.target_id),
+    label: fixedLabel(type, row.target_id),
     createdAt: new Date(row.created_at).toISOString(),
   };
+  if (type === 'actor') follow.label = row.actor_name ?? row.target_id;
+  if (type === 'vendor' || type === 'product') {
+    follow.vendor = row.vendor_slug ?? undefined;
+    follow.label = row.vendor_name ?? row.target_id;
+  }
+  if (type === 'product') {
+    follow.product = row.product_slug ?? undefined;
+    follow.label = row.product_name ? `${row.vendor_name} ${row.product_name}` : row.target_id;
+  }
+  return follow;
 }
+
+// Joins that turn a subscription row into its labels. Catalog ids are compared as text, since
+// target_id holds every kind of target.
+const LABEL_JOINS = sql`
+  LEFT JOIN threat_groups tg ON s.target_type = 'actor' AND tg.slug = s.target_id
+  LEFT JOIN products pr ON s.target_type = 'product' AND pr.id::text = s.target_id
+  LEFT JOIN vendors ve ON (s.target_type = 'vendor' AND ve.id::text = s.target_id) OR (s.target_type = 'product' AND ve.id = pr.vendor_id)`;
+const LABEL_COLUMNS = sql`tg.name AS actor_name, ve.slug AS vendor_slug, ve.display_name AS vendor_name, pr.slug AS product_slug, pr.display_name AS product_name`;
 
 export async function listFollows(db: Executor, userId: number): Promise<Follow[]> {
   const { rows } = await db.execute(sql`
-    SELECT s.id, s.target_type, s.target_id, s.created_at, tg.name AS actor_name
-    FROM subscriptions s
-    LEFT JOIN threat_groups tg ON s.target_type = 'actor' AND tg.slug = s.target_id
-    WHERE s.user_id = ${userId} AND s.target_type IN ('actor', 'kev', 'topic', 'industry')
+    SELECT s.id, s.target_type, s.target_id, s.created_at, ${LABEL_COLUMNS}
+    FROM subscriptions s ${LABEL_JOINS}
+    WHERE s.user_id = ${userId}
     ORDER BY s.created_at, s.id`);
   return rows.map(toFollow);
 }
 
+/** Finds the catalog id for a vendor or product follow, from its id or its slugs. */
+async function resolveCatalogTarget(db: Executor, checked: { type: 'vendor' | 'product'; target?: string; vendor?: string; product?: string }): Promise<string> {
+  const query = checked.type === 'vendor'
+    ? (checked.target
+      ? sql`SELECT id FROM vendors WHERE id = ${Number(checked.target)}`
+      : sql`SELECT id FROM vendors WHERE slug = ${checked.vendor}`)
+    : (checked.target
+      ? sql`SELECT id FROM products WHERE id = ${Number(checked.target)}`
+      : sql`SELECT p.id FROM products p JOIN vendors v ON v.id = p.vendor_id WHERE v.slug = ${checked.vendor} AND p.slug = ${checked.product}`);
+  const { rows } = await db.execute(query);
+  if (!rows.length) throw new FollowError(404, checked.type === 'vendor' ? 'No such vendor in the catalog.' : 'No such product in the catalog.');
+  return String(rows[0].id);
+}
+
 /** Adds a follow. Following something already followed returns the existing follow. */
-export async function addFollow(db: Executor, userId: number, type: unknown, target: unknown): Promise<{ follow: Follow; created: boolean }> {
-  const checked = checkFollow(type, target);
+export async function addFollow(db: Executor, userId: number, request: FollowRequest): Promise<{ follow: Follow; created: boolean }> {
+  const checked = checkFollow(request.type, request.target, { vendor: request.vendor, product: request.product });
   if (!checked.ok) throw new FollowError(400, checked.message);
 
-  let actorName: string | null = null;
+  let target = checked.target;
   if (checked.type === 'actor') {
-    const { rows } = await db.execute(sql`SELECT name FROM threat_groups WHERE slug = ${checked.target} LIMIT 1`);
+    const { rows } = await db.execute(sql`SELECT 1 FROM threat_groups WHERE slug = ${checked.target} LIMIT 1`);
     if (!rows.length) throw new FollowError(404, 'No threat actor with that slug.');
-    actorName = rows[0].name;
+  }
+  if (checked.type === 'vendor' || checked.type === 'product') {
+    target = await resolveCatalogTarget(db, checked as { type: 'vendor' | 'product'; target?: string; vendor?: string; product?: string });
+  }
+  const type = checked.type;
+
+  const read = async () => (await db.execute(sql`
+    SELECT s.id, s.target_type, s.target_id, s.created_at, ${LABEL_COLUMNS}
+    FROM subscriptions s ${LABEL_JOINS}
+    WHERE s.user_id = ${userId} AND s.target_type = ${type} AND s.target_id = ${target}`)).rows[0];
+
+  const existing = await read();
+  if (existing) return { follow: toFollow(existing), created: false };
+
+  const limits = FOLLOW_PLANS[planFor(userId)];
+  const { rows: [counts] } = await db.execute(sql`
+    SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE target_type IN (${sql.join(TECH_TYPES.map(t => sql`${t}`), sql`, `)}))::int AS technology
+    FROM subscriptions WHERE user_id = ${userId}`);
+  if (counts.total >= limits.total) throw new FollowError(409, `You can follow up to ${limits.total} things. Unfollow something first.`);
+  if (isTech(type) && counts.technology >= limits.technology) {
+    throw new FollowError(409, `You can follow up to ${limits.technology} vendors and products on your plan. Unfollow one first.`);
   }
 
-  const existing = await db.execute(sql`
-    SELECT id, target_type, target_id, created_at FROM subscriptions
-    WHERE user_id = ${userId} AND target_type = ${checked.type} AND target_id = ${checked.target}`);
-  if (existing.rows.length) return { follow: toFollow({ ...existing.rows[0], actor_name: actorName }), created: false };
-
-  const { rows: [{ count }] } = await db.execute(sql`SELECT count(*)::int AS count FROM subscriptions WHERE user_id = ${userId}`);
-  if (count >= MAX_FOLLOWS) throw new FollowError(409, `You can follow up to ${MAX_FOLLOWS} things. Unfollow something first.`);
-
-  const { rows } = await db.execute(sql`
-    INSERT INTO subscriptions (user_id, target_type, target_id) VALUES (${userId}, ${checked.type}, ${checked.target})
-    ON CONFLICT (user_id, target_type, target_id) DO UPDATE SET target_id = EXCLUDED.target_id
-    RETURNING id, target_type, target_id, created_at`);
-  return { follow: toFollow({ ...rows[0], actor_name: actorName }), created: true };
+  await db.execute(sql`
+    INSERT INTO subscriptions (user_id, target_type, target_id) VALUES (${userId}, ${type}, ${target})
+    ON CONFLICT (user_id, target_type, target_id) DO NOTHING`);
+  return { follow: toFollow(await read()), created: true };
 }
 
 /** Removes one of the user's follows. False when there is no such follow for this user. */
@@ -87,6 +137,13 @@ export interface FeedArticle {
 export interface FeedKev {
   cveID: string; vendorProject: string; product: string; vulnerabilityName: string; dateAdded: string;
   shortDescription: string; dueDate: string | null; knownRansomwareCampaignUse: string | null;
+  matchedBy: string[];
+}
+
+/** A CVE affecting followed technology, in the shape the watchlist's CVE list uses. */
+export interface FeedCve {
+  id: string; publishedDate: string; cvssV3Severity: string | null; cvssV3Score: string | null; epssScore: number | null;
+  isKev: boolean;
   matchedBy: string[];
 }
 
@@ -133,9 +190,9 @@ export function mergeByKey<T extends { matchedBy: string[] }>(items: T[], key: (
  * shows both. Keyword matches are marked "Keyword"; an item found both ways keeps both reasons.
  */
 export function combineFeeds(
-  keyword: { articles: any[]; kevs: any[] },
-  followed: { articles: FeedArticle[]; kevs: FeedKev[] },
-): { articles: any[]; kevs: any[] } {
+  keyword: { articles: any[]; kevs: any[]; cves?: any[] },
+  followed: { articles: FeedArticle[]; kevs: FeedKev[]; cves?: FeedCve[] },
+): { articles: any[]; kevs: any[]; cves: any[] } {
   const stamp = (value: unknown) => (value ? new Date(value as string).toISOString() : '');
   const keywordArticles = keyword.articles.map(a => ({ ...a, matchedBy: ['Keyword'] }));
   const keywordKevs = keyword.kevs.map(k => ({ ...k, matchedBy: ['Keyword'] }));
@@ -144,14 +201,17 @@ export function combineFeeds(
       .sort((a, b) => stamp(b.publishedAt).localeCompare(stamp(a.publishedAt))),
     kevs: mergeByKey([...keywordKevs, ...followed.kevs], k => k.cveID)
       .sort((a, b) => stamp(b.dateAdded).localeCompare(stamp(a.dateAdded))),
+    cves: mergeByKey([...(keyword.cves ?? []).map(c => ({ ...c, matchedBy: ['Keyword'] })), ...(followed.cves ?? [])], c => c.id)
+      .sort((a, b) => stamp(b.publishedDate).localeCompare(stamp(a.publishedDate))),
   };
 }
 
 /** Recent articles and KEV entries for everything the user follows, newest first. */
-export async function followFeed(db: Executor, follows: Follow[]): Promise<{ articles: FeedArticle[]; kevs: FeedKev[] }> {
+export async function followFeed(db: Executor, follows: Follow[]): Promise<{ articles: FeedArticle[]; kevs: FeedKev[]; cves: FeedCve[] }> {
   const byType = (type: FollowType) => follows.filter(f => f.type === type);
   const articleQueries: Promise<FeedArticle[]>[] = [];
   const kevQueries: Promise<FeedKev[]>[] = [];
+  const cveQueries: Promise<FeedCve[]>[] = [];
 
   const actors = byType('actor');
   if (actors.length) {
@@ -195,10 +255,146 @@ export async function followFeed(db: Executor, follows: Follow[]): Promise<{ art
         ? 'Ransomware-linked KEV' : 'KEV catalog'))));
   }
 
-  const [articleLists, kevLists] = await Promise.all([Promise.all(articleQueries), Promise.all(kevQueries)]);
+  // Followed technology (WHA-79): CVEs exactly matched through the catalog, and their KEV entries.
+  const tech = techMatcher(byType('product'), byType('vendor'));
+  if (tech.any) {
+    cveQueries.push(db.execute(sql`
+      SELECT v.id, v.published_date, v.cvss_v3_severity, v.cvss_v3_score, v.epss_score, v.vendors,
+             (k.cve_id IS NOT NULL) AS is_kev, cp.product_ids
+      FROM vulnerabilities v
+      LEFT JOIN cve_products cp ON cp.cve_id = v.id
+      LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = v.id
+      WHERE v.id IN (${tech.cveIds})
+      ORDER BY v.published_date DESC, v.id DESC LIMIT ${FEED_CVE_LIMIT}`)
+      .then(({ rows }) => rows.map(row => ({
+        id: row.id, publishedDate: iso(row.published_date)!, cvssV3Severity: row.cvss_v3_severity ?? null,
+        cvssV3Score: row.cvss_v3_score ?? null, epssScore: row.epss_score == null ? null : Number(row.epss_score),
+        isKev: !!row.is_kev, matchedBy: tech.reasons(row.product_ids, row.vendors),
+      }))));
+    kevQueries.push(db.execute(sql`
+      SELECT k.cve_id, k.vendor_project, k.product, k.vulnerability_name, k.date_added, k.short_description, k.due_date,
+             k.known_ransomware_campaign_use, cp.product_ids, v.vendors
+      FROM known_exploited_vulnerabilities k
+      LEFT JOIN cve_products cp ON cp.cve_id = k.cve_id
+      LEFT JOIN vulnerabilities v ON v.id = k.cve_id
+      WHERE k.cve_id IN (${tech.cveIds})
+      ORDER BY k.date_added DESC, k.cve_id LIMIT ${FEED_KEV_LIMIT}`)
+      .then(({ rows }) => rows.map(row => ({ ...toKev(row, ''), matchedBy: tech.reasons(row.product_ids, row.vendors) }))));
+  }
+
+  const [articleLists, kevLists, cveLists] = await Promise.all([Promise.all(articleQueries), Promise.all(kevQueries), Promise.all(cveQueries)]);
   const articles = mergeByKey(articleLists.flat(), a => a.id)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, FEED_ARTICLE_LIMIT);
   const kevs = mergeByKey(kevLists.flat(), k => k.cveID).sort((a, b) => b.dateAdded.localeCompare(a.dateAdded));
-  return { articles, kevs };
+  const cves = cveLists.flat();
+  return { articles, kevs, cves };
+}
+
+/**
+ * Matching for vendor and product follows. Products match through cve_products (CPE configurations);
+ * vendors through vulnerabilities.vendors, the vendor slugs of every CPE in the record. Both columns
+ * have GIN indexes.
+ */
+export function techMatcher(products: Follow[], vendors: Follow[]) {
+  const productIds = products.map(f => Number(f.target)).filter(Number.isInteger);
+  const vendorSlugs = vendors.map(f => f.vendor).filter((v): v is string => !!v);
+  const productLabels = new Map(products.map(f => [Number(f.target), f.label]));
+  const vendorLabels = new Map(vendors.filter(f => f.vendor).map(f => [f.vendor!, f.label]));
+
+  const parts: SQL[] = [];
+  if (productIds.length) {
+    parts.push(sql`SELECT cve_id FROM cve_products WHERE product_ids && ARRAY[${sql.join(productIds.map(id => sql`${id}`), sql`, `)}]::int[]`);
+  }
+  if (vendorSlugs.length) {
+    parts.push(sql`SELECT id FROM vulnerabilities WHERE vendors ?| ARRAY[${sql.join(vendorSlugs.map(slug => sql`${slug}`), sql`, `)}]::text[]`);
+  }
+
+  return {
+    any: parts.length > 0,
+    cveIds: sql.join(parts, sql` UNION `),
+    reasons(productIdsOfCve: unknown, vendorsOfCve: unknown): string[] {
+      const out: string[] = [];
+      for (const id of Array.isArray(productIdsOfCve) ? productIdsOfCve : []) {
+        const label = productLabels.get(Number(id));
+        if (label && !out.includes(label)) out.push(label);
+      }
+      for (const slug of Array.isArray(vendorsOfCve) ? vendorsOfCve : []) {
+        const label = vendorLabels.get(slug);
+        if (label && !out.includes(label)) out.push(label);
+      }
+      return out;
+    },
+  };
+}
+
+// ---- The vendor and product picker, and turning keywords into vendor follows (WHA-79) ----
+
+export interface CatalogMatch {
+  type: 'vendor' | 'product';
+  id: number;
+  label: string;
+  vendor: string;
+  product?: string;
+  cves: number;
+}
+
+const likePrefix = (value: string) => `${value.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** Vendors and products whose name or slug starts with the query, most CVEs first. */
+export async function searchCatalog(db: Executor, query: string): Promise<CatalogMatch[]> {
+  const q = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (q.length < 2 || q.length > 80) return [];
+  const prefix = likePrefix(q);
+  // "microsoft windows" also searches products named windows% from vendors named microsoft%.
+  const [first, ...rest] = q.split(' ');
+  const vendorAndProduct = rest.length
+    ? sql`OR (v.slug LIKE ${likePrefix(first)} AND (lower(p.display_name) LIKE ${likePrefix(rest.join(' '))} OR p.slug LIKE ${likePrefix(rest.join('_'))}))`
+    : sql``;
+
+  const [vendors, products] = await Promise.all([
+    db.execute(sql`
+      SELECT v.id, v.slug, v.display_name, coalesce(c.cve_count, 0)::int AS cves
+      FROM vendors v LEFT JOIN vendor_cve_counts c ON c.vendor_id = v.id
+      WHERE lower(v.display_name) LIKE ${prefix} OR v.slug LIKE ${prefix}
+      ORDER BY cves DESC, v.slug LIMIT 8`),
+    db.execute(sql`
+      SELECT p.id, p.slug, p.display_name, v.slug AS vendor_slug, v.display_name AS vendor_name, coalesce(c.cve_count, 0)::int AS cves
+      FROM products p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN product_cve_counts c ON c.product_id = p.id
+      WHERE lower(p.display_name) LIKE ${prefix} OR p.slug LIKE ${prefix} ${vendorAndProduct}
+      ORDER BY cves DESC, p.slug LIMIT 12`),
+  ]);
+  return [
+    ...vendors.rows.map(row => ({ type: 'vendor' as const, id: row.id, label: row.display_name, vendor: row.slug, cves: row.cves })),
+    ...products.rows.map(row => ({
+      type: 'product' as const, id: row.id, label: `${row.vendor_name} ${row.display_name}`, vendor: row.vendor_slug, product: row.slug, cves: row.cves,
+    })),
+  ];
+}
+
+export interface KeywordMatch { keywordId: string; keyword: string; vendorId: number; vendor: string; label: string }
+
+/**
+ * Watchlist keywords that name a catalog vendor exactly, and that the user does not follow yet.
+ * A keyword matching on free text also hits unrelated mentions; a vendor follow matches CVEs exactly.
+ */
+export async function keywordVendorMatches(db: Executor, userId: number): Promise<KeywordMatch[]> {
+  const { rows } = await db.execute(sql`
+    SELECT DISTINCT ON (w.id) w.id, w.keyword, v.id AS vendor_id, v.slug, v.display_name
+    FROM watchlist_items w
+    JOIN vendors v ON v.slug = lower(trim(w.keyword)) OR lower(v.display_name) = lower(trim(w.keyword))
+    WHERE w.user_id = ${userId}
+      AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = ${userId} AND s.target_type = 'vendor' AND s.target_id = v.id::text)
+    ORDER BY w.id, (v.slug = lower(trim(w.keyword))) DESC, v.id`);
+  return rows.map(row => ({ keywordId: row.id, keyword: row.keyword, vendorId: row.vendor_id, vendor: row.slug, label: row.display_name }));
+}
+
+/** Replaces a watchlist keyword that names a vendor with a follow of that vendor. */
+export async function convertKeyword(db: Executor, userId: number, keywordId: unknown): Promise<Follow> {
+  if (typeof keywordId !== 'string') throw new FollowError(400, 'keywordId is required.');
+  const match = (await keywordVendorMatches(db, userId)).find(m => m.keywordId === keywordId);
+  if (!match) throw new FollowError(404, 'That keyword does not name a vendor you can follow.');
+  const { follow } = await addFollow(db, userId, { type: 'vendor', target: String(match.vendorId) });
+  await db.execute(sql`DELETE FROM watchlist_items WHERE id = ${keywordId} AND user_id = ${userId}`);
+  return follow;
 }
