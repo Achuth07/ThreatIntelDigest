@@ -22,6 +22,7 @@ import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar
 import { SEO } from '@/components/seo';
 import { ApiKeysSection } from '@/components/settings/api-keys-section';
 import { AlertChannelsSection } from '@/components/settings/alert-channels-section';
+import { FollowingSection } from '@/components/settings/following-section';
 
 interface UserSettings {
   displayName?: string;
@@ -33,7 +34,7 @@ interface UserSettings {
   emailWatchlistAlerts?: boolean;
 }
 
-const SETTINGS_TABS = ['Profile', 'Password', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'];
+const SETTINGS_TABS = ['Profile', 'Password', 'Following', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'];
 const tabValue = (tab: string) => tab.toLowerCase().replace(' & ', '-').replace(/ /g, '-');
 
 export default function Settings() {
@@ -444,6 +445,15 @@ export default function Settings() {
             <Card className="bg-slate-900/60 border-slate-800">
               <CardContent className="pt-6">
                 <AlertChannelsSection isAdmin={!!user.isAdmin} />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Following Tab (WHA-80) */}
+          <TabsContent value="following" className="space-y-6">
+            <Card className="bg-slate-900/60 border-slate-800">
+              <CardContent className="pt-6">
+                <FollowingSection />
               </CardContent>
             </Card>
           </TabsContent>

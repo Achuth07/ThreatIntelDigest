@@ -15,6 +15,8 @@ import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js'
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
+import { FollowError, addFollow, combineFeeds, followFeed, listFollows, removeFollow } from '../server/follows.js';
+import { MAX_FOLLOWS } from '../shared/follows.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -171,6 +173,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Watchlist endpoints
     if (pathname.startsWith('/api/watchlist')) {
       return handleWatchlistEndpoints(req, res, action);
+    }
+
+    // Follows: threat actors, KEV, topics and industries (WHA-80)
+    if (pathname === '/api/follows' || pathname.startsWith('/api/follows/')) {
+      return handleFollowEndpoints(req, res, pathname);
     }
 
     // Stats endpoints
@@ -5751,6 +5758,39 @@ async function handleWhatCyberRssEndpoint(req: VercelRequest, res: VercelRespons
 
 
 
+// Follows (WHA-80): GET /api/follows lists them, POST adds one ({ type, target }),
+// DELETE /api/follows/:id removes one. Signed-in users only.
+async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) {
+    return res.status(401).json({ error: 'Sign in to follow threat actors, KEV and topics.' });
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const id = pathname.replace(/^\/api\/follows\/?/, '').replace(/\/$/, '');
+
+  try {
+    if (!id && req.method === 'GET') {
+      return res.status(200).json({ follows: await listFollows(db, userId), max: MAX_FOLLOWS });
+    }
+    if (!id && req.method === 'POST') {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const { follow, created } = await addFollow(db, userId, body.type, body.target);
+      return res.status(created ? 201 : 200).json({ follow });
+    }
+    if (id && req.method === 'DELETE') {
+      return (await removeFollow(db, userId, id))
+        ? res.status(204).end()
+        : res.status(404).json({ error: 'No such follow.' });
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof FollowError) return res.status(error.status).json({ error: error.message });
+    console.error('Error handling follows:', error);
+    return res.status(500).json({ error: 'Could not update your follows. Please try again.' });
+  }
+}
+
 // Handler for Watchlist endpoints
 async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse, action: string) {
   const userId = getUserIdFromRequest(req);
@@ -5765,13 +5805,18 @@ async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse,
       const items = await storage.getWatchlistItems(userId);
       const keywords = items.map(item => item.keyword);
 
-      const [articles, cves, kevs] = await Promise.all([
+      const db = getSharedDb() as any;
+      const follows = await listFollows(db, userId);
+      const [articles, cves, kevs, followed] = await Promise.all([
         storage.getArticlesByKeywords(keywords),
         storage.getCVEsByKeywords(keywords),
-        storage.getKEVsByKeywords(keywords)
+        storage.getKEVsByKeywords(keywords),
+        follows.length ? followFeed(db, follows) : Promise.resolve({ articles: [], kevs: [] }),
       ]);
 
-      return res.status(200).json({ articles, cves, kevs });
+      // Followed actors, KEV, topics and industries (WHA-80) join the keyword matches.
+      const combined = combineFeeds({ articles, kevs }, followed);
+      return res.status(200).json({ articles: combined.articles, cves, kevs: combined.kevs });
     } catch (error) {
       console.error('Error fetching watchlist feed:', error);
       return res.status(500).json({ error: 'Failed to fetch watchlist feed' });
