@@ -61,6 +61,9 @@ async function main() {
     await take('GET /vendors/{name}/products', '/vendors/apache/products?page_size=2&search=log4j');
     await take('GET /vendors/{name}/products/{product}', '/vendors/apache/products/log4j');
     await take('GET /vendors/{name}/products/{product}/cves', '/vendors/apache/products/log4j/cves?page_size=2');
+    await take('GET /weaknesses', '/weaknesses?search=authentication&page_size=2');
+    await take('GET /weaknesses/{cwe_id}', '/weaknesses/CWE-287');
+    await take('GET /weaknesses/{cwe_id}/cves', '/weaknesses/CWE-287/cves?page_size=2');
     await take('GET /changes', '/changes?change_type=kev_added&since=2026-12-01T00:00:00Z&page_size=2');
   } finally {
     await revokeKey(db as any, admin.id, summary.id);

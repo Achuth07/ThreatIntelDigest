@@ -2,63 +2,59 @@
 
 export const EXAMPLES: Record<string, unknown> = {
   "GET /cves": {
-    "count": 659,
+    "count": 677,
     "next": "https://api.whatcyber.com/v1/cves?kev=true&severity=critical&page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "cve_id": "CVE-2026-147577",
-        "title": "Fortinet FortiAnalyzer and FortiManager Improper Authentication Vulnerability",
-        "description": "An improper authentication vulnerability in Fortinet FortiAnalyzer 8.0.1 through 8.0.2, FortiAnalyzer 7.6.8, FortiAnalyzer Cloud 8.0.1 through 8.0.2, FortiAnalyzer Cloud 7.6.8, FortiManager 8.0.1 through 8.0.2, FortiManager 7.6.8, FortiManager Cloud 8.0.1 through 8.0.2, FortiManager Cloud 7.6.8 may allow an unauthenticated attacker to execute unauthorized code or commands via crafted HTTP or HTTPS requests.",
-        "published_at": "2026-12-09T22:17:53.057Z",
-        "modified_at": "2026-12-11T19:22:44.230Z",
-        "status": "Analyzed",
+        "cve_id": "CVE-2026-146888",
+        "title": "Mitel MiCollab OS Command Injection Vulnerability",
+        "description": "A command injection vulnerability in the Audio, Web, and Video (AWV) conferencing component of Mitel MiCollab through 10.3 (10.3.0.18) could allow an unauthenticated remote attacker with prior knowledge of an active conference call identifier to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, integrity, and availability of the system. It was exploited in the wild in December 2026.",
+        "published_at": "2026-12-18T16:18:01.110Z",
+        "modified_at": "2026-12-18T22:32:08.437Z",
+        "status": "Deferred",
         "severity": "critical",
         "cvss": {
-          "score": 9.8,
+          "score": 9,
           "version": "3.1",
           "severity": "critical",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H",
           "source": "nvd"
         },
         "epss": {
-          "score": 0.04002,
-          "percentile": 0.91046
+          "score": 0.03068,
+          "percentile": 0.88329
         },
         "is_kev": true,
         "weaknesses": [
-          "CWE-287"
+          "CWE-78"
         ],
-        "vendors": [
-          "fortinet"
-        ]
+        "vendors": []
       },
       {
-        "cve_id": "CVE-2026-145717",
-        "title": "F5 BIG-IP APM Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection') Vulnerability",
-        "description": "When BIG-IP APM is provisioned and a Virtual Desktop Infrastructure (VDI) profile is configured, undisclosed requests may lead to remote code execution (RCE). \n\nImpact:\nAn unauthenticated remote attacker can make the Traffic Management Microkernel (TMM) run attacker-supplied code. There is no control plane exposure; this is a data plane issue only.\n\n\n\n\nNote: Software versions which have reached End of Technical Support (EoTS) are not evaluated.",
-        "published_at": "2026-12-09T15:56:16.117Z",
-        "modified_at": "2026-12-10T12:33:47.393Z",
-        "status": "Analyzed",
+        "cve_id": "CVE-2026-146868",
+        "title": "Mitel MiCollab and MiVoice Unrestricted Upload of File with Dangerous Type Vulnerability",
+        "description": "An arbitrary file upload vulnerability in the MiCollab Client Service component of Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) could allow an authenticated attacker to upload a crafted file due to insufficient validation of uploaded content. A successful exploit could allow an attacker to execute arbitrary code within the context of the web server, potentially allowing access to sensitive information, modification of system configuration and application data, and disruption of services, with potential impacts on the confidentiality, integrity and availability of the system. This vulnerability affects MiCollab through 10.3 (10.3.0.18) and MiVoice Business Solution Virtual Instance (MiVB SVI) through 2.1 (2.1.0.9). It was exploited in the wild in December 2026.",
+        "published_at": "2026-12-18T15:18:20.373Z",
+        "modified_at": "2026-12-18T22:31:43.000Z",
+        "status": "Awaiting Analysis",
         "severity": "critical",
         "cvss": {
-          "score": 9.8,
+          "score": 9.9,
           "version": "3.1",
           "severity": "critical",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
           "source": "nvd"
         },
         "epss": {
-          "score": 0.1246,
-          "percentile": 0.96446
+          "score": 0.02095,
+          "percentile": 0.8267
         },
         "is_kev": true,
         "weaknesses": [
-          "CWE-95"
+          "CWE-434"
         ],
-        "vendors": [
-          "f5"
-        ]
+        "vendors": []
       }
     ]
   },
@@ -162,68 +158,68 @@ export const EXAMPLES: Record<string, unknown> = {
     "partial": false
   },
   "GET /kev": {
-    "count": 1826,
+    "count": 1863,
     "next": "https://api.whatcyber.com/v1/kev?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "cve_id": "CVE-2026-140097",
-        "name": "Vite Improper Encoding or Escaping of Output Vulnerability",
-        "vendor": "Vite",
-        "product": "Vite",
-        "description": "Vite contains an improper encoding or escaping of output vulnerability that allows an unauthenticated remote attacker to inject code through crafted module identifiers. Successful exploitation can result in arbitrary code execution.",
+        "cve_id": "CVE-2026-155117",
+        "name": "Mitel MiCollab Untrusted Search Path Vulnerability",
+        "vendor": "Mitel",
+        "product": "MiCollab",
+        "description": "Mitel MiCollab contains an untrusted search path vulnerability in the NuPoint Unified Messaging (NPM) component that could allow an authenticated local attacker to execute arbitrary commands with elevated privileges due to improper validation of externally supplied configuration files.",
         "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
-        "date_added": "2026-12-11",
-        "due_date": "2026-12-14",
+        "date_added": "2026-12-18",
+        "due_date": "2026-12-21",
         "overdue": false,
         "ransomware_use": "unknown",
-        "notes": "This vulnerability could affect an open-source component, third-party library, protocol, or proprietary implementation that could be used by different products. For more information, please see: ; https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-140097",
-        "severity": "critical",
+        "notes": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-155117",
+        "severity": "high",
         "cvss": {
-          "score": 9.1,
-          "version": "4.0",
-          "severity": "critical",
-          "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
-          "source": "cna"
-        },
-        "epss": {
-          "score": 0.04621,
-          "percentile": 0.92145
-        },
-        "links": {
-          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-140097",
-          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-140097",
-          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-140097"
-        }
-      },
-      {
-        "cve_id": "CVE-2026-147577",
-        "name": "Fortinet FortiAnalyzer and FortiManager Improper Authentication Vulnerability",
-        "vendor": "Fortinet",
-        "product": "FortiAnalyzer and FortiManager",
-        "description": "Fortinet FortiAnalyzer and FortiManager contain an improper authentication vulnerability that allows an unauthenticated attacker to execute administrative commands on the affected device via crafted HTTP or HTTPS requests.",
-        "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
-        "date_added": "2026-12-10",
-        "due_date": "2026-12-13",
-        "overdue": false,
-        "ransomware_use": "unknown",
-        "notes": "https://www.fortiguard.com/psirt/FG-IR-26-290 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-147577",
-        "severity": "critical",
-        "cvss": {
-          "score": 9.8,
+          "score": 7.8,
           "version": "3.1",
-          "severity": "critical",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "severity": "high",
+          "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
           "source": "nvd"
         },
         "epss": {
-          "score": 0.04002,
-          "percentile": 0.91046
+          "score": 0.00601,
+          "percentile": 0.50332
         },
         "links": {
-          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-147577",
-          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-147577",
-          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-147577"
+          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-155117",
+          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-155117",
+          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-155117"
+        }
+      },
+      {
+        "cve_id": "CVE-2026-155112",
+        "name": "Mitel MiCollab OS Command Injection Vulnerability",
+        "vendor": "Mitel",
+        "product": "MiCollab",
+        "description": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated attacker to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. Successful exploitation could allow the attacker to achieve remote code execution, impacting the confidentiality, integrity, and availability of the system.",
+        "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
+        "date_added": "2026-12-18",
+        "due_date": "2026-12-21",
+        "overdue": false,
+        "ransomware_use": "unknown",
+        "notes": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-155112",
+        "severity": "high",
+        "cvss": {
+          "score": 8.8,
+          "version": "3.1",
+          "severity": "high",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "source": "nvd"
+        },
+        "epss": {
+          "score": 0.03215,
+          "percentile": 0.88856
+        },
+        "links": {
+          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-155112",
+          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-155112",
+          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-155112"
         }
       }
     ]
@@ -325,57 +321,30 @@ export const EXAMPLES: Record<string, unknown> = {
     ]
   },
   "GET /threat-actors/{id}/articles": {
-    "count": 3,
-    "next": "https://api.whatcyber.com/v1/threat-actors/G0010/articles?page_size=2&page=2",
+    "count": 1,
+    "next": null,
     "previous": null,
     "results": [
       {
-        "id": "7b39ee02-27d4-4d1e-af9f-df0118a269f2",
-        "title": "Microsoft Details ShadowWraith Windows Backdoor That Compiles and Runs C# in Memory",
-        "summary": "Attackers suspected of belonging to Russia's Turla espionage group are using a Windows backdoor called ShadowWraith that compiles and runs C# source code sent by its operators in memory on an infected machine, Microsoft said yesterday. Because the code arrives from the operators, the backdoor's…",
-        "url": "https://thehackernews.com/2026/12/microsoft-details-shadowwraith-windows.html",
-        "source": "The Hacker News",
-        "published_at": "2026-12-12T09:44:28.000Z",
+        "id": "861f8bbf-62c2-4f3d-9659-c0713ee4efc1",
+        "title": "Zones Data Breach – The Gentlemen Security Attack Explained (2026)",
+        "summary": "A data breach involving Zones was reported in December 2026. See incident details, impact on customers, and recommended security measures.",
+        "url": "https://www.upguard.com/news/zones-data-breach-2026-12-17",
+        "source": "UpGuard Blog (news)",
+        "published_at": "2026-12-18T01:00:41.000Z",
         "threat_level": "critical",
         "tags": [],
-        "targeted_industries": [
-          "Technology"
-        ],
+        "targeted_industries": [],
         "cves": [],
         "threat_actors": [
           {
-            "name": "Turla",
-            "attack_id": "G0010",
-            "whatcyber_url": "https://www.whatcyber.com/threat-actors/turla"
+            "name": "The Gentlemen",
+            "attack_id": "G1058",
+            "whatcyber_url": "https://www.whatcyber.com/threat-actors/the-gentlemen"
           }
         ],
         "links": {
-          "whatcyber": "https://www.whatcyber.com/article/7b39ee02-27d4-4d1e-af9f-df0118a269f2"
-        }
-      },
-      {
-        "id": "5ffc8e7b-a479-4d96-b6ba-8987ccd361e2",
-        "title": "ShadowWraith & FrostyMorph: Reverse engineering Secret Blizzard’s.NET arsenal",
-        "summary": "To support their objective of gaining long-term access to target systems for intelligence collection, Russian state actor Secret Blizzard extensively uses sophisticated custom.NET-based espionage frameworks that incorporate modular architectures, layered communications, and custom obfuscation to…",
-        "url": "https://www.microsoft.com/en-us/security/blog/2026/12/11/shadowwraith-frostymorph-reverse-engineering-secret-blizzards-net-arsenal/",
-        "source": "Microsoft Security Blog",
-        "published_at": "2026-12-11T17:00:00.000Z",
-        "threat_level": "medium",
-        "tags": [],
-        "targeted_industries": [
-          "Technology",
-          "Retail"
-        ],
-        "cves": [],
-        "threat_actors": [
-          {
-            "name": "Turla",
-            "attack_id": "G0010",
-            "whatcyber_url": "https://www.whatcyber.com/threat-actors/turla"
-          }
-        ],
-        "links": {
-          "whatcyber": "https://www.whatcyber.com/article/5ffc8e7b-a479-4d96-b6ba-8987ccd361e2"
+          "whatcyber": "https://www.whatcyber.com/article/861f8bbf-62c2-4f3d-9659-c0713ee4efc1"
         }
       }
     ]
@@ -463,66 +432,68 @@ export const EXAMPLES: Record<string, unknown> = {
     ]
   },
   "GET /news": {
-    "count": 1458,
+    "count": 1433,
     "next": "https://api.whatcyber.com/v1/news?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "id": "6c6237c1-5ce7-4039-8cd9-c564e96a911e",
-        "title": "Security Affairs newsletter Round 608 by Pierluigi Paganini – INTERNATIONAL EDITION",
-        "summary": "A new round of the weekly Security Affairs newsletter has arrived! Every week, the best security articles from Security Affairs are free in your email box. Enjoy a new round of the weekly SecurityAffairs newsletter, including international press. Anthropic warns that AI research automation risks…",
-        "url": "https://securityaffairs.com/205392/security/security-affairs-newsletter-round-608-by-pierluigi-paganini-international-edition.html",
-        "source": "Security Affairs",
-        "published_at": "2026-12-13T10:45:15.000Z",
-        "threat_level": "medium",
-        "tags": [],
-        "targeted_industries": [],
-        "cves": [],
-        "threat_actors": [],
-        "links": {
-          "whatcyber": "https://www.whatcyber.com/article/6c6237c1-5ce7-4039-8cd9-c564e96a911e"
-        }
-      },
-      {
-        "id": "e5eb891e-88ff-423d-9372-21fe1f12c452",
-        "title": "2026 in Review: The Year That Cybersecurity Went Autonomous",
-        "summary": "How AI-driven exploits, deepfake scams and agentic tools reshaped defense in the past year, from government networks to everyday targets.",
-        "url": "https://www.govtech.com/blogs/lohrmann-on-cybersecurity/2026-in-review-the-year-that-cybersecurity-went-autonomous",
-        "source": "Lohrmann on Cybersecurity",
-        "published_at": "2026-12-13T10:10:00.000Z",
+        "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
+        "title": "Senate approves FISA renewal, sending it to Trump",
+        "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+        "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
+        "source": "The Record",
+        "published_at": "2026-12-20T16:43:00.000Z",
         "threat_level": "medium",
         "tags": [],
         "targeted_industries": [
-          "Retail",
           "Technology",
           "Government"
         ],
         "cves": [],
         "threat_actors": [],
         "links": {
-          "whatcyber": "https://www.whatcyber.com/article/e5eb891e-88ff-423d-9372-21fe1f12c452"
+          "whatcyber": "https://www.whatcyber.com/article/c3b8468b-780e-4f24-baff-9c2d14007e93"
+        }
+      },
+      {
+        "id": "fb2bb9e1-6992-4721-8a4d-2256b53d062e",
+        "title": "Cyber czar nominee in jeopardy as lawmakers adjourn for the year",
+        "summary": "Kirsten Davies, the nominee to be the new National Cyber Director, wasn’t taken up by Congress — and it’s unclear whether she will be before Democrats retake the majority in January.",
+        "url": "https://therecord.media/cyber-czar-nominee-in-jeopardy-as-congress-adjourns",
+        "source": "The Record",
+        "published_at": "2026-12-20T16:22:00.000Z",
+        "threat_level": "medium",
+        "tags": [],
+        "targeted_industries": [],
+        "cves": [],
+        "threat_actors": [],
+        "links": {
+          "whatcyber": "https://www.whatcyber.com/article/fb2bb9e1-6992-4721-8a4d-2256b53d062e"
         }
       }
     ]
   },
   "GET /news/{id}": {
-    "id": "6c6237c1-5ce7-4039-8cd9-c564e96a911e",
-    "title": "Security Affairs newsletter Round 608 by Pierluigi Paganini – INTERNATIONAL EDITION",
-    "summary": "A new round of the weekly Security Affairs newsletter has arrived! Every week, the best security articles from Security Affairs are free in your email box. Enjoy a new round of the weekly SecurityAffairs newsletter, including international press. Anthropic warns that AI research automation risks…",
-    "url": "https://securityaffairs.com/205392/security/security-affairs-newsletter-round-608-by-pierluigi-paganini-international-edition.html",
-    "source": "Security Affairs",
-    "published_at": "2026-12-13T10:45:15.000Z",
+    "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
+    "title": "Senate approves FISA renewal, sending it to Trump",
+    "summary": "Lawmakers voted 73-25 to reauthorize Section 702 of the Foreign Intelligence Surveillance Act in a final flurry of legislating before Democrats retake control of Congress next month.",
+    "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
+    "source": "The Record",
+    "published_at": "2026-12-20T16:43:00.000Z",
     "threat_level": "medium",
     "tags": [],
-    "targeted_industries": [],
+    "targeted_industries": [
+      "Technology",
+      "Government"
+    ],
     "cves": [],
     "threat_actors": [],
     "links": {
-      "whatcyber": "https://www.whatcyber.com/article/6c6237c1-5ce7-4039-8cd9-c564e96a911e"
+      "whatcyber": "https://www.whatcyber.com/article/c3b8468b-780e-4f24-baff-9c2d14007e93"
     }
   },
   "GET /sources": {
-    "count": 70,
+    "count": 61,
     "next": "https://api.whatcyber.com/v1/sources?page_size=2&page=2",
     "previous": null,
     "results": [
@@ -532,15 +503,15 @@ export const EXAMPLES: Record<string, unknown> = {
         "feed_url": "https://blog.0patch.com/feeds/posts/default",
         "site_url": "https://blog.0patch.com",
         "article_count": 3,
-        "last_fetched_at": "2026-12-13T12:32:49.583Z"
+        "last_fetched_at": "2026-12-20T17:01:50.358Z"
       },
       {
         "name": "Ars Technica (Security)",
         "category": "news",
         "feed_url": "https://arstechnica.com/tag/security/feed/",
         "site_url": "https://arstechnica.com",
-        "article_count": 2,
-        "last_fetched_at": "2026-12-13T12:32:57.876Z"
+        "article_count": 1,
+        "last_fetched_at": "2026-12-20T17:01:49.391Z"
       }
     ]
   },
@@ -553,7 +524,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "name": "apache",
         "display_name": "Apache",
         "cve_count": 2147,
-        "kev_count": 48,
+        "kev_count": 50,
         "product_count": 302,
         "links": {
           "cves": "https://api.whatcyber.com/v1/vendors/apache/cves",
@@ -579,7 +550,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "name": "apache",
     "display_name": "Apache",
     "cve_count": 2147,
-    "kev_count": 48,
+    "kev_count": 50,
     "product_count": 302,
     "links": {
       "cves": "https://api.whatcyber.com/v1/vendors/apache/cves",
@@ -737,6 +708,124 @@ export const EXAMPLES: Record<string, unknown> = {
         "vendors": [
           "apache"
         ]
+      }
+    ]
+  },
+  "GET /weaknesses": {
+    "count": 39,
+    "next": "https://api.whatcyber.com/v1/weaknesses?search=authentication&page_size=2&page=2",
+    "previous": null,
+    "results": [
+      {
+        "id": "CWE-287",
+        "name": "Improper Authentication",
+        "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.",
+        "kind": "weakness",
+        "abstraction": "Class",
+        "status": "Draft",
+        "parents": [
+          "CWE-284"
+        ],
+        "cve_count": 3409,
+        "kev_count": 54,
+        "links": {
+          "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
+          "mitre": "https://cwe.mitre.org/data/definitions/287.html",
+          "whatcyber": "https://www.whatcyber.com/cwe/CWE-287"
+        }
+      },
+      {
+        "id": "CWE-288",
+        "name": "Authentication Bypass Using an Alternate Path or Channel",
+        "description": "The product requires authentication, but the product has an alternate path or channel that does not require authentication.",
+        "kind": "weakness",
+        "abstraction": "Base",
+        "status": "Incomplete",
+        "parents": [
+          "CWE-306"
+        ],
+        "cve_count": 738,
+        "kev_count": 22,
+        "links": {
+          "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-288/cves",
+          "mitre": "https://cwe.mitre.org/data/definitions/288.html",
+          "whatcyber": null
+        }
+      }
+    ]
+  },
+  "GET /weaknesses/{cwe_id}": {
+    "id": "CWE-287",
+    "name": "Improper Authentication",
+    "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.",
+    "kind": "weakness",
+    "abstraction": "Class",
+    "status": "Draft",
+    "parents": [
+      "CWE-284"
+    ],
+    "cve_count": 3409,
+    "kev_count": 54,
+    "links": {
+      "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
+      "mitre": "https://cwe.mitre.org/data/definitions/287.html",
+      "whatcyber": "https://www.whatcyber.com/cwe/CWE-287"
+    }
+  },
+  "GET /weaknesses/{cwe_id}/cves": {
+    "count": 3409,
+    "next": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves?page_size=2&page=2",
+    "previous": null,
+    "results": [
+      {
+        "cve_id": "CVE-2026-153053",
+        "title": null,
+        "description": "Improper authentication, authorization, and certificate validation in LXD allow a restricted client to bypass project isolation, obtain unrestricted access or cluster secrets, and access cross-project volumes via crafted requests or certificates.",
+        "published_at": "2026-12-18T16:18:13.087Z",
+        "modified_at": "2026-12-18T18:19:12.223Z",
+        "status": "Deferred",
+        "severity": "critical",
+        "cvss": {
+          "score": 9.9,
+          "version": "3.1",
+          "severity": "critical",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+          "source": "nvd"
+        },
+        "epss": {
+          "score": 0.00513,
+          "percentile": 0.45197
+        },
+        "is_kev": false,
+        "weaknesses": [
+          "CWE-287"
+        ],
+        "vendors": []
+      },
+      {
+        "cve_id": "CVE-2026-155626",
+        "title": null,
+        "description": "GoTrue through 1.0.1 contains an account pre-hijacking vulnerability in internalExternalProviderCallback that confirms unconfirmed accounts on external provider login without clearing the existing encrypted_password. Unauthenticated attackers can register a victim's email via POST /signup with their own password, then log in with grant_type=password after the victim signs in through OAuth or SAML to obtain the victim's tokens.",
+        "published_at": "2026-12-18T13:18:01.027Z",
+        "modified_at": "2026-12-18T16:22:28.447Z",
+        "status": "Awaiting Analysis",
+        "severity": "high",
+        "cvss": {
+          "score": 8.1,
+          "version": "3.1",
+          "severity": "high",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+          "source": "nvd"
+        },
+        "epss": {
+          "score": 0.00388,
+          "percentile": 0.34751
+        },
+        "is_kev": false,
+        "weaknesses": [
+          "CWE-287"
+        ],
+        "vendors": []
       }
     ]
   },
