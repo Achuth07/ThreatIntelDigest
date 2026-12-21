@@ -15,11 +15,18 @@ describe('checkFollow', () => {
 
   it('rejects anything else', () => {
     for (const [type, target] of [
-      ['vendor', 'apache'], ['actor', 'APT 29'], ['actor', '../x'], ['kev', 'some'], ['topic', 'Cooking'],
+      ['vendor', 'apache'], ['product', '0'], ['actor', 'APT 29'], ['actor', '../x'], ['kev', 'some'], ['topic', 'Cooking'],
       ['industry', 'Farming'], ['actor', ''], ['actor', 42], [undefined, 'apt29'],
     ] as const) {
       expect(checkFollow(type, target).ok).toBe(false);
     }
+  });
+
+  it('accepts vendor and product follows by catalog id or slugs', () => {
+    expect(checkFollow('product', '42')).toEqual({ ok: true, type: 'product', target: '42' });
+    expect(checkFollow('vendor', undefined, { vendor: 'Joomla' })).toEqual({ ok: true, type: 'vendor', vendor: 'joomla' });
+    expect(checkFollow('product', undefined, { vendor: 'joomla', product: 'joomla\\!' })).toEqual({ ok: true, type: 'product', vendor: 'joomla', product: 'joomla\\!' });
+    expect(checkFollow('product', undefined, { vendor: 'joomla' }).ok).toBe(false);
   });
 
   it('labels KEV options in words', () => {

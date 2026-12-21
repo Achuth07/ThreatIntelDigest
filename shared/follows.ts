@@ -1,12 +1,26 @@
-// What a user can follow (WHA-80), shared by the server and the client. Follows are stored in the
-// `subscriptions` table (migrations/023_subscriptions.sql). WHA-79 adds the `vendor` and `product`
-// types to the same table; the database already accepts them.
+// What a user can follow (WHA-80, WHA-79), shared by the server and the client. Follows are stored
+// in the `subscriptions` table (migrations/023_subscriptions.sql). Vendor and product follows store
+// the catalog id (vendors.id, products.id) as the target, because catalog slugs keep CPE escapes
+// such as `joomla\!` and can contain slashes.
 
-export const FOLLOW_TYPES = ['actor', 'kev', 'topic', 'industry'] as const;
+export const FOLLOW_TYPES = ['actor', 'kev', 'topic', 'industry', 'vendor', 'product'] as const;
 export type FollowType = (typeof FOLLOW_TYPES)[number];
+/** Follows of catalog technology: they match CVEs exactly, through the vendor and product catalog. */
+export const TECH_TYPES = ['vendor', 'product'] as const;
+export const isTech = (type: FollowType) => (TECH_TYPES as readonly string[]).includes(type);
 
-/** Most follows one user can have, across all types. */
-export const MAX_FOLLOWS = 100;
+/**
+ * Follow limits per plan (WHA-79). Everyone is on `free` until there are paid plans; extra
+ * technology follows can then be sold the way OpenCVE sells extra subscriptions.
+ */
+export const FOLLOW_PLANS = {
+  free: { total: 100, technology: 50 },
+} as const;
+export type FollowPlan = keyof typeof FOLLOW_PLANS;
+export const DEFAULT_PLAN: FollowPlan = 'free';
+
+/** Most follows one user on the default plan can have, across all types. */
+export const MAX_FOLLOWS = FOLLOW_PLANS[DEFAULT_PLAN].total;
 
 /** The KEV catalog as a whole, or only entries CISA marks as used in ransomware campaigns. */
 export const KEV_FOLLOWS = {
@@ -45,12 +59,29 @@ export interface Follow {
   id: string;
   type: FollowType;
   target: string;
-  /** What to show: the actor's name, the KEV option, or the topic or industry itself. */
+  /** What to show: the actor's name, the KEV option, the topic or industry, or the vendor or product. */
   label: string;
+  /** Catalog slugs, for vendor and product follows, so pages can find their follow and link to it. */
+  vendor?: string;
+  product?: string;
   createdAt: string;
 }
 
-export type FollowCheck = { ok: true; type: FollowType; target: string } | { ok: false; message: string };
+/** A follow request. Vendor and product follows give either the catalog id as target, or the slugs. */
+export interface FollowRequest {
+  type?: unknown;
+  target?: unknown;
+  vendor?: unknown;
+  product?: unknown;
+}
+
+export type FollowCheck =
+  | { ok: true; type: FollowType; target: string }
+  | { ok: true; type: 'vendor' | 'product'; target?: string; vendor?: string; product?: string }
+  | { ok: false; message: string };
+
+const CATALOG_ID = /^[1-9][0-9]{0,9}$/;
+const catalogSlug = (value: unknown) => (typeof value === 'string' && value.trim() && value.length <= 200 ? value.trim() : null);
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -58,9 +89,18 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * Checks and normalises a follow request. Actor slugs are checked against the database
  * separately; everything else must be one of the fixed options above.
  */
-export function checkFollow(type: unknown, target: unknown): FollowCheck {
+export function checkFollow(type: unknown, target: unknown, slugs: { vendor?: unknown; product?: unknown } = {}): FollowCheck {
   if (typeof type !== 'string' || !(FOLLOW_TYPES as readonly string[]).includes(type)) {
     return { ok: false, message: `type must be one of: ${FOLLOW_TYPES.join(', ')}.` };
+  }
+  if (type === 'vendor' || type === 'product') {
+    if (typeof target === 'string' && CATALOG_ID.test(target.trim())) return { ok: true, type, target: target.trim() };
+    if (typeof target === 'number' && CATALOG_ID.test(String(target))) return { ok: true, type, target: String(target) };
+    const vendor = catalogSlug(slugs.vendor);
+    const product = catalogSlug(slugs.product);
+    if (type === 'vendor' && vendor) return { ok: true, type, vendor: vendor.toLowerCase() };
+    if (type === 'product' && vendor && product) return { ok: true, type, vendor: vendor.toLowerCase(), product: product.toLowerCase() };
+    return { ok: false, message: type === 'vendor' ? 'Give the vendor id as target, or its slug as vendor.' : 'Give the product id as target, or vendor and product slugs.' };
   }
   if (typeof target !== 'string' || !target.trim()) return { ok: false, message: 'target is required.' };
   const value = target.trim();
@@ -77,6 +117,8 @@ export function checkFollow(type: unknown, target: unknown): FollowCheck {
       const industry = FOLLOW_INDUSTRIES.find((name) => name.toLowerCase() === value.toLowerCase());
       return industry ? { ok: true, type: 'industry', target: industry } : { ok: false, message: 'target must be one of the listed industries.' };
     }
+    default:
+      return { ok: false, message: 'Unknown follow type.' };
   }
 }
 

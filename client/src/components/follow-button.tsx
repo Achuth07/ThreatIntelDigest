@@ -10,22 +10,27 @@ import type { FollowType } from '@shared/follows';
 
 interface Props {
   type: FollowType;
-  target: string;
+  /** The follow target. Vendor and product buttons give the catalog slugs instead. */
+  target?: string;
+  vendor?: string;
+  product?: string;
   /** Shown in the button and the confirmation, e.g. "APT29" or "ransomware-linked KEV entries". */
   name: string;
   /** Button text when not followed. Defaults to "Follow". */
   label?: string;
   className?: string;
+  /** A smaller button, for lists such as a CVE's affected products. */
+  compact?: boolean;
 }
 
-export function FollowButton({ type, target, name, label = 'Follow', className }: Props) {
+export function FollowButton({ type, target, vendor, product, name, label = 'Follow', className, compact }: Props) {
   const { signedIn, follows, isLoading } = useFollows();
   const { follow, unfollow, errorMessage } = useFollowMutations();
   const { toast } = useToast();
 
   if (!signedIn) {
     return (
-      <Button asChild variant="outline" size="sm" className={className}>
+      <Button asChild variant="outline" size="sm" className={`${compact ? 'h-7 px-2 text-xs' : ''} ${className ?? ''}`}>
         <Link href="/login" aria-label={`Sign in to follow ${name}`}>
           <Bell className="mr-2 h-4 w-4" />
           {label}
@@ -34,7 +39,7 @@ export function FollowButton({ type, target, name, label = 'Follow', className }
     );
   }
 
-  const existing = findFollow(follows, type, target);
+  const existing = findFollow(follows, type, target, { vendor, product });
   const busy = isLoading || follow.isPending || unfollow.isPending;
 
   const toggle = async () => {
@@ -43,7 +48,7 @@ export function FollowButton({ type, target, name, label = 'Follow', className }
         await unfollow.mutateAsync(existing.id);
         toast({ title: `Unfollowed ${name}` });
       } else {
-        await follow.mutateAsync({ type, target });
+        await follow.mutateAsync({ type, target, vendor, product });
         toast({ title: `Following ${name}`, description: 'New matches show on your Watchlist page.' });
       }
     } catch (error) {
@@ -58,7 +63,8 @@ export function FollowButton({ type, target, name, label = 'Follow', className }
       onClick={toggle}
       disabled={busy}
       aria-pressed={!!existing}
-      className={className}
+      aria-label={existing ? `Following ${name}` : `Follow ${name}`}
+      className={`${compact ? 'h-7 px-2 text-xs' : ''} ${className ?? ''}`}
     >
       {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : existing ? <Check className="mr-2 h-4 w-4" /> : <Bell className="mr-2 h-4 w-4" />}
       {existing ? 'Following' : label}

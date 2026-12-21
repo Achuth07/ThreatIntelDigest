@@ -276,6 +276,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
+  app.get(['/api/follows/search', '/api/follows/keyword-matches'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  app.post('/api/follows/convert', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/follows/convert');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   app.delete('/api/follows/:id', async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, `/api/follows/${req.params.id}`);
     await consolidatedApiHandler(mockReq as any, mockRes as any);
