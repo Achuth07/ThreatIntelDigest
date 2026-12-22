@@ -29,6 +29,7 @@ import { SEO } from '@/components/seo';
 
 import { ArticleViewer } from '@/components/article-viewer';
 import { FOLLOWS_KEY, useFollows } from '@/lib/follows';
+import { withProject } from '@/lib/projects';
 
 interface WatchlistItem {
     id: string;
@@ -57,24 +58,26 @@ export default function WatchlistPage() {
     });
 
     // Followed actors, KEV, topics and industries (WHA-80) feed the same matches as keywords.
-    const { follows } = useFollows();
+    // Each project (WHA-83) has its own follows and feed; keywords are the user's own and show in every project.
+    const { follows, projectId, project } = useFollows();
     const hasSomething = (watchlistItems?.length ?? 0) > 0 || follows.length > 0;
 
     const { data: feed, isLoading: isLoadingFeed } = useQuery<WatchlistFeed>({
-        queryKey: ["/api/watchlist/feed"],
-        enabled: !!watchlistItems && hasSomething,
+        queryKey: ["/api/watchlist/feed", projectId],
+        queryFn: async () => (await apiRequest("GET", withProject("/api/watchlist/feed", projectId))).json(),
+        enabled: !!watchlistItems && hasSomething && !!projectId,
     });
 
     // Keywords that name a catalog vendor (WHA-79): offer to follow the vendor instead, which matches
     // CVEs exactly rather than by text.
     const { data: keywordMatches } = useQuery<{ matches: { keywordId: string; keyword: string; label: string }[] }>({
-        queryKey: ["/api/follows/keyword-matches"],
-        queryFn: async () => (await apiRequest("GET", "/api/follows/keyword-matches")).json(),
-        enabled: (watchlistItems?.length ?? 0) > 0,
+        queryKey: ["/api/follows/keyword-matches", projectId],
+        queryFn: async () => (await apiRequest("GET", withProject("/api/follows/keyword-matches", projectId))).json(),
+        enabled: (watchlistItems?.length ?? 0) > 0 && !!projectId,
     });
 
     const convertMutation = useMutation({
-        mutationFn: async (keywordId: string) => (await apiRequest("POST", "/api/follows/convert", { keywordId })).json(),
+        mutationFn: async (keywordId: string) => (await apiRequest("POST", "/api/follows/convert", { keywordId, project: projectId })).json(),
         onSuccess: (_data, keywordId) => {
             const match = keywordMatches?.matches.find((m) => m.keywordId === keywordId);
             queryClient.invalidateQueries({ queryKey: ["/api/watchlist"] });
@@ -257,12 +260,17 @@ export default function WatchlistPage() {
 
                                     <div className="space-y-2 border-t border-slate-800 pt-4">
                                         <div className="flex items-center justify-between">
-                                            <h2 className="text-sm font-medium text-slate-200">Following</h2>
-                                            <Link href="/settings?tab=following" className="text-xs text-whatcyber-teal hover:underline">Manage</Link>
+                                            <h2 className="text-sm font-medium text-slate-200">
+                                                Following{project && !project.isDefault ? <span className="text-slate-400"> in {project.name}</span> : null}
+                                            </h2>
+                                            <span className="flex gap-3">
+                                                <Link href="/projects" className="text-xs text-whatcyber-teal hover:underline">Projects</Link>
+                                                <Link href="/settings?tab=following" className="text-xs text-whatcyber-teal hover:underline">Manage</Link>
+                                            </span>
                                         </div>
                                         {follows.length === 0 ? (
                                             <p className="text-sm text-muted-foreground">
-                                                Follow threat actors, KEV updates, topics or industries from their pages or in Settings.
+                                                Follow vendors, products, threat actors, KEV updates, topics or industries from their pages or in Settings.
                                             </p>
                                         ) : (
                                             <div className="flex flex-wrap gap-2">

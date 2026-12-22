@@ -139,7 +139,7 @@
       "destination": "/robots.txt"
     },
     {
-      "source": "/:route(dashboard|threatfeed|watchlist|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|ransomware-groups|feeds|cve|cisa-kev|vendors|cwe|docs|glossary|guides)",
+      "source": "/:route(dashboard|threatfeed|watchlist|projects|login|register|onboarding|forgot-password|reset-password|set-password|settings|admin|about|sources|contact|privacy|terms|report-bugs|blog|threat-actors|ransomware-groups|feeds|cve|cisa-kev|vendors|cwe|docs|glossary|guides)",
       "destination": "/api/page"
     },
     {
@@ -261,7 +261,7 @@
       ]
     },
     {
-      "source": "/(login|register|forgot-password|reset-password|set-password|onboarding|settings|watchlist|report-bugs)",
+      "source": "/(login|register|forgot-password|reset-password|set-password|onboarding|settings|watchlist|projects|report-bugs)",
       "headers": [
         {
           "key": "X-Robots-Tag",

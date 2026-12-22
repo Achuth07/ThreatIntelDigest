@@ -36,6 +36,8 @@ export function setNotificationIoForTests(io: { transport?: Transport; email?: E
 export interface ChannelRow {
   id: string;
   user_id: number;
+  /** The project whose alerts the channel receives (WHA-83). */
+  project_id: string;
   type: ChannelType;
   name: string;
   config_encrypted: string;
@@ -58,6 +60,7 @@ const iso = (value: Date | string | null) => (value ? new Date(value).toISOStrin
 export function serializeChannel(row: ChannelRow) {
   return {
     id: row.id,
+    project_id: row.project_id,
     type: row.type,
     name: row.name,
     target: row.target_hint,
@@ -95,11 +98,15 @@ export function serializeDelivery(row: any) {
 
 export class ChannelLimitError extends Error {}
 
-const CHANNEL_COLUMNS = sql`id, user_id, type, name, config_encrypted, target_hint, header_names, enabled, confirmed_at, confirm_expires_at,
+const CHANNEL_COLUMNS = sql`id, user_id, project_id, type, name, config_encrypted, target_hint, header_names, enabled, confirmed_at, confirm_expires_at,
   last_status, last_status_at, last_error, consecutive_failures, disabled_reason, created_at`;
 
-export async function listChannels(db: Executor, userId: number): Promise<ChannelRow[]> {
-  const { rows } = await db.execute(sql`SELECT ${CHANNEL_COLUMNS} FROM notification_channels WHERE user_id = ${userId} ORDER BY created_at`);
+/** The user's channels, or only those of one project. */
+export async function listChannels(db: Executor, userId: number, projectId?: string): Promise<ChannelRow[]> {
+  const { rows } = await db.execute(sql`
+    SELECT ${CHANNEL_COLUMNS} FROM notification_channels
+    WHERE user_id = ${userId} ${projectId ? sql`AND project_id = ${projectId}::uuid` : sql``}
+    ORDER BY created_at`);
   return rows;
 }
 
@@ -109,7 +116,8 @@ export async function getChannel(db: Executor, userId: number, id: string): Prom
   return rows[0] ?? null;
 }
 
-export interface NewChannelInput { type: ChannelType; name: string; url?: unknown; email?: unknown; headers?: unknown }
+/** projectId: one of the user's projects, already checked by the caller (server/projects.ts). */
+export interface NewChannelInput { projectId: string; type: ChannelType; name: string; url?: unknown; email?: unknown; headers?: unknown }
 export interface Account { id: number; email: string; google: boolean }
 
 // Creates a channel. Webhook channels return their signing secret once; email channels to an
@@ -147,9 +155,9 @@ export async function createChannel(db: Executor, account: Account, input: NewCh
   const confirm = confirmed ? null : newConfirmToken();
   const headerNames = input.type === 'webhook' ? Object.keys((config as WebhookConfig).headers) : [];
   const { rows } = await db.execute(sql`
-    INSERT INTO notification_channels (id, user_id, type, name, config_encrypted, target_hint, header_names, enabled,
+    INSERT INTO notification_channels (id, user_id, project_id, type, name, config_encrypted, target_hint, header_names, enabled,
       confirmed_at, confirm_token_hash, confirm_expires_at)
-    VALUES (${id}::uuid, ${account.id}, ${input.type}, ${name}, ${encryptConfig(id, config)}, ${targetHint(input.type, config)},
+    VALUES (${id}::uuid, ${account.id}, ${input.projectId}::uuid, ${input.type}, ${name}, ${encryptConfig(id, config)}, ${targetHint(input.type, config)},
       ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(headerNames)}::jsonb)),
       ${confirmed}, ${confirmed ? sql`now()` : sql`NULL`}, ${confirm?.hash ?? null},
       ${confirm ? sql`now() + make_interval(hours => ${CONFIRM_TTL_HOURS})` : sql`NULL`})
