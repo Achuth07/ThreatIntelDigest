@@ -17,6 +17,8 @@ import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/s
 import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
+import { alertsAvailable } from '../server/notifications/alert-settings.js';
+import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -3284,6 +3286,17 @@ async function handleUserPreferencesEndpoints(req: VercelRequest, res: VercelRes
 
       // Check if preferences exist
       const existing = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+
+      // The Watchlist Alerts switch has an email channel behind it (WHA-82). Set that up first, so
+      // the switch is never saved as on when nothing could be sent.
+      if (typeof emailWatchlistAlerts === 'boolean' && await alertsAvailable(getSharedDb() as any, userId)) {
+        try {
+          await syncAccountEmail(getSharedDb() as any, userId, emailWatchlistAlerts, process.env.PUBLIC_SITE_URL ?? 'https://www.whatcyber.com');
+        } catch (error) {
+          console.error('Could not set up email alerts:', error);
+          return res.status(503).json({ message: error instanceof ChannelLimitError ? error.message : 'Email alerts could not be set up. Nothing was saved; please try again later.' });
+        }
+      }
 
       if (existing.length === 0) {
         // Create new preferences
