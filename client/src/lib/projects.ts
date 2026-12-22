@@ -88,7 +88,10 @@ export function useProjectMutations() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => { await apiRequest('DELETE', `/api/projects/${id}`); },
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      // Drop the deleted project's own queries first, so the refresh below does not refetch them (404).
+      queryClient.removeQueries({ queryKey: ['/api/projects', id] });
+      queryClient.removeQueries({ queryKey: ['/api/follows', id] });
       refresh();
       queryClient.invalidateQueries({ queryKey: ['/api/follows'] });
       queryClient.invalidateQueries({ queryKey: ['/api/watchlist/feed'] });
