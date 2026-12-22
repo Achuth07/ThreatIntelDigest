@@ -140,6 +140,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
+  // Everything on the dashboard (WHA-114)
+  app.get('/api/stats/overview', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/stats/overview');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   // Top 25 CWEs Stats
   app.get('/api/stats/top-cwes', async (req, res) => {
     try {
