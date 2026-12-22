@@ -36,3 +36,26 @@ jobs:
           echo "Feed fetch failed with status ${HTTP_STATUS}"
           exit 1
         fi
+
+    # Alerts for the new stories, and for KEV entries added overnight (WHA-82).
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    # New rows are left for two minutes in case a sync is still writing.
+    - name: Send alerts
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        NOTIFICATION_ENCRYPTION_KEY: ${{ secrets.NOTIFICATION_ENCRYPTION_KEY }}
+        RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      run: |
+        sleep 120
+        npx tsx scripts/run_alerts.ts

@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getAuthenticatedUser } from '@/lib/auth';
 
 // Alert channels in Settings (WHA-81), backed by /api/v1/account/channels. Admin-only while the
-// v1 API is, and until the alert engine (WHA-82) sends real alerts. Webhook URLs and header values
+// v1 API is. The alert engine (WHA-82) sends to every channel that is on. Webhook URLs and header values
 // are never sent back by the server; a webhook's signing secret is shown once, like an API key.
 
 type ChannelType = 'email' | 'slack' | 'teams' | 'discord' | 'webhook';

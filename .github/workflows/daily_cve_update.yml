@@ -83,12 +83,16 @@ jobs:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: npx tsx scripts/refresh_catalog_counts.ts
 
-    # Retries alert deliveries that failed for a temporary reason (WHA-81).
-    - name: Retry failed alert deliveries
-      if: ${{ !cancelled() }}
+    # Alerts for what changed since the last run, and retries of failed deliveries (WHA-82, WHA-81).
+    # Not after a history backfill, which would alert about old changes.
+    - name: Send alerts
+      if: ${{ !cancelled() && github.event.inputs.history_only != 'true' }}
       continue-on-error: true
       env:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
         NOTIFICATION_ENCRYPTION_KEY: ${{ secrets.NOTIFICATION_ENCRYPTION_KEY }}
         RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      run: npx tsx scripts/process_notification_retries.ts
+      # New rows are left for two minutes in case a sync is still writing.
+      run: |
+        sleep 120
+        npx tsx scripts/run_alerts.ts
