@@ -14,12 +14,15 @@ const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'
 
 // Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
 // npm run test:schema has picked them up; remove them from this list then.
-const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql']
+const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql', '026_alert_engine.sql']
   .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
 
 export async function createTestDb() {
   const pg = new PGlite();
   await pg.exec(SCHEMA_SQL);
+  // Site tables that the API's schema dump leaves out, used by alerts (WHA-82).
+  await pg.exec(`CREATE TABLE watchlist_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE, keyword text NOT NULL, created_at timestamp DEFAULT now());
+    CREATE TABLE user_preferences (id serial PRIMARY KEY, user_id integer NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, email_watchlist_alerts boolean DEFAULT false);`);
   for (const migration of PENDING_MIGRATIONS) await pg.exec(migration);
   await pg.exec(SEED_SQL);
   // Fills pg_class.reltuples, which the unfiltered list count reads.
@@ -35,7 +38,7 @@ export function useTestDb() {
   const handle = {} as Awaited<ReturnType<typeof createTestDb>>;
   beforeAll(async () => { Object.assign(handle, await createTestDb()); });
   beforeEach(async () => {
-    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions');
+    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions, alert_state, alert_sent, alert_settings, watchlist_items, user_preferences');
     r2.reset();
   });
   afterAll(async () => {

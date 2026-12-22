@@ -58,12 +58,16 @@ export function notificationEmail(to: string, message: NotificationMessage, unsu
   const fields = message.fields?.length
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px">${message.fields.map(f => `<tr><td style="padding:2px 12px 2px 0;color:#94a3b8">${escape(f.name)}</td><td style="padding:2px 0">${escape(f.value)}</td></tr>`).join('')}</table>`
     : '';
+  const items = message.items?.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px;line-height:1.45">${message.items.map(i => `<tr><td style="padding:10px 0;border-top:1px solid #1e293b"><a href="${escape(i.url)}" style="color:#22d3ee;text-decoration:none;font-weight:600">${escape(i.title)}</a>${i.detail ? `<br><span style="color:#94a3b8">${escape(i.detail)}</span>` : ''}</td></tr>`).join('')}</table>`
+    : '';
   const html = layout(message.title,
     `<h1 style="margin:0 0 12px;font-size:20px;color:#f1f5f9">${escape(message.title)}</h1>
-<p style="margin:0;font-size:15px;line-height:1.5">${escape(message.text)}</p>${fields}
+<p style="margin:0;font-size:15px;line-height:1.5">${escape(message.text)}</p>${fields}${items}
 ${message.url ? `<p style="margin:20px 0 0">${button(message.url, 'Open in WhatCyber')}</p>` : ''}`,
     `You get this because the email channel "${escape(channelName)}" is turned on in your WhatCyber settings. <a href="${escape(unsubscribeUrl)}" style="color:#94a3b8">Unsubscribe from this channel</a>.`);
-  const text = [message.title, '', message.text, ...(message.fields ?? []).map(f => `${f.name}: ${f.value}`), ...(message.url ? ['', message.url] : []),
+  const text = [message.title, '', message.text, ...(message.fields ?? []).map(f => `${f.name}: ${f.value}`), ...(message.items ?? []).map(i => `\n- ${i.title}${i.detail ? `\n  ${i.detail}` : ''}\n  ${i.url}`),
+    ...(message.url ? ['', message.url] : []),
     '', `Unsubscribe from this channel: ${unsubscribeUrl}`].join('\n');
   return {
     to,

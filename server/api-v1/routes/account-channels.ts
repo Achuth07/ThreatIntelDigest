@@ -6,6 +6,8 @@ import { hit, rateLimitHeaders, type Limit } from '../rate-limit.js';
 import type { ApiEnv } from '../app.js';
 import { CHANNEL_TYPES, ChannelValidationError, MAX_CHANNELS, testMessage, type ChannelType } from '../../notifications/channels.js';
 import { encryptionConfigured, verifyUnsubscribeToken } from '../../notifications/crypto.js';
+import { checkAlertSettings } from '../../../shared/alerts.js';
+import { getAlertSettings, saveAlertSettings } from '../../notifications/alert-settings.js';
 import {
   ChannelLimitError, ChannelStateError, confirmByToken, createChannel, deleteChannel, deliver, getChannel, listChannels, listDeliveries,
   resendConfirmation, rotateSigningSecret, serializeChannel, unsubscribeChannel, updateChannel,
@@ -67,6 +69,21 @@ export function registerAccountChannelRoutes(v1: Hono<ApiEnv>) {
     c.header('Cache-Control', 'no-store');
     const rows = await listChannels(getDb(), c.get('admin').userId);
     return c.json({ channels: rows.map(serializeChannel), max_channels: MAX_CHANNELS, types: CHANNEL_TYPES });
+  });
+
+  // Which CVE changes in followed technology are worth an alert (WHA-82).
+  v1.get('/account/alert-settings', async c => {
+    const denied = requireSession(c); if (denied) return denied;
+    c.header('Cache-Control', 'no-store');
+    return c.json({ settings: await getAlertSettings(getDb(), c.get('admin').userId) });
+  });
+
+  v1.put('/account/alert-settings', async c => {
+    const denied = requireSession(c); if (denied) return denied;
+    const checked = checkAlertSettings(await body(c));
+    if (!checked.ok) return invalid(c, checked.field, checked.message);
+    await saveAlertSettings(getDb(), c.get('admin').userId, checked.settings);
+    return c.json({ settings: checked.settings });
   });
 
   v1.get('/account/channels/deliveries', async c => {
