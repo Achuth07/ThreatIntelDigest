@@ -58,7 +58,7 @@ export function TechnologyPicker() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-medium text-slate-300"><Server className="h-4 w-4" /> Vendors and products</h3>
-        {maxTechnology && <span className="text-xs text-slate-500">{technology.length} of {maxTechnology}</span>}
+        {maxTechnology && <span className="text-xs text-slate-500">{technology.length} here · up to {maxTechnology} across projects</span>}
       </div>
       <p className="text-xs text-slate-500">
         Matches CVEs by the products NVD lists as affected, so you only see CVEs for what you run.

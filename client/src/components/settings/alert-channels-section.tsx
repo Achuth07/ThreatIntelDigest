@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { useCurrentProject, withProject } from '@/lib/projects';
 
 // Alert channels in Settings (WHA-81), backed by /api/v1/account/channels. Admin-only while the
 // v1 API is. The alert engine (WHA-82) sends to every channel that is on. Webhook URLs and header values
@@ -73,6 +74,8 @@ async function callChannels<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path
 
 export function AlertChannelsSection({ isAdmin }: { isAdmin: boolean }) {
   const { toast } = useToast();
+  // Channels belong to the selected project (WHA-83), and receive that project's alerts.
+  const { id: projectId, project } = useCurrentProject();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [maxChannels, setMaxChannels] = useState(10);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -103,7 +106,7 @@ export function AlertChannelsSection({ isAdmin }: { isAdmin: boolean }) {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await callChannels<{ channels: Channel[]; max_channels: number }>('GET');
+      const data = await callChannels<{ channels: Channel[]; max_channels: number }>('GET', withProject('', projectId));
       setChannels(data?.channels ?? []);
       setMaxChannels(data?.max_channels ?? 10);
       await loadDeliveries();
@@ -112,9 +115,9 @@ export function AlertChannelsSection({ isAdmin }: { isAdmin: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, [loadDeliveries]);
+  }, [loadDeliveries, projectId]);
 
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
+  useEffect(() => { if (isAdmin && projectId) load(); }, [isAdmin, projectId, load]);
 
   const replace = (channel: Channel) => setChannels(current => current.map(c => (c.id === channel.id ? channel : c)));
 
@@ -126,7 +129,7 @@ export function AlertChannelsSection({ isAdmin }: { isAdmin: boolean }) {
     setAdding(true);
     setAddError('');
     try {
-      const body: Record<string, unknown> = { type, name: name.trim() };
+      const body: Record<string, unknown> = { type, name: name.trim(), project: projectId };
       if (type === 'email') body.email = target.trim();
       else body.url = target.trim();
       if (type === 'webhook') body.headers = headers.filter(h => h.name.trim() || h.value);
@@ -228,9 +231,12 @@ export function AlertChannelsSection({ isAdmin }: { isAdmin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-medium text-slate-300">Alert channels</h4>
-          <p className="mt-1 text-xs text-slate-500">Where alerts for what you follow are sent. {channels.length} of {maxChannels} channels.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Where alerts for what {project && !project.isDefault ? <>the <span className="text-slate-300">{project.name}</span> project follows</> : 'you follow'} are sent.
+            {' '}Up to {maxChannels} channels across your projects.
+          </p>
         </div>
-        <Button variant="outline" className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10" onClick={openAdd} disabled={loading || channels.length >= maxChannels}>
+        <Button variant="outline" className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10" onClick={openAdd} disabled={loading || !projectId}>
           <Plus className="mr-2 h-4 w-4" />
           Add channel
         </Button>

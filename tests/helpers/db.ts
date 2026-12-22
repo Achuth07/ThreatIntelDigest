@@ -14,7 +14,7 @@ const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'
 
 // Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
 // npm run test:schema has picked them up; remove them from this list then.
-const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql', '026_alert_engine.sql']
+const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql', '024_projects.sql', '025_projects_finalize.sql', '026_alert_engine.sql']
   .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
 
 export async function createTestDb() {
@@ -38,7 +38,7 @@ export function useTestDb() {
   const handle = {} as Awaited<ReturnType<typeof createTestDb>>;
   beforeAll(async () => { Object.assign(handle, await createTestDb()); });
   beforeEach(async () => {
-    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions, alert_state, alert_sent, alert_settings, watchlist_items, user_preferences');
+    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions, projects, alert_state, alert_sent, alert_settings, watchlist_items, user_preferences');
     r2.reset();
   });
   afterAll(async () => {

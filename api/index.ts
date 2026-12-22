@@ -19,6 +19,7 @@ import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywo
 import { FOLLOW_PLANS } from '../shared/follows.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
+import { ProjectError, createProject, deleteProject, listProjects, projectOverview, resolveProject, updateProject } from '../server/projects.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -180,6 +181,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Follows: threat actors, KEV, topics and industries (WHA-80)
     if (pathname === '/api/follows' || pathname.startsWith('/api/follows/')) {
       return handleFollowEndpoints(req, res, pathname);
+    }
+
+    // Projects that group follows and channels (WHA-83)
+    if (pathname === '/api/projects' || pathname.startsWith('/api/projects/')) {
+      return handleProjectEndpoints(req, res, pathname);
     }
 
     // Stats endpoints
@@ -5772,7 +5778,8 @@ async function handleWhatCyberRssEndpoint(req: VercelRequest, res: VercelRespons
 
 
 // Follows (WHA-80): GET /api/follows lists them, POST adds one ({ type, target }),
-// DELETE /api/follows/:id removes one. Signed-in users only.
+// DELETE /api/follows/:id removes one. Signed-in users only. Each call works on one project
+// (WHA-83): `project` in the query string or the POST body, or the user's default project.
 async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
@@ -5783,9 +5790,12 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
   const id = pathname.replace(/^\/api\/follows\/?/, '').replace(/\/$/, '');
 
   try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    // Search does not depend on a project; everything else does.
+    const project = id === 'search' ? null : await resolveProject(db, userId, body.project ?? req.query.project);
     if (!id && req.method === 'GET') {
       const plan = FOLLOW_PLANS[planFor(userId)];
-      return res.status(200).json({ follows: await listFollows(db, userId), max: plan.total, maxTechnology: plan.technology });
+      return res.status(200).json({ project, follows: await listFollows(db, userId, project!.id), max: plan.total, maxTechnology: plan.technology });
     }
     // Vendor and product picker (WHA-79).
     if (id === 'search' && req.method === 'GET') {
@@ -5793,15 +5803,13 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
     }
     // Watchlist keywords that name a vendor, and turning one into a vendor follow (WHA-79).
     if (id === 'keyword-matches' && req.method === 'GET') {
-      return res.status(200).json({ matches: await keywordVendorMatches(db, userId) });
+      return res.status(200).json({ matches: await keywordVendorMatches(db, userId, project!.id) });
     }
     if (id === 'convert' && req.method === 'POST') {
-      const body = req.body && typeof req.body === 'object' ? req.body : {};
-      return res.status(201).json({ follow: await convertKeyword(db, userId, body.keywordId) });
+      return res.status(201).json({ follow: await convertKeyword(db, userId, project!.id, body.keywordId) });
     }
     if (!id && req.method === 'POST') {
-      const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const { follow, created } = await addFollow(db, userId, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
+      const { follow, created } = await addFollow(db, userId, project!.id, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
       return res.status(created ? 201 : 200).json({ follow });
     }
     if (id && req.method === 'DELETE') {
@@ -5811,9 +5819,41 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
     }
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (error) {
-    if (error instanceof FollowError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof FollowError || error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
     console.error('Error handling follows:', error);
     return res.status(500).json({ error: 'Could not update your follows. Please try again.' });
+  }
+}
+
+// Projects (WHA-83): GET /api/projects lists them, POST creates one ({ name, description }),
+// PATCH /api/projects/:id renames, describes or pauses one, DELETE /api/projects/:id deletes one
+// with its follows and channels, GET /api/projects/:id/overview counts. Signed-in users only.
+async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ error: 'Sign in to use projects.' });
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const [id, sub] = pathname.replace(/^\/api\/projects\/?/, '').replace(/\/$/, '').split('/');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  try {
+    if (!id && req.method === 'GET') {
+      return res.status(200).json({ projects: await listProjects(db, userId), max: FOLLOW_PLANS[planFor(userId)].projects });
+    }
+    if (!id && req.method === 'POST') return res.status(201).json({ project: await createProject(db, userId, body) });
+    if (id && sub === 'overview' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      return res.status(200).json({ project, overview: await projectOverview(db, userId, project) });
+    }
+    if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
+    if (id && !sub && req.method === 'DELETE') {
+      await deleteProject(db, userId, id);
+      return res.status(204).end();
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message, field: error.field });
+    console.error('Error handling projects:', error);
+    return res.status(500).json({ error: 'Could not update your projects. Please try again.' });
   }
 }
 
@@ -5832,7 +5872,15 @@ async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse,
       const keywords = items.map(item => item.keyword);
 
       const db = getSharedDb() as any;
-      const follows = await listFollows(db, userId);
+      // The feed of one project (WHA-83); keywords are the user's own and show in every project.
+      let project;
+      try {
+        project = await resolveProject(db, userId, req.query.project);
+      } catch (error) {
+        if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
+        throw error;
+      }
+      const follows = await listFollows(db, userId, project.id);
       const [articles, cves, kevs, followed] = await Promise.all([
         storage.getArticlesByKeywords(keywords),
         storage.getCVEsByKeywords(keywords),

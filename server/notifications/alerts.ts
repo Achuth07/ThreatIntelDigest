@@ -252,8 +252,10 @@ export async function queueAlerts(database: Database, siteUrl: string): Promise<
     await db.execute(sql`UPDATE alert_state SET watermark = ${window.until}::timestamptz, updated_at = now() WHERE id = 1`);
     if (!state.watermark) return { ...run, initialised: true };
 
+    // Each channel gets the alerts of its own project (WHA-83). Paused projects get none.
     const { rows: channels } = await db.execute(sql`
-      SELECT id, user_id FROM notification_channels WHERE enabled AND confirmed_at IS NOT NULL ORDER BY user_id, created_at`);
+      SELECT c.id, c.user_id, c.project_id FROM notification_channels c JOIN projects p ON p.id = c.project_id
+      WHERE c.enabled AND c.confirmed_at IS NOT NULL AND p.active ORDER BY c.user_id, c.created_at`);
     if (!channels.length) return run;
 
     const userIds: number[] = [...new Set(channels.map(c => c.user_id as number))];
@@ -264,19 +266,24 @@ export async function queueAlerts(database: Database, siteUrl: string): Promise<
       SELECT id, user_id, keyword, extract(epoch FROM created_at AT TIME ZONE 'UTC') * 1000 AS at FROM watchlist_items WHERE user_id IN (${list(userIds)})`);
 
     for (const userId of userIds) {
-      const follows = await listFollows(db, userId);
+      // Keywords are the user's own and count in every project; follows belong to one project.
       const mine = keywords.filter(k => k.user_id === userId).map(k => ({ id: k.id, keyword: k.keyword, createdAt: Number(k.at ?? 0) }));
-      if (!follows.length && !mine.length) continue;
-      const matched = matchUser(events, follows, mine, await getAlertSettings(db, userId));
-      if (!matched.length) continue;
-      for (const channel of channels.filter(c => c.user_id === userId)) {
-        const deliveryId = randomUUID();
-        const fresh = await claim(db, channel.id, deliveryId, matched.flatMap(alert => alert.keys));
-        const alerts = matched.filter(alert => alert.keys.some(key => fresh.has(key)));
-        if (!alerts.length) continue;
-        await queueAlert(db, { id: channel.id, user_id: userId }, deliveryId, buildMessage(alerts, siteUrl));
-        run.messages++;
-        run.alerts += alerts.length;
+      const settings = await getAlertSettings(db, userId);
+      const userChannels = channels.filter(c => c.user_id === userId);
+      for (const projectId of [...new Set(userChannels.map(c => c.project_id as string))]) {
+        const follows = await listFollows(db, userId, projectId);
+        if (!follows.length && !mine.length) continue;
+        const matched = matchUser(events, follows, mine, settings);
+        if (!matched.length) continue;
+        for (const channel of userChannels.filter(c => c.project_id === projectId)) {
+          const deliveryId = randomUUID();
+          const fresh = await claim(db, channel.id, deliveryId, matched.flatMap(alert => alert.keys));
+          const alerts = matched.filter(alert => alert.keys.some(key => fresh.has(key)));
+          if (!alerts.length) continue;
+          await queueAlert(db, { id: channel.id, user_id: userId }, deliveryId, buildMessage(alerts, siteUrl));
+          run.messages++;
+          run.alerts += alerts.length;
+        }
       }
     }
     await db.execute(sql`DELETE FROM alert_sent WHERE created_at < now() - make_interval(days => ${SENT_RETENTION_DAYS})`);

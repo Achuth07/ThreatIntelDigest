@@ -68,7 +68,7 @@ function Chips({ type, options, suggested = [] }: { type: FollowType; options: r
 }
 
 export function FollowingSection() {
-  const { follows, max, isLoading, isError } = useFollows();
+  const { follows, max, project, isLoading, isError } = useFollows();
   const { unfollow, errorMessage } = useFollowMutations();
   const { toast } = useToast();
   const actors = follows.filter((f) => f.type === 'actor');
@@ -100,10 +100,14 @@ export function FollowingSection() {
           <p className="mt-1 text-sm text-slate-400">
             New articles, CVEs and KEV entries for what you follow appear on your{' '}
             <Link href="/watchlist" className="text-cyan-400 hover:underline">Watchlist</Link>.
+            {project && !project.isDefault && (
+              <> Showing the <span className="text-slate-200">{project.name}</span> project; switch projects in the sidebar or on{' '}
+                <Link href="/projects" className="text-cyan-400 hover:underline">Projects</Link>.</>
+            )}
           </p>
         </div>
         <Badge variant="outline" className="border-slate-700 text-slate-400">
-          {follows.length}{max ? ` of ${max}` : ''} followed
+          {follows.length} followed{max ? ` · up to ${max} across projects` : ''}
         </Badge>
       </div>
 
