@@ -14,6 +14,7 @@ import { linkArticleActors, loadActors } from '../server/services/actor-news.js'
 import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js';
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
+import { getDashboardOverview, publishDashboard } from '../server/services/dashboard.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
@@ -189,6 +190,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Stats endpoints
+    // The dashboard's figures normally come from R2 (snapshotApiResponse); this is the fallback.
+    if (pathname === '/api/stats/overview') {
+      try {
+        const overview = await getDashboardOverview(getSharedDb() as any);
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+        return res.status(200).json(overview);
+      } catch (error) {
+        console.error('Error building the dashboard overview:', error);
+        return res.status(500).json({ error: 'Failed to fetch stats' });
+      }
+    }
+
     if (pathname.startsWith('/api/stats/top-cwes')) {
       try {
         const stats = await storage.getTop25CWEs();
@@ -5545,6 +5558,7 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
       // And the pages themselves are served from there.
       await publishSafely('pages', () => publishPages(query));
+      await publishSafely('dashboard', () => publishDashboard(getSharedDb() as any));
       return res.json(refreshed);
     }
 
