@@ -10,8 +10,10 @@ const NVD_MAX_ATTEMPTS = 5;
 // A full page is several MB; without a limit a stalled response would hang the job.
 const NVD_REQUEST_TIMEOUT_MS = 120_000;
 const NVD_RETRYABLE_STATUSES = new Set([403, 429, 500, 502, 503, 504]);
-// Older CVEs were pruned to save storage. Updates must not bring them back one by one.
-const COVERAGE_START = '2021-01-01';
+// CVEs published before this date are not kept in Postgres (they would not fit Neon's Free plan).
+// Their full records live in R2 only, the "archive", so GET /v1/cves/{id} still finds them (WHA-49).
+// The daily sync keeps the archive current, but never adds archive CVEs to Postgres one by one.
+export const COVERAGE_START = '2021-01-01';
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -241,7 +243,12 @@ export async function fetchAndStoreNvdCves(
                         const storedLastModified = stored.get(cveId);
                         const isUnchanged = storedLastModified === cve.lastModified.slice(0, 23);
                         const isOutOfCoverage = storedLastModified === undefined && cve.published < COVERAGE_START;
-                        if (isUnchanged || isOutOfCoverage) continue;
+                        if (isUnchanged) continue;
+                        if (isOutOfCoverage) {
+                            // Not in Postgres: keep its archive record in R2 current instead.
+                            if (!(await uploadCveToR2(cveId, buildStoredCve(cve)))) uploadFailures++;
+                            continue;
+                        }
                     }
 
                     const fullData = buildStoredCve(cve);
@@ -291,4 +298,61 @@ export async function fetchAndStoreNvdCves(
     if (uploadFailures > 0) {
         throw new Error(`${uploadFailures} CVE record(s) failed to upload to R2`);
     }
+}
+
+
+// --- The pre-2021 archive (WHA-49) ----------------------------------------------------------
+
+export interface ArchiveDeps {
+    fetchJson: (url: string) => Promise<any>;
+    upload: (cveId: string, data: unknown) => Promise<boolean>;
+    wait: (ms: number) => Promise<unknown>;
+}
+
+const defaultArchiveDeps: ArchiveDeps = { fetchJson: fetchNvdJson, upload: uploadCveToR2, wait };
+
+// NVD allows 5 requests per 30 seconds without a key and 50 with one.
+export const nvdPauseMs = () => (process.env.NVD_API_KEY ? 700 : 6500);
+
+// Non-overlapping windows of at most 119 days (NVD allows 120) from start to end, both inclusive.
+export function archiveWindows(start: string, end: string): { from: string; to: string }[] {
+    const day = 86_400_000;
+    const windows: { from: string; to: string }[] = [];
+    for (let cursor = Date.parse(`${start}T00:00:00Z`); cursor <= Date.parse(`${end}T00:00:00Z`);) {
+        const last = Math.min(cursor + 118 * day, Date.parse(`${end}T00:00:00Z`));
+        windows.push({ from: new Date(cursor).toISOString().slice(0, 10), to: new Date(last).toISOString().slice(0, 10) });
+        cursor = last + day;
+    }
+    return windows;
+}
+
+// Writes the full record of every CVE NVD published between two dates (inclusive) to R2 only.
+// Safe to repeat: a record is just written again. With countOnly it asks NVD how many there are.
+export async function archiveNvdWindow(
+    from: string, to: string,
+    options: { countOnly?: boolean; concurrency?: number; deps?: Partial<ArchiveDeps> } = {},
+): Promise<{ total: number; uploaded: number; failed: number }> {
+    const deps = { ...defaultArchiveDeps, ...options.deps };
+    const range = `pubStartDate=${from}T00:00:00.000&pubEndDate=${to}T23:59:59.999`;
+    const base = `https://services.nvd.nist.gov/rest/json/cves/2.0/?${range}`;
+    if (options.countOnly) {
+        const data = await deps.fetchJson(`${base}&resultsPerPage=1`);
+        return { total: data.totalResults ?? 0, uploaded: 0, failed: 0 };
+    }
+    const perPage = 2000;
+    let total = 0, uploaded = 0, failed = 0;
+    for (let startIndex = 0; ; startIndex += perPage) {
+        if (startIndex > 0) await deps.wait(nvdPauseMs());
+        const data = await deps.fetchJson(`${base}&resultsPerPage=${perPage}&startIndex=${startIndex}`);
+        total = data.totalResults ?? 0;
+        const records = (data.vulnerabilities ?? []).map((v: any) => buildStoredCve(v.cve));
+        const queue = [...records];
+        await Promise.all(Array.from({ length: options.concurrency ?? 16 }, async () => {
+            for (let next = queue.shift(); next; next = queue.shift()) {
+                if (await deps.upload(next.id, next)) uploaded++; else failed++;
+            }
+        }));
+        if (startIndex + perPage >= total) break;
+    }
+    return { total, uploaded, failed };
 }

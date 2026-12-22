@@ -173,6 +173,51 @@ describe('GET /v1/cves/{id}', () => {
     expect(body.references).toEqual([]);
   });
 
+  describe('archived CVEs (published before 2021, kept in R2 only)', () => {
+    const old = {
+      id: 'CVE-2019-0708', description: 'A remote code execution vulnerability exists in Remote Desktop Services.',
+      publishedDate: '2019-05-16T19:29:00.327', lastModifiedDate: '2024-07-24T14:24:35.870', vulnStatus: 'Analyzed',
+      cvssV3Score: 9.8, cvssV3Severity: 'CRITICAL', cvssV2Score: 10, cvssV2Severity: 'HIGH',
+      cvssVector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', weaknesses: ['CWE-416', 'CWE-416'], vendors: ['microsoft'],
+      affectedProducts: [{ vendor: 'microsoft', product: 'windows_7', versions: ['sp1'] }],
+      references: [{ url: 'https://portal.msrc.microsoft.com/en-US/security-guidance/advisory/CVE-2019-0708', source: 'secure@microsoft.com', tags: ['Patch'] }],
+    };
+
+    it('is served from the R2 record when Postgres has no row', async () => {
+      r2.records.set('CVE-2019-0708', old);
+      const { res, body } = await detail('cve-2019-0708', 'include=references');
+      expect(res.status).toBe(200);
+      expect(body).toMatchObject({
+        cve_id: 'CVE-2019-0708', archived: true, partial: false, status: 'Analyzed', severity: 'critical', is_kev: false,
+        description: old.description, weaknesses: ['CWE-416'], vendors: ['microsoft'], epss: null, ssvc: null, kev: null,
+        published_at: '2019-05-16T19:29:00.327Z', modified_at: '2024-07-24T14:24:35.870Z',
+        cvss: { score: 9.8, version: '3.1', severity: 'critical', source: 'nvd' },
+        products: [{ vendor: 'microsoft', vendor_name: 'microsoft', product: 'windows_7', product_name: 'windows_7', versions: ['sp1'] }],
+        references: [{ url: old.references[0].url, source: 'secure@microsoft.com', tags: ['Patch'] }],
+      });
+      expect(body.metrics.cvss_v2).toEqual([{ score: 10, version: '2.0', severity: 'high', vector: null, source: 'nvd' }]);
+    });
+
+    it('is marked archived: false for CVEs in Postgres', async () => {
+      expect((await detail('CVE-2024-0001')).body.archived).toBe(false);
+    });
+
+    it('never appears in lists or search', async () => {
+      r2.records.set('CVE-2019-0708', old);
+      const { ids } = await list('search=remote');
+      expect(ids).not.toContain('CVE-2019-0708');
+    });
+
+    it('is 404 when R2 has no record and 503 when R2 cannot be read', async () => {
+      expect((await detail('CVE-2019-0708')).res.status).toBe(404);
+      r2.records.set('CVE-2019-0708', old);
+      r2.failing = true;
+      const down = await detail('CVE-2019-0708');
+      expect(down.res.status).toBe(503);
+      expect(down.body.error.code).toBe('unavailable');
+    });
+  });
+
   it('returns 404 for an unknown CVE and 400 for a bad id or include', async () => {
     expect((await detail('CVE-2030-9999')).res.status).toBe(404);
     const badId = await detail('not-a-cve');

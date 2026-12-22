@@ -1136,6 +1136,10 @@
               "partial": {
                 "type": "boolean",
                 "description": "true when the full record could not be read; Postgres fields are still returned."
+              },
+              "archived": {
+                "type": "boolean",
+                "description": "true for a CVE published before 2021 that is kept only in the archive. It has no EPSS or SSVC, never appears in lists, search or /changes, and its products come straight from NVD CPE data. KEV entries are never archived."
               }
             },
             "required": [
@@ -1144,7 +1148,8 @@
               "kev",
               "products",
               "links",
-              "partial"
+              "partial",
+              "archived"
             ]
           }
         ]
@@ -4921,7 +4926,8 @@
                     "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228",
                     "cve_org": "https://www.cve.org/CVERecord?id=CVE-2021-44228"
                   },
-                  "partial": false
+                  "partial": false,
+                  "archived": false
                 }
               }
             },

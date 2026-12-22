@@ -37,6 +37,11 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an
   administrator lifts the suspension.
 
+## 2026-12-22
+
+- `GET /cves/{id}` now finds CVEs published before 2021 (the full NVD history). They come from an archive: the response has `archived: true`, they do not appear in `GET /cves` lists, search, filters or `/changes`, and they have no EPSS or SSVC. Every CVE detail response has the new `archived` field (`false` for CVEs in the main database).
+- `GET /cves/{id}` can return `503 unavailable` if the archive cannot be read.
+
 ## 2026-12-21
 
 - Added `GET /stats/top-cwes` and `GET /stats/industries`: the same two lists the dashboard shows. Scope `stats:read`.

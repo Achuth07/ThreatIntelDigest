@@ -33,7 +33,10 @@ curl https://api.whatcyber.com/v1/status
 
 ## Coverage
 
-- **CVEs:** every CVE published since 1 January 2021. Coverage of older CVEs is partial.
+- **CVEs:** every CVE NVD lists, with two tiers.
+  - Published since 1 January 2021: in the main database. They appear in `GET /cves` lists, search and filters, in `/changes`, and carry EPSS and SSVC where they exist.
+  - Published before 2021: in an archive, looked up by ID only. `GET /cves/CVE-2019-0708` returns the full record with `archived: true`, but these CVEs never appear in lists, search, filters or `/changes`, and have no EPSS or SSVC. CISA KEV entries are always in the main database, whatever their age.
+  - An ID that NVD does not list returns `404 not_found`. A `503 unavailable` means the archive could not be read; retry shortly.
 - **Change history:** `/changes` keeps 90 days.
 - **News:** articles are kept for their links to CVEs and threat actors. Text is limited to a short excerpt with a link to the publisher.
 

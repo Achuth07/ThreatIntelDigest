@@ -1,14 +1,14 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import { sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db.js';
-import { fetchCveFromR2 } from '../../services/r2.js';
+import { fetchCveFromR2, readStoredCve } from '../../services/r2.js';
 import { buildPrefixTsQuery } from '../../services/cve-text.js';
 import { BEST_SCORE, BEST_SEVERITY, linkedActors, linkedArticles } from '../lib/cve-sql.js';
 import { requireScope } from '../lib/scopes.js';
 import {
   CURSOR_PARAM_DESCRIPTION, ErrorSchema, PageQuery, errorBody, listEnvelope, listSchema, offsetOf, pageTooDeep, readWalkCursor, validationDetails, walkEnvelope, MAX_OFFSET,
 } from '../lib/responses.js';
-import { CveDetailSchema, CveListItemSchema, serializeCveDetail, serializeCveListItem } from '../serializers/cve.js';
+import { CveDetailSchema, CveListItemSchema, archivedProducts, archivedRow, serializeCveDetail, serializeCveListItem } from '../serializers/cve.js';
 import type { Context } from 'hono';
 import { CWE_ID_INPUT, normalizeCweId } from '../lib/cwe.js';
 import type { ApiEnv } from '../app.js';
@@ -67,7 +67,7 @@ const detailRoute = createRoute({
   method: 'get', path: '/cves/{id}', tags: ['CVEs'], summary: 'Get one CVE',
   middleware: [requireScope('catalog:read')] as const,
   request: { params: z.object({ id: z.string().openapi({ example: 'CVE-2024-3400' }) }), query: DetailQuery },
-  responses: { 200: json(CveDetailSchema, 'The CVE'), 400: json(ErrorSchema, 'Invalid id or include'), 404: json(ErrorSchema, 'Unknown CVE'), ...authErrors },
+  responses: { 200: json(CveDetailSchema, 'The CVE'), 400: json(ErrorSchema, 'Invalid id or include'), 404: json(ErrorSchema, 'Unknown CVE'), 503: json(ErrorSchema, 'The CVE archive could not be read'), ...authErrors },
 });
 
 // --- SQL building blocks --------------------------------------------------------------------
@@ -249,12 +249,22 @@ export function registerCveRoutes(v1: OpenAPIHono<ApiEnv>) {
              k.short_description AS kev_description, k.required_action AS kev_action, k.known_ransomware_campaign_use AS kev_ransomware, k.notes AS kev_notes
       FROM ${FROM} WHERE v.id = ${id}
     `);
-    const row = rows[0];
-    if (!row) return c.json(errorBody(c, 'not_found', `${id} is not in WhatCyber's CVE database.`), 404) as any;
+    let row = rows[0];
+    // CVEs published before 2021 are kept in R2 only (the archive, WHA-49). The read throws when
+    // R2 is down, so an outage is never reported as "not found".
+    let archive: any | null = null;
+    if (!row) {
+      try { archive = await readStoredCve(id); } catch (error) {
+        console.error(`Archive read failed for ${id}:`, error);
+        return c.json(errorBody(c, 'unavailable', 'The CVE archive is not reachable right now. Try again shortly.'), 503) as any;
+      }
+      if (!archive) return c.json(errorBody(c, 'not_found', `${id} is not in WhatCyber's CVE database.`), 404) as any;
+      row = archivedRow(archive);
+    }
 
     const [record, products, articles, actors] = await Promise.all([
-      fetchCveFromR2(id),
-      db.execute(sql`
+      archive ?? fetchCveFromR2(id),
+      archive ? Promise.resolve(archivedProducts(archive)) : db.execute(sql`
         SELECT ve.slug AS vendor, ve.display_name AS vendor_name, p.slug AS product, p.display_name AS product_name
         FROM cve_products cp JOIN products p ON p.id = ANY(cp.product_ids) JOIN vendors ve ON ve.id = p.vendor_id
         WHERE cp.cve_id = ${id} ORDER BY ve.slug, p.slug

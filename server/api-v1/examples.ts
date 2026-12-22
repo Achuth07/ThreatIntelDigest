@@ -155,7 +155,8 @@ export const EXAMPLES: Record<string, unknown> = {
       "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228",
       "cve_org": "https://www.cve.org/CVERecord?id=CVE-2021-44228"
     },
-    "partial": false
+    "partial": false,
+    "archived": false
   },
   "GET /kev": {
     "count": 1863,

@@ -63,6 +63,7 @@ export const CveDetailSchema = CveListItemSchema.extend({
   threat_actors: z.array(LinkedActorSchema).optional(),
   links: z.object({ whatcyber: z.string(), nvd: z.string(), cve_org: z.string() }),
   partial: z.boolean().openapi({ description: 'true when the full record could not be read; Postgres fields are still returned.' }),
+  archived: z.boolean().openapi({ description: 'true for a CVE published before 2021 that is kept only in the archive. It has no EPSS or SSVC, never appears in lists, search or /changes, and its products come straight from NVD CPE data. KEV entries are never archived.' }),
 }).openapi('CveDetail');
 
 const versionOf = (vector: string | null | undefined, fallback: string) => /^CVSS:(\d\.\d)\//.exec(vector ?? '')?.[1] ?? fallback;
@@ -94,6 +95,35 @@ export function serializeCveListItem(row: any) {
     weaknesses: [...new Set<string>(row.weaknesses ?? [])],
     vendors: row.vendors ?? [],
   };
+}
+
+// A row shaped like the Postgres one, built from the archive record in R2, so the detail route
+// can serialise an archived CVE the same way (WHA-49).
+export function archivedRow(record: any) {
+  const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
+  return {
+    id: record.id,
+    published_date: record.publishedDate,
+    last_modified_date: record.lastModifiedDate,
+    vuln_status: record.vulnStatus ?? 'Unknown',
+    cvss_v3_score: text(record.cvssV3Score),
+    cvss_v3_severity: record.cvssV3Severity ?? null,
+    cvss_v2_score: text(record.cvssV2Score),
+    cvss_v2_severity: record.cvssV2Severity ?? null,
+    cvss_vector: record.cvssVector ?? null,
+    weaknesses: record.weaknesses ?? [],
+    vendors: record.vendors ?? [],
+    epss_score: null, epss_percentile: null,
+    search_vector: `${record.id} ${record.description ?? ''}`,
+    cvss3_score: null, cvss3_severity: null, cvss3_vector: null, cvss3_source: null,
+    cvss4_score: null, cvss4_severity: null, cvss4_vector: null, cvss4_source: null,
+    kev_name: null, is_kev: false, best_score: null,
+    archived: true,
+  };
+}
+
+export function archivedProducts(record: any) {
+  return (record.affectedProducts ?? []).map((p: any) => ({ vendor: p.vendor, vendor_name: p.vendor, product: p.product, product_name: p.product }));
 }
 
 interface DetailExtras {
@@ -138,5 +168,6 @@ export function serializeCveDetail(row: any, extras: DetailExtras) {
     ...(extras.actors ? { threat_actors: extras.actors.map(serializeLinkedActor) } : {}),
     links: { whatcyber: `${SITE}/cve/${row.id}`, nvd: `https://nvd.nist.gov/vuln/detail/${row.id}`, cve_org: `https://www.cve.org/CVERecord?id=${row.id}` },
     partial: record === null,
+    archived: row.archived === true,
   };
 }
