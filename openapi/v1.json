@@ -46,6 +46,14 @@
       "description": "The CWE catalog, with how many CVEs list each weakness."
     },
     {
+      "name": "Statistics",
+      "description": "The same statistics the dashboard shows: top weaknesses and most targeted industries."
+    },
+    {
+      "name": "Malware",
+      "description": "Malware families and daily sample counts from MalwareBazaar (abuse.ch)."
+    },
+    {
       "name": "Threat actors",
       "description": "MITRE ATT&CK groups with techniques, linked CVEs and news coverage."
     },
@@ -288,10 +296,6 @@
               "null"
             ],
             "description": "Text the source asks you to show when you republish its data. null: none required."
-          },
-          "in_api": {
-            "type": "boolean",
-            "description": "false: used on whatcyber.com only, not served by the API."
           }
         },
         "required": [
@@ -301,8 +305,7 @@
           "datasets",
           "licence",
           "terms_url",
-          "notice",
-          "in_api"
+          "notice"
         ]
       },
       "Status": {
@@ -603,6 +606,9 @@
                     "cves",
                     "kev",
                     "vendors",
+                    "weaknesses",
+                    "stats",
+                    "malware",
                     "threat-actors",
                     "news",
                     "changes",
@@ -2594,6 +2600,239 @@
           "results"
         ]
       },
+      "CweStat": {
+        "type": "object",
+        "properties": {
+          "cwe_id": {
+            "type": "string",
+            "example": "CWE-79"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cve_count": {
+            "type": "integer"
+          },
+          "kev_count": {
+            "type": "integer",
+            "description": "How many of those CVEs are in the CISA KEV catalog."
+          },
+          "kev_ratio": {
+            "type": "number",
+            "description": "kev_count divided by cve_count."
+          }
+        },
+        "required": [
+          "cwe_id",
+          "name",
+          "cve_count",
+          "kev_count",
+          "kev_ratio"
+        ]
+      },
+      "TopCwes": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CweStat"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "IndustryStat": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Healthcare"
+          },
+          "articles": {
+            "type": "integer",
+            "description": "Articles that name this industry as a target."
+          }
+        },
+        "required": [
+          "name",
+          "articles"
+        ]
+      },
+      "Industries": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndustryStat"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "MalwareFamily": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "example": "AgentTesla"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Malware"
+          },
+          "total_samples": {
+            "type": "integer"
+          },
+          "first_seen": {
+            "type": "string",
+            "description": "First day with samples (UTC), YYYY-MM-DD.",
+            "example": "2020-02-13"
+          },
+          "last_seen": {
+            "type": "string",
+            "description": "Last day with samples (UTC), YYYY-MM-DD.",
+            "example": "2026-12-19"
+          }
+        },
+        "required": [
+          "family",
+          "type",
+          "total_samples",
+          "first_seen",
+          "last_seen"
+        ]
+      },
+      "MalwareSource": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "MalwareBazaar"
+          },
+          "provider": {
+            "type": "string",
+            "example": "abuse.ch"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://bazaar.abuse.ch/"
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "url"
+        ],
+        "description": "Where the malware sample counts come from. Credit it when you republish them."
+      },
+      "MalwareFamilyList": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MalwareFamily"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/MalwareSource"
+          }
+        },
+        "required": [
+          "count",
+          "next",
+          "previous",
+          "results",
+          "source"
+        ]
+      },
+      "MalwareDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
+          "samples": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "samples"
+        ]
+      },
+      "MalwareDaily": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The family asked for, or null for all families together."
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "example": "2026-11-21"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-20"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MalwareDay"
+            },
+            "description": "One row per day with samples, oldest first. Days with none are left out."
+          },
+          "source": {
+            "$ref": "#/components/schemas/MalwareSource"
+          }
+        },
+        "required": [
+          "family",
+          "type",
+          "from",
+          "to",
+          "results",
+          "source"
+        ]
+      },
       "ChangeEvent": {
         "type": "object",
         "properties": {
@@ -3141,8 +3380,7 @@
                       ],
                       "licence": "NVD terms of use",
                       "terms_url": "https://nvd.nist.gov/developers/terms-of-use",
-                      "notice": "This product uses the NVD API but is not endorsed or certified by the NVD.",
-                      "in_api": true
+                      "notice": "This product uses the NVD API but is not endorsed or certified by the NVD."
                     },
                     {
                       "id": "cisa_kev",
@@ -3153,8 +3391,7 @@
                       ],
                       "licence": "CC0 1.0",
                       "terms_url": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt",
-                      "notice": null,
-                      "in_api": true
+                      "notice": null
                     },
                     {
                       "id": "epss",
@@ -3165,8 +3402,7 @@
                       ],
                       "licence": "Free to use; attribution requested",
                       "terms_url": "https://www.first.org/epss/faq",
-                      "notice": "EPSS scores from FIRST, https://www.first.org/epss",
-                      "in_api": true
+                      "notice": "EPSS scores from FIRST, https://www.first.org/epss"
                     }
                   ]
                 }
@@ -3282,7 +3518,7 @@
                   "can_create_keys": true,
                   "create_blocked_reason": null,
                   "terms_accepted": true,
-                  "terms_version": "2026-12-20",
+                  "terms_version": "2026-12-23",
                   "terms_url": "https://www.whatcyber.com/docs/terms"
                 }
               }
@@ -4502,7 +4738,7 @@
                       "title": "Mitel MiCollab OS Command Injection Vulnerability",
                       "description": "A command injection vulnerability in the Audio, Web, and Video (AWV) conferencing component of Mitel MiCollab through 10.3 (10.3.0.18) could allow an unauthenticated remote attacker with prior knowledge of an active conference call identifier to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, integrity, and availability of the system. It was exploited in the wild in December 2026.",
                       "published_at": "2026-12-18T16:18:01.110Z",
-                      "modified_at": "2026-12-18T22:32:08.437Z",
+                      "modified_at": "2026-12-20T21:07:04.240Z",
                       "status": "Deferred",
                       "severity": "critical",
                       "cvss": {
@@ -4527,7 +4763,7 @@
                       "title": "Mitel MiCollab and MiVoice Unrestricted Upload of File with Dangerous Type Vulnerability",
                       "description": "An arbitrary file upload vulnerability in the MiCollab Client Service component of Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) could allow an authenticated attacker to upload a crafted file due to insufficient validation of uploaded content. A successful exploit could allow an attacker to execute arbitrary code within the context of the web server, potentially allowing access to sensitive information, modification of system configuration and application data, and disruption of services, with potential impacts on the confidentiality, integrity and availability of the system. This vulnerability affects MiCollab through 10.3 (10.3.0.18) and MiVoice Business Solution Virtual Instance (MiVB SVI) through 2.1 (2.1.0.9). It was exploited in the wild in December 2026.",
                       "published_at": "2026-12-18T15:18:20.373Z",
-                      "modified_at": "2026-12-18T22:31:43.000Z",
+                      "modified_at": "2026-12-20T21:07:03.930Z",
                       "status": "Awaiting Analysis",
                       "severity": "critical",
                       "cvss": {
@@ -6733,7 +6969,7 @@
                   "$ref": "#/components/schemas/NewsList"
                 },
                 "example": {
-                  "count": 1433,
+                  "count": 1420,
                   "next": "https://api.whatcyber.com/v1/news?page_size=2&page=2",
                   "previous": null,
                   "results": [
@@ -7132,7 +7368,7 @@
                       "feed_url": "https://blog.0patch.com/feeds/posts/default",
                       "site_url": "https://blog.0patch.com",
                       "article_count": 3,
-                      "last_fetched_at": "2026-12-20T17:01:50.358Z"
+                      "last_fetched_at": "2026-12-20T21:16:59.658Z"
                     },
                     {
                       "name": "Ars Technica (Security)",
@@ -7140,7 +7376,7 @@
                       "feed_url": "https://arstechnica.com/tag/security/feed/",
                       "site_url": "https://arstechnica.com",
                       "article_count": 1,
-                      "last_fetched_at": "2026-12-20T17:01:49.391Z"
+                      "last_fetched_at": "2026-12-20T21:17:01.841Z"
                     }
                   ]
                 }
@@ -8915,7 +9151,7 @@
                       "parents": [
                         "CWE-284"
                       ],
-                      "cve_count": 3409,
+                      "cve_count": 3419,
                       "kev_count": 54,
                       "links": {
                         "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -9094,7 +9330,7 @@
                   "parents": [
                     "CWE-284"
                   ],
-                  "cve_count": 3409,
+                  "cve_count": 3419,
                   "kev_count": 54,
                   "links": {
                     "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -9407,29 +9643,26 @@
                   "$ref": "#/components/schemas/WeaknessCveList"
                 },
                 "example": {
-                  "count": 3409,
+                  "count": 3419,
                   "next": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves?page_size=2&page=2",
                   "previous": null,
                   "results": [
                     {
-                      "cve_id": "CVE-2026-153053",
+                      "cve_id": "CVE-2026-156192",
                       "title": null,
-                      "description": "Improper authentication, authorization, and certificate validation in LXD allow a restricted client to bypass project isolation, obtain unrestricted access or cluster secrets, and access cross-project volumes via crafted requests or certificates.",
-                      "published_at": "2026-12-18T16:18:13.087Z",
-                      "modified_at": "2026-12-18T18:19:12.223Z",
+                      "description": "A security flaw has been discovered in Symetrix Edge Audio DSP 1.26. This issue affects the function IsUserAuthenticated of the component arc_mix_cgi/arc_web_cgi/dialer_cgi. The manipulation results in improper authentication. The attack may be launched remotely. The vendor was contacted early about this disclosure but did not respond in any way.",
+                      "published_at": "2026-12-20T21:17:18.820Z",
+                      "modified_at": "2026-12-20T21:17:19.040Z",
                       "status": "Deferred",
                       "severity": "critical",
                       "cvss": {
-                        "score": 9.9,
+                        "score": 10,
                         "version": "3.1",
                         "severity": "critical",
-                        "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+                        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
                         "source": "nvd"
                       },
-                      "epss": {
-                        "score": 0.00513,
-                        "percentile": 0.45197
-                      },
+                      "epss": null,
                       "is_kev": false,
                       "weaknesses": [
                         "CWE-287"
@@ -9437,24 +9670,21 @@
                       "vendors": []
                     },
                     {
-                      "cve_id": "CVE-2026-155626",
+                      "cve_id": "CVE-2026-156004",
                       "title": null,
-                      "description": "GoTrue through 1.0.1 contains an account pre-hijacking vulnerability in internalExternalProviderCallback that confirms unconfirmed accounts on external provider login without clearing the existing encrypted_password. Unauthenticated attackers can register a victim's email via POST /signup with their own password, then log in with grant_type=password after the victim signs in through OAuth or SAML to obtain the victim's tokens.",
-                      "published_at": "2026-12-18T13:18:01.027Z",
-                      "modified_at": "2026-12-18T16:22:28.447Z",
-                      "status": "Awaiting Analysis",
+                      "description": "PinePods before 0.9.3 contains an improper authentication vulnerability in the OIDC login callback in rust-api/src/handlers/auth.rs that matches accounts by unverified email without checking email_verified or the OIDC subject. Attackers with an identity provider account can set their email to any PinePods user's address, including the administrator, to obtain the victim's long-lived API key.",
+                      "published_at": "2026-12-20T21:16:32.400Z",
+                      "modified_at": "2026-12-20T21:16:32.400Z",
+                      "status": "Received",
                       "severity": "high",
                       "cvss": {
-                        "score": 8.1,
+                        "score": 8.8,
                         "version": "3.1",
                         "severity": "high",
-                        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+                        "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
                         "source": "nvd"
                       },
-                      "epss": {
-                        "score": 0.00388,
-                        "percentile": 0.34751
-                      },
+                      "epss": null,
                       "is_kev": false,
                       "weaknesses": [
                         "CWE-287"
@@ -9610,6 +9840,628 @@
           }
         },
         "operationId": "listWeaknessCves"
+      }
+    },
+    "/stats/top-cwes": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Top 25 weaknesses by CVE count",
+        "description": "The 25 CWE weaknesses with the most CVEs, with how many of those are in CISA KEV. The same list as the dashboard. NVD placeholders and MITRE groupings are left out. Counts refresh hourly.",
+        "responses": {
+          "200": {
+            "description": "The top 25",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopCwes"
+                },
+                "example": {
+                  "results": [
+                    {
+                      "cwe_id": "CWE-79",
+                      "name": "Improper Neutralization of Input During Web Page Generation",
+                      "cve_count": 36853,
+                      "kev_count": 36,
+                      "kev_ratio": 0.0009768539874637071
+                    },
+                    {
+                      "cwe_id": "CWE-89",
+                      "name": "Improper Neutralization of Special Elements used in an SQL Command",
+                      "cve_count": 13561,
+                      "kev_count": 34,
+                      "kev_ratio": 0.0025071897352702604
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks stats:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "getTopCwes"
+      }
+    },
+    "/stats/industries": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Most targeted industries",
+        "description": "The 10 industries named most often as targets in the news articles we collect. The same list as the dashboard.",
+        "responses": {
+          "200": {
+            "description": "The top 10",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Industries"
+                },
+                "example": {
+                  "results": [
+                    {
+                      "name": "Technology",
+                      "articles": 812
+                    },
+                    {
+                      "name": "Government",
+                      "articles": 369
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks stats:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "getIndustries"
+      }
+    },
+    "/malware/families": {
+      "get": {
+        "tags": [
+          "Malware"
+        ],
+        "summary": "List malware families",
+        "description": "Malware families seen in MalwareBazaar (abuse.ch) with total samples and the first and last day each was seen. Data is refreshed daily.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20
+            },
+            "required": false,
+            "name": "page_size",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Part of the family name, case-insensitive."
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Malware type, case-insensitive, e.g. Malware."
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "-total_samples",
+                "family",
+                "-family",
+                "-last_seen",
+                "-first_seen"
+              ],
+              "default": "-total_samples",
+              "description": "-total_samples (most first), family (A to Z), -family, -last_seen or -first_seen."
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of families",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalwareFamilyList"
+                },
+                "example": {
+                  "count": 2730,
+                  "next": "https://api.whatcyber.com/v1/malware/families?page_size=2&page=2",
+                  "previous": null,
+                  "results": [
+                    {
+                      "family": "Mirai",
+                      "type": "Malware",
+                      "total_samples": 227696,
+                      "first_seen": "2020-03-23",
+                      "last_seen": "2026-12-20"
+                    },
+                    {
+                      "family": "Heodo",
+                      "type": "Malware",
+                      "total_samples": 97461,
+                      "first_seen": "2020-03-04",
+                      "last_seen": "2026-12-16"
+                    }
+                  ],
+                  "source": {
+                    "name": "MalwareBazaar",
+                    "provider": "abuse.ch",
+                    "url": "https://bazaar.abuse.ch/"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "The request is not valid.",
+                    "details": {
+                      "fields": [
+                        {
+                          "field": "page_size",
+                          "message": "Number must be less than or equal to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks stats:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "listMalwareFamilies"
+      }
+    },
+    "/malware/daily": {
+      "get": {
+        "tags": [
+          "Malware"
+        ],
+        "summary": "Malware samples per day",
+        "description": "Samples per day for one family, or for all families together, between from and to (at most 366 days). Source: MalwareBazaar (abuse.ch).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Family name, case-insensitive. Leave out for all families together.",
+              "example": "AgentTesla"
+            },
+            "required": false,
+            "name": "family",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Malware type, case-insensitive."
+            },
+            "required": false,
+            "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "First day, YYYY-MM-DD. Default: 29 days before to. At most 366 days between from and to."
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Last day, YYYY-MM-DD. Default: today (UTC)."
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily sample counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalwareDaily"
+                },
+                "example": {
+                  "family": "AgentTesla",
+                  "type": null,
+                  "from": "2026-12-14",
+                  "to": "2026-12-19",
+                  "results": [
+                    {
+                      "date": "2026-12-14",
+                      "samples": 12
+                    },
+                    {
+                      "date": "2026-12-16",
+                      "samples": 20
+                    }
+                  ],
+                  "source": {
+                    "name": "MalwareBazaar",
+                    "provider": "abuse.ch",
+                    "url": "https://bazaar.abuse.ch/"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "validation_error",
+                    "message": "The request is not valid.",
+                    "details": {
+                      "fields": [
+                        {
+                          "field": "page_size",
+                          "message": "Number must be less than or equal to 100"
+                        }
+                      ]
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The key lacks stats:read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "This API key does not have the catalog:read scope.",
+                    "details": {
+                      "required_scope": "catalog:read"
+                    }
+                  },
+                  "request_id": "0b9c6a4e-3f1d-4c55-9a7e-2d8f1e6b5c43"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "operationId": "getMalwareDaily"
       }
     },
     "/changes": {

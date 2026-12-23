@@ -14,15 +14,18 @@ export interface ServiceWebhookConfig { url: string }
 export interface WebhookConfig { url: string; headers: Record<string, string>; signingSecret: string }
 export type ChannelConfig = EmailConfig | ServiceWebhookConfig | WebhookConfig;
 
-// What gets sent. The alert engine (WHA-82) builds these; for now only test sends exist.
+// What gets sent. The alert engine (WHA-82) builds these.
 export interface NotificationMessage {
   event: string;            // webhook event type, e.g. notification.test
   title: string;
   text: string;             // a sentence or two of plain text
   url?: string;             // link back to WhatCyber
   fields?: Array<{ name: string; value: string }>;
+  items?: MessageItem[];    // a list, such as the CVEs and stories in one alert
   data?: Record<string, unknown>;
 }
+
+export interface MessageItem { title: string; url: string; detail?: string }
 
 export class ChannelValidationError extends Error {
   constructor(public field: string, message: string) { super(message); }
@@ -123,6 +126,23 @@ const slackEscape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g
 // Discord and Teams render Markdown; mentions are disabled separately for Discord.
 const markdownEscape = (value: string) => value.replace(/([\\*_~`|>[\]()#])/g, '\\$1');
 
+// Lists are cut by length as well as count, since every service rejects messages that are too long.
+function fitLines(lines: string[], max: number): string {
+  const kept: string[] = [];
+  let length = 0;
+  for (const line of lines) {
+    if (length + line.length + 1 > max - 30) break;
+    kept.push(line);
+    length += line.length + 1;
+  }
+  if (kept.length < lines.length) kept.push(`…and ${lines.length - kept.length} more`);
+  return kept.join('\n');
+}
+// Article links come from feeds: a bracket, pipe or space must not end the link early.
+const linkUrl = (url: string) => url.replace(/[()<>|\s\\]/g, ch => encodeURIComponent(ch).replace('(', '%28').replace(')', '%29'));
+const markdownItem = (i: MessageItem) => `- [${markdownEscape(truncate(i.title, 200))}](${linkUrl(i.url)})${i.detail ? ` ${markdownEscape(truncate(i.detail, 250))}` : ''}`;
+const slackItem = (i: MessageItem) => `• <${linkUrl(i.url).replace(/&/g, '&amp;')}|${slackEscape(truncate(i.title, 200)).replace(/\|/g, '¦')}>${i.detail ? ` ${slackEscape(truncate(i.detail, 250))}` : ''}`;
+
 export function slackPayload(message: NotificationMessage) {
   const blocks: any[] = [
     { type: 'header', text: { type: 'plain_text', text: truncate(message.title, 150), emoji: false } },
@@ -130,6 +150,10 @@ export function slackPayload(message: NotificationMessage) {
   ];
   if (message.fields?.length) {
     blocks.push({ type: 'section', fields: message.fields.slice(0, 10).map(f => ({ type: 'mrkdwn', text: truncate(`*${slackEscape(f.name)}*\n${slackEscape(f.value)}`, 2000) })) });
+  }
+  // A section holds 3,000 characters, so a long list is spread over several.
+  for (let i = 0; i < (message.items?.length ?? 0); i += 5) {
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: fitLines(message.items!.slice(i, i + 5).map(slackItem), 3000) } });
   }
   if (message.url) {
     blocks.push({ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open in WhatCyber' }, url: message.url }] });
@@ -143,7 +167,9 @@ export function discordPayload(message: NotificationMessage) {
     allowed_mentions: { parse: [] },
     embeds: [{
       title: truncate(message.title, 256),
-      description: truncate(markdownEscape(message.text), 4096),
+      description: message.items?.length
+        ? `${truncate(markdownEscape(message.text), 500)}\n\n${fitLines(message.items.map(markdownItem), 3500)}`
+        : truncate(markdownEscape(message.text), 4096),
       ...(message.url ? { url: message.url } : {}),
       color: 0x06b6d4,
       fields: (message.fields ?? []).slice(0, 25).map(f => ({ name: truncate(f.name, 256), value: truncate(markdownEscape(f.value), 1024), inline: true })),
@@ -160,6 +186,10 @@ export function teamsPayload(message: NotificationMessage) {
   ];
   if (message.fields?.length) {
     body.push({ type: 'FactSet', facts: message.fields.slice(0, 10).map(f => ({ title: truncate(f.name, 100), value: truncate(markdownEscape(f.value), 500) })) });
+  }
+  // One block per item: Teams limits the whole card to about 28 KB.
+  for (const line of fitLines((message.items ?? []).map(markdownItem), 12_000).split('\n').filter(Boolean)) {
+    body.push({ type: 'TextBlock', text: line, wrap: true, spacing: 'Small' });
   }
   return {
     type: 'message',

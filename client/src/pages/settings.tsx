@@ -22,6 +22,9 @@ import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar
 import { SEO } from '@/components/seo';
 import { ApiKeysSection } from '@/components/settings/api-keys-section';
 import { AlertChannelsSection } from '@/components/settings/alert-channels-section';
+import { ALERTS_OPEN } from '@shared/alerts';
+import { AlertFiltersSection } from '@/components/settings/alert-filters-section';
+import { FollowingSection } from '@/components/settings/following-section';
 
 interface UserSettings {
   displayName?: string;
@@ -33,7 +36,7 @@ interface UserSettings {
   emailWatchlistAlerts?: boolean;
 }
 
-const SETTINGS_TABS = ['Profile', 'Password', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'];
+const SETTINGS_TABS = ['Profile', 'Password', 'Following', 'Notifications', 'Application Preferences', 'API & Integrations', 'Subscription & Billing'];
 const tabValue = (tab: string) => tab.toLowerCase().replace(' & ', '-').replace(/ /g, '-');
 
 export default function Settings() {
@@ -42,6 +45,8 @@ export default function Settings() {
   const user = getAuthenticatedUser();
   // ?tab=api-integrations opens that tab, so the developer docs can link straight to API keys.
   const requestedTab = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
+  // Alerts are tested by the admin before they open to everyone (WHA-82).
+  const alertsAvailable = ALERTS_OPEN || !!user?.isAdmin;
   const initialTab = SETTINGS_TABS.map(tabValue).find((value) => value === requestedTab) ?? 'profile';
 
   const [settings, setSettings] = useState<UserSettings>({
@@ -430,11 +435,18 @@ export default function Settings() {
                 <Separator className="bg-slate-800" />
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label className="text-slate-300">Watchlist Alerts</Label>
-                    <p className="text-xs text-slate-500">Email immediately when high-priority keywords are found</p>
+                    <Label htmlFor="watchlist-alerts" className="text-slate-300">Watchlist Alerts</Label>
+                    <p id="watchlist-alerts-help" className="text-xs text-slate-500">
+                      {alertsAvailable
+                        ? 'Email me when something I follow changes or a watchlist keyword is in the news. Checked several times a day.'
+                        : 'Coming soon: an email when something you follow changes or a watchlist keyword is in the news.'}
+                    </p>
                   </div>
                   <Switch
-                    checked={settings.emailWatchlistAlerts}
+                    id="watchlist-alerts"
+                    aria-describedby="watchlist-alerts-help"
+                    disabled={!alertsAvailable}
+                    checked={alertsAvailable && !!settings.emailWatchlistAlerts}
                     onCheckedChange={(checked) => setSettings({ ...settings, emailWatchlistAlerts: checked })}
                   />
                 </div>
@@ -444,6 +456,23 @@ export default function Settings() {
             <Card className="bg-slate-900/60 border-slate-800">
               <CardContent className="pt-6">
                 <AlertChannelsSection isAdmin={!!user.isAdmin} />
+              </CardContent>
+            </Card>
+
+            {user.isAdmin && (
+              <Card className="bg-slate-900/60 border-slate-800">
+                <CardContent className="pt-6">
+                  <AlertFiltersSection />
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Following Tab (WHA-80) */}
+          <TabsContent value="following" className="space-y-6">
+            <Card className="bg-slate-900/60 border-slate-800">
+              <CardContent className="pt-6">
+                <FollowingSection />
               </CardContent>
             </Card>
           </TabsContent>

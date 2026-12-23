@@ -14,7 +14,14 @@ import { linkArticleActors, loadActors } from '../server/services/actor-news.js'
 import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js';
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
+import { getDashboardOverview, publishDashboard } from '../server/services/dashboard.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
+import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
+import { FOLLOW_PLANS } from '../shared/follows.js';
+import { applyImport, previewImport } from '../server/tech-import/index.js';
+import { alertsAvailable } from '../server/notifications/alert-settings.js';
+import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
+import { ProjectError, createProject, deleteProject, listProjects, projectOverview, resolveProject, updateProject } from '../server/projects.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -173,7 +180,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return handleWatchlistEndpoints(req, res, action);
     }
 
+    // Follows: threat actors, KEV, topics and industries (WHA-80)
+    if (pathname === '/api/follows' || pathname.startsWith('/api/follows/')) {
+      return handleFollowEndpoints(req, res, pathname);
+    }
+
+    // Projects that group follows and channels (WHA-83)
+    if (pathname === '/api/projects' || pathname.startsWith('/api/projects/')) {
+      return handleProjectEndpoints(req, res, pathname);
+    }
+
     // Stats endpoints
+    // The dashboard's figures normally come from R2 (snapshotApiResponse); this is the fallback.
+    if (pathname === '/api/stats/overview') {
+      try {
+        const overview = await getDashboardOverview(getSharedDb() as any);
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+        return res.status(200).json(overview);
+      } catch (error) {
+        console.error('Error building the dashboard overview:', error);
+        return res.status(500).json({ error: 'Failed to fetch stats' });
+      }
+    }
+
     if (pathname.startsWith('/api/stats/top-cwes')) {
       try {
         const stats = await storage.getTop25CWEs();
@@ -3278,6 +3307,17 @@ async function handleUserPreferencesEndpoints(req: VercelRequest, res: VercelRes
       // Check if preferences exist
       const existing = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
 
+      // The Watchlist Alerts switch has an email channel behind it (WHA-82). Set that up first, so
+      // the switch is never saved as on when nothing could be sent.
+      if (typeof emailWatchlistAlerts === 'boolean' && await alertsAvailable(getSharedDb() as any, userId)) {
+        try {
+          await syncAccountEmail(getSharedDb() as any, userId, emailWatchlistAlerts, process.env.PUBLIC_SITE_URL ?? 'https://www.whatcyber.com');
+        } catch (error) {
+          console.error('Could not set up email alerts:', error);
+          return res.status(503).json({ message: error instanceof ChannelLimitError ? error.message : 'Email alerts could not be set up. Nothing was saved; please try again later.' });
+        }
+      }
+
       if (existing.length === 0) {
         // Create new preferences
         const result = await db.insert(userPreferences).values({
@@ -5519,6 +5559,7 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
       // And the pages themselves are served from there.
       await publishSafely('pages', () => publishPages(query));
+      await publishSafely('dashboard', () => publishDashboard(getSharedDb() as any));
       return res.json(refreshed);
     }
 
@@ -5751,6 +5792,93 @@ async function handleWhatCyberRssEndpoint(req: VercelRequest, res: VercelRespons
 
 
 
+// Follows (WHA-80): GET /api/follows lists them, POST adds one ({ type, target }),
+// DELETE /api/follows/:id removes one. Signed-in users only. Each call works on one project
+// (WHA-83): `project` in the query string or the POST body, or the user's default project.
+async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) {
+    return res.status(401).json({ error: 'Sign in to follow threat actors, KEV and topics.' });
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const id = pathname.replace(/^\/api\/follows\/?/, '').replace(/\/$/, '');
+
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    // Search does not depend on a project; everything else does.
+    const project = id === 'search' ? null : await resolveProject(db, userId, body.project ?? req.query.project);
+    if (!id && req.method === 'GET') {
+      const plan = FOLLOW_PLANS[planFor(userId)];
+      return res.status(200).json({ project, follows: await listFollows(db, userId, project!.id), max: plan.total, maxTechnology: plan.technology });
+    }
+    // Vendor and product picker (WHA-79).
+    if (id === 'search' && req.method === 'GET') {
+      return res.status(200).json({ results: await searchCatalog(db, String(req.query.q ?? '')) });
+    }
+    // Watchlist keywords that name a vendor, and turning one into a vendor follow (WHA-79).
+    if (id === 'keyword-matches' && req.method === 'GET') {
+      return res.status(200).json({ matches: await keywordVendorMatches(db, userId, project!.id) });
+    }
+    if (id === 'convert' && req.method === 'POST') {
+      return res.status(201).json({ follow: await convertKeyword(db, userId, project!.id, body.keywordId) });
+    }
+    // Importing technology from an SBOM, CPE list or CSV (WHA-89): review first, then save.
+    if (id === 'import' && req.method === 'POST') {
+      return res.status(200).json(await previewImport(db, userId, project!.id, body.file));
+    }
+    if (id === 'import/apply' && req.method === 'POST') {
+      return res.status(200).json(await applyImport(db, userId, project!.id, { mode: body.mode, targets: body.targets }));
+    }
+    if (!id && req.method === 'POST') {
+      const { follow, created } = await addFollow(db, userId, project!.id, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
+      return res.status(created ? 201 : 200).json({ follow });
+    }
+    if (id && req.method === 'DELETE') {
+      return (await removeFollow(db, userId, id))
+        ? res.status(204).end()
+        : res.status(404).json({ error: 'No such follow.' });
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof FollowError || error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
+    console.error('Error handling follows:', error);
+    return res.status(500).json({ error: 'Could not update your follows. Please try again.' });
+  }
+}
+
+// Projects (WHA-83): GET /api/projects lists them, POST creates one ({ name, description }),
+// PATCH /api/projects/:id renames, describes or pauses one, DELETE /api/projects/:id deletes one
+// with its follows and channels, GET /api/projects/:id/overview counts. Signed-in users only.
+async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ error: 'Sign in to use projects.' });
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const [id, sub] = pathname.replace(/^\/api\/projects\/?/, '').replace(/\/$/, '').split('/');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  try {
+    if (!id && req.method === 'GET') {
+      return res.status(200).json({ projects: await listProjects(db, userId), max: FOLLOW_PLANS[planFor(userId)].projects });
+    }
+    if (!id && req.method === 'POST') return res.status(201).json({ project: await createProject(db, userId, body) });
+    if (id && sub === 'overview' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      return res.status(200).json({ project, overview: await projectOverview(db, userId, project) });
+    }
+    if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
+    if (id && !sub && req.method === 'DELETE') {
+      await deleteProject(db, userId, id);
+      return res.status(204).end();
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message, field: error.field });
+    console.error('Error handling projects:', error);
+    return res.status(500).json({ error: 'Could not update your projects. Please try again.' });
+  }
+}
+
 // Handler for Watchlist endpoints
 async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse, action: string) {
   const userId = getUserIdFromRequest(req);
@@ -5765,13 +5893,26 @@ async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse,
       const items = await storage.getWatchlistItems(userId);
       const keywords = items.map(item => item.keyword);
 
-      const [articles, cves, kevs] = await Promise.all([
+      const db = getSharedDb() as any;
+      // The feed of one project (WHA-83); keywords are the user's own and show in every project.
+      let project;
+      try {
+        project = await resolveProject(db, userId, req.query.project);
+      } catch (error) {
+        if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
+        throw error;
+      }
+      const follows = await listFollows(db, userId, project.id);
+      const [articles, cves, kevs, followed] = await Promise.all([
         storage.getArticlesByKeywords(keywords),
         storage.getCVEsByKeywords(keywords),
-        storage.getKEVsByKeywords(keywords)
+        storage.getKEVsByKeywords(keywords),
+        follows.length ? followFeed(db, follows) : Promise.resolve({ articles: [], kevs: [], cves: [] }),
       ]);
 
-      return res.status(200).json({ articles, cves, kevs });
+      // Followed actors, KEV, topics and industries (WHA-80) and technology (WHA-79) join the keyword matches.
+      const combined = combineFeeds({ articles, kevs, cves }, followed);
+      return res.status(200).json(combined);
     } catch (error) {
       console.error('Error fetching watchlist feed:', error);
       return res.status(500).json({ error: 'Failed to fetch watchlist feed' });

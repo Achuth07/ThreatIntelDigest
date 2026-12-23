@@ -334,6 +334,10 @@ CREATE TABLE "cwe_categories" (
   "category" text NOT NULL,
   "description" text,
   "last_updated" timestamp without time zone DEFAULT now(),
+  "kind" text NOT NULL DEFAULT 'weakness'::text,
+  "abstraction" text,
+  "status" text,
+  "parents" text[] NOT NULL DEFAULT '{}'::text[],
   CONSTRAINT "cwe_categories_pkey" PRIMARY KEY (id)
 );
 
@@ -355,6 +359,15 @@ CREATE TABLE "product_cve_counts" (
   CONSTRAINT "product_cve_counts_pkey" PRIMARY KEY (product_id)
 );
 
+CREATE TABLE "cwe_cve_counts" (
+  "cwe_id" text NOT NULL,
+  "cve_count" integer NOT NULL DEFAULT 0,
+  "kev_count" integer NOT NULL DEFAULT 0,
+  "updated_at" timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "cwe_cve_counts_pkey" PRIMARY KEY (cwe_id)
+);
+CREATE INDEX idx_cwe_cve_counts_cves ON cwe_cve_counts USING btree (cve_count DESC);
+
 CREATE TABLE "cve_change_events" (
   "id" text NOT NULL,
   "cve_id" character varying(32) NOT NULL,
@@ -368,3 +381,14 @@ CREATE TABLE "cve_change_events" (
 CREATE INDEX idx_cve_change_events_created ON cve_change_events USING btree (created_at, id);
 CREATE INDEX idx_cve_change_events_cve ON cve_change_events USING btree (cve_id);
 CREATE INDEX idx_cve_change_events_recorded ON cve_change_events USING btree (recorded_at, id);
+
+CREATE TABLE "malware_daily_stats" (
+  "id" serial NOT NULL,
+  "date" timestamp without time zone DEFAULT CURRENT_DATE,
+  "family_name" character varying(100),
+  "sample_count" integer,
+  "malware_type" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "malware_daily_stats_pkey" PRIMARY KEY (id),
+  CONSTRAINT "malware_daily_stats_date_family_name_key" UNIQUE (date, family_name)
+);

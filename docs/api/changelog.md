@@ -25,7 +25,7 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
-## 2026-12-20
+## 2026-12-23
 
 - `GET /news` and `GET /news/{id}` no longer return article text: `summary` is now always `null`.
   The field stays, with the same type, so clients keep working. Publishers own their articles, so
@@ -48,6 +48,11 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
   standing against each rate limit. Signed-in Settings only; API keys cannot call it.
 - Added `suspended_at` to API keys. A suspended key is refused like a revoked one until an
   administrator lifts the suspension.
+
+## 2026-12-21
+
+- Added `GET /stats/top-cwes` and `GET /stats/industries`: the same two lists the dashboard shows. Scope `stats:read`.
+- Added `GET /malware/families` and `GET /malware/daily`: malware families seen in MalwareBazaar with total samples and first and last day, and samples per day (at most 366 days per request). Responses carry a `source` object crediting MalwareBazaar (abuse.ch). Scope `stats:read`.
 
 ## 2026-12-20
 

@@ -72,8 +72,7 @@ const SourceSchema = z.object({
   datasets: z.array(z.string()).openapi({ description: 'The ids in datasets that use this source.' }),
   licence: z.string(),
   terms_url: z.string().url(),
-  notice: z.string().nullable().openapi({ description: 'Text the source asks you to show when you republish its data. null: none required.' }),
-  in_api: z.boolean().openapi({ description: 'false: used on whatcyber.com only, not served by the API.' }),
+  notice: z.string().nullable().openapi({ description: 'The credit to show when you republish this data: the source's own wording where it sets one. null: none needed.' }),
 }).openapi('DataSource');
 
 const StatusResponse = z.object({

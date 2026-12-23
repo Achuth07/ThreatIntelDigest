@@ -45,6 +45,10 @@ export const OPERATION_IDS: Record<string, string> = {
   'GET /weaknesses': 'listWeaknesses',
   'GET /weaknesses/{cwe_id}': 'getWeakness',
   'GET /weaknesses/{cwe_id}/cves': 'listWeaknessCves',
+  'GET /stats/top-cwes': 'getTopCwes',
+  'GET /stats/industries': 'getIndustries',
+  'GET /malware/families': 'listMalwareFamilies',
+  'GET /malware/daily': 'getMalwareDaily',
   'GET /changes': 'listChanges',
 };
 
@@ -53,6 +57,8 @@ const TAGS = [
   { name: 'KEV', description: "CISA's Known Exploited Vulnerabilities catalog." },
   { name: 'Vendors and products', description: 'Vendors and products from CPE data, with CVE counts.' },
   { name: 'Weaknesses', description: 'The CWE catalog, with how many CVEs list each weakness.' },
+  { name: 'Statistics', description: 'The same statistics the dashboard shows: top weaknesses and most targeted industries.' },
+  { name: 'Malware', description: 'Malware families and daily sample counts from MalwareBazaar (abuse.ch).' },
   { name: 'Threat actors', description: 'MITRE ATT&CK groups with techniques, linked CVEs and news coverage.' },
   { name: 'News', description: 'Security news from curated sources, linked to CVEs and threat actors.' },
   { name: 'Sync', description: 'Keep a copy of the data up to date: walk a list once with cursor=start, then poll /changes.' },

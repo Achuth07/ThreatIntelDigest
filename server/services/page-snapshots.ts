@@ -4,6 +4,7 @@ import type { RansomwareHub } from '../../client/src/lib/ransomware.js';
 import { UUID_PATTERN } from '../../client/src/lib/urls.js';
 import { actorsPage, loadActorDetail, loadActorList, type ActorDetail, type ActorListRow } from './actor-detail.js';
 import { load, loadKev, type PageApiResponse } from './cve-page-data.js';
+import type { DashboardOverview } from '../../shared/dashboard.js';
 import { getCweHub, getCweIndex, getProductHub, getVendorHub, getVendorIndex, type CweHub, type ProductHub, type Sql, type VendorHub } from './hub-data.js';
 import { getKevReport, getKevReportIndex, type KevReportIndexRow } from './kev-report.js';
 import type { CveHubData, FeedArticle, KevHubData } from './page-body.js';
@@ -58,6 +59,7 @@ export const readKevReportIndex = () => readFile<KevReportIndexRow[]>('kev-repor
 export const readRansomwareHub = () => readFile<RansomwareHub>('ransomware-groups');
 export const readActorList = () => readFile<ActorListRow[]>('actors');
 export const readSources = () => readFile<SourceRow[]>('sources');
+export const readDashboard = () => readFile<DashboardOverview>('dashboard');
 export const readLatestArticles = async (limit: number) => (await readFile<FeedArticle[]>('latest-articles')).slice(0, limit);
 export const readLatestCves = async (limit: number): Promise<CveHubData> => {
   const latest = await readFile<CveHubData>('latest-cves');
@@ -104,6 +106,7 @@ export async function snapshotApiResponse(pathname: string, method: string | und
       if (kind === 'cwe' && !product) return answer(await readCweHub(id.toUpperCase()));
       return null;
     }
+    if (path === '/api/stats/overview') return answer(await readDashboard());
     if (path === '/api/hubs/kev-reports') return answer(await readKevReportIndex());
     if (path === '/api/hubs/ransomware-groups') return answer(await readRansomwareHub());
     const report = path.match(/^\/api\/hubs\/kev-report\/(\d{4}-\d{2})$/);

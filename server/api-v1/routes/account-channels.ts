@@ -4,8 +4,12 @@ import { getDb } from '../../db.js';
 import { errorBody } from '../lib/responses.js';
 import { hit, rateLimitHeaders, type Limit } from '../rate-limit.js';
 import type { ApiEnv } from '../app.js';
+import { ProjectError, resolveProject } from '../../projects.js';
+import type { Project } from '../../../shared/projects.js';
 import { CHANNEL_TYPES, ChannelValidationError, MAX_CHANNELS, testMessage, type ChannelType } from '../../notifications/channels.js';
 import { encryptionConfigured, verifyUnsubscribeToken } from '../../notifications/crypto.js';
+import { checkAlertSettings } from '../../../shared/alerts.js';
+import { getAlertSettings, saveAlertSettings } from '../../notifications/alert-settings.js';
 import {
   ChannelLimitError, ChannelStateError, confirmByToken, createChannel, deleteChannel, deliver, getChannel, listChannels, listDeliveries,
   resendConfirmation, rotateSigningSecret, serializeChannel, unsubscribeChannel, updateChannel,
@@ -52,6 +56,17 @@ async function limited(c: Context<ApiEnv>, limits: Limit[], message: string) {
   return c.json(errorBody(c, 'rate_limited', message), 429);
 }
 
+async function projectFor(c: Context<ApiEnv>, projectId: unknown): Promise<Project | Response> {
+  try {
+    return await resolveProject(getDb() as any, c.get('admin').userId, projectId);
+  } catch (error) {
+    if (!(error instanceof ProjectError)) throw error;
+    return error.status === 404
+      ? c.json(errorBody(c, 'not_found', error.message), 404)
+      : invalid(c, 'project', error.message);
+  }
+}
+
 const invalid = (c: Context<ApiEnv>, field: string, message: string) =>
   c.json(errorBody(c, 'validation_error', message, { fields: [{ field, message }] }), 400);
 const notFound = (c: Context<ApiEnv>) => c.json(errorBody(c, 'not_found', 'No such channel.'), 404);
@@ -65,8 +80,30 @@ export function registerAccountChannelRoutes(v1: Hono<ApiEnv>) {
   v1.get('/account/channels', async c => {
     const denied = requireSession(c); if (denied) return denied;
     c.header('Cache-Control', 'no-store');
-    const rows = await listChannels(getDb(), c.get('admin').userId);
+    // ?project=<id> lists one project's channels (WHA-83); without it, all of the user's.
+    let projectId: string | undefined;
+    if (c.req.query('project')) {
+      const project = await projectFor(c, c.req.query('project'));
+      if (project instanceof Response) return project;
+      projectId = project.id;
+    }
+    const rows = await listChannels(getDb(), c.get('admin').userId, projectId);
     return c.json({ channels: rows.map(serializeChannel), max_channels: MAX_CHANNELS, types: CHANNEL_TYPES });
+  });
+
+  // Which CVE changes in followed technology are worth an alert (WHA-82).
+  v1.get('/account/alert-settings', async c => {
+    const denied = requireSession(c); if (denied) return denied;
+    c.header('Cache-Control', 'no-store');
+    return c.json({ settings: await getAlertSettings(getDb(), c.get('admin').userId) });
+  });
+
+  v1.put('/account/alert-settings', async c => {
+    const denied = requireSession(c); if (denied) return denied;
+    const checked = checkAlertSettings(await body(c));
+    if (!checked.ok) return invalid(c, checked.field, checked.message);
+    await saveAlertSettings(getDb(), c.get('admin').userId, checked.settings);
+    return c.json({ settings: checked.settings });
   });
 
   v1.get('/account/channels/deliveries', async c => {
@@ -91,9 +128,12 @@ export function registerAccountChannelRoutes(v1: Hono<ApiEnv>) {
     const admin = c.get('admin');
     const { rows } = await db.execute(sql`SELECT email, google_id IS NOT NULL AS google FROM users WHERE id = ${admin.userId}`);
     if (!rows[0]) return c.json(errorBody(c, 'forbidden', 'Account not found.'), 403);
+    // The project the channel sends alerts for (WHA-83); the default project when none is given.
+    const project = await projectFor(c, input.project);
+    if (project instanceof Response) return project;
     try {
       const created = await createChannel(db, { id: admin.userId, email: String(rows[0].email ?? ""), google: rows[0].google === true },
-        { type, name, url: input.url, email: input.email, headers: input.headers }, siteUrl(c));
+        { projectId: project.id, type, name, url: input.url, email: input.email, headers: input.headers }, siteUrl(c));
       console.log(`[notifications] user ${admin.userId} added ${type} channel ${created.row.id}`);
       return c.json({
         channel: serializeChannel(created.row),

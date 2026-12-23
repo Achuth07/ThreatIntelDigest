@@ -15,6 +15,7 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 | Threat actors, techniques, software | [MITRE ATT&CK](https://attack.mitre.org/) | Weekly |
 | Actor and CVE links | ATT&CK plus our own matching, each link with its source and confidence | Weekly |
 | News | The curated sources listed by `GET /sources` | At least daily |
+| Malware families and daily sample counts | [MalwareBazaar](https://bazaar.abuse.ch/) by abuse.ch | Daily |
 
 ## Checking freshness
 
@@ -44,7 +45,7 @@ curl https://api.whatcyber.com/v1/status
 
 ## Licences
 
-Each source has its own terms. They apply to you when you use or republish its data, and `GET /status` lists them in `sources`, with any notice to show. Read on 20 December 2026; the source's own page is the authority.
+Each source has its own terms. They apply to you when you use or republish its data, and `GET /status` lists them in `sources`, with any notice to show. Read in December 2026; the source's own page is the authority.
 
 | Source | Used for | Licence | What you must do if you republish |
 | --- | --- | --- | --- |
@@ -55,8 +56,9 @@ Each source has its own terms. They apply to you when you use or republish its d
 | [FIRST EPSS](https://www.first.org/epss/) | Exploit prediction scores | Free to use | FIRST asks for credit when EPSS is used in publications or products. |
 | [MITRE ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/) | Threat actors, techniques, software | Royalty-free licence, commercial use allowed | Show: "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation." |
 | [MITRE CWE](https://cwe.mitre.org/about/termsofuse.html) | Weakness names and descriptions | Royalty-free licence, commercial use allowed | Keep MITRE's copyright notice and the CWE terms of use with your copy. |
+| [MalwareBazaar](https://abuse.ch/terms-of-use/) | Malware families and daily sample counts | abuse.ch terms of use; not an open licence | Credit MalwareBazaar (abuse.ch). Ask abuse.ch before commercial use or republishing. |
 | News publishers (`GET /sources`) | Headlines and links | Owned by each publisher | Link to the original article. Don't copy article text. |
 
-Malware statistics on whatcyber.com come from [MalwareBazaar](https://bazaar.abuse.ch/), whose terms do not allow redistribution, so the API does not serve them.
+MalwareBazaar's terms allow free access for not-for-profit purposes, and say commercial users may need a paid subscription from Spamhaus. They don't mention reusing counts like ours. If you plan to use `/malware/*` data commercially or republish it, check with [abuse.ch](https://contact.abuse.ch/) first: we can't grant that permission for them. Responses from `/malware/*` carry a `source` object with the credit to show.
 
 The [API terms](/docs/terms) also ask you to credit WhatCyber, with a link, when you show its data outside your organisation.

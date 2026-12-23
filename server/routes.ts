@@ -140,6 +140,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
+  // Everything on the dashboard (WHA-114)
+  app.get('/api/stats/overview', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/stats/overview');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   // Top 25 CWEs Stats
   app.get('/api/stats/top-cwes', async (req, res) => {
     try {
@@ -262,6 +268,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/watchlist/feed', async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, '/api/watchlist/feed');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  // Follows API (WHA-80)
+  app.get('/api/follows', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/follows');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  app.post('/api/follows', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/follows');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  app.get(['/api/follows/search', '/api/follows/keyword-matches'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  app.post('/api/follows/convert', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, '/api/follows/convert');
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  // Importing technology from a file (WHA-89)
+  app.post(['/api/follows/import', '/api/follows/import/apply'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  app.delete('/api/follows/:id', async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, `/api/follows/${req.params.id}`);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  // Projects (WHA-83)
+  app.all(['/api/projects', '/api/projects/:id', '/api/projects/:id/overview'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 

@@ -6,7 +6,7 @@ description: The terms for using the WhatCyber API: acceptable use, attribution,
 
 # API terms of use
 
-Last updated: 20 December 2026
+Last updated: 23 December 2026
 
 These terms apply to the WhatCyber API at `https://api.whatcyber.com` and to the keys you create for it. They add to the [WhatCyber terms of service](/terms) and [privacy policy](/privacy). You accept them when you create your first API key. If you use the API for an organisation, you accept them for that organisation.
 
@@ -34,6 +34,7 @@ Most of the data comes from public sources with their own terms. They apply to y
 - **MITRE (CVE List, ATT&CK, CWE):** keep MITRE's copyright notice and the licence with any copy you redistribute.
 - **FIRST EPSS:** credit FIRST when you publish EPSS scores.
 - **CISA (KEV, Vulnrichment):** public domain under CC0. Don't use the CISA logo or DHS seal, or suggest CISA endorses you.
+- **MalwareBazaar (abuse.ch):** credit MalwareBazaar. Its terms are for not-for-profit use, and commercial users may need a subscription from Spamhaus. We can't grant that permission, so ask abuse.ch before you use `/malware/*` data commercially or republish it.
 - **News:** the API gives only headlines and links. The articles belong to their publishers: link to them, and don't copy their text.
 
 ## No warranty

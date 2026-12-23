@@ -43,6 +43,7 @@ export const NOINDEX_PATHS = [
   '/onboarding',
   '/settings',
   '/watchlist',
+  '/projects',
   '/admin',
   '/report-bugs',
   '/article',

@@ -70,7 +70,7 @@ export const KEY_ELIGIBILITY_MESSAGE = 'API keys need an account that signs in w
 
 // The API terms (docs/api/terms.md) as dated there. Changing the terms means a new date here, and
 // everyone accepts again before their next new key.
-export const API_TERMS_VERSION = '2026-12-20';
+export const API_TERMS_VERSION = '2026-12-23';
 export const API_TERMS_URL = 'https://www.whatcyber.com/docs/terms';
 
 export async function hasAcceptedTerms(db: Executor, userId: number): Promise<boolean> {

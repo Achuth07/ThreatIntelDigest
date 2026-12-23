@@ -7,10 +7,11 @@ import {
 import { decryptConfig, encryptConfig, hashToken, newConfirmToken, newSigningSecret, signWebhook, unsubscribeToken } from './crypto.js';
 import { channelDisabledEmail, confirmationEmail, notificationEmail, resendSender, type EmailSender } from './email.js';
 import { createSafeTransport, resolvePublicAddress, UnsafeUrlError, type PostResult, type Resolver, type Transport } from './safe-fetch.js';
+import { ensureDefaultProject } from '../projects.js';
 
 // Notification channels (WHA-81): storing them, confirming email addresses, and delivering
-// messages with retries. The alert engine (WHA-82) calls deliver() for each alert, and
-// processDueRetries() on its schedule.
+// messages with retries. The alert engine (alerts.ts, WHA-82) writes its messages with
+// queueAlert(), and processDueRetries() sends them.
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
@@ -36,6 +37,8 @@ export function setNotificationIoForTests(io: { transport?: Transport; email?: E
 export interface ChannelRow {
   id: string;
   user_id: number;
+  /** The project whose alerts the channel receives (WHA-83). */
+  project_id: string;
   type: ChannelType;
   name: string;
   config_encrypted: string;
@@ -49,6 +52,7 @@ export interface ChannelRow {
   last_error: string | null;
   consecutive_failures: number;
   disabled_reason: string | null;
+  is_account_email: boolean;
   created_at: Date | string;
 }
 
@@ -58,6 +62,7 @@ const iso = (value: Date | string | null) => (value ? new Date(value).toISOStrin
 export function serializeChannel(row: ChannelRow) {
   return {
     id: row.id,
+    project_id: row.project_id,
     type: row.type,
     name: row.name,
     target: row.target_hint,
@@ -95,11 +100,15 @@ export function serializeDelivery(row: any) {
 
 export class ChannelLimitError extends Error {}
 
-const CHANNEL_COLUMNS = sql`id, user_id, type, name, config_encrypted, target_hint, header_names, enabled, confirmed_at, confirm_expires_at,
-  last_status, last_status_at, last_error, consecutive_failures, disabled_reason, created_at`;
+const CHANNEL_COLUMNS = sql`id, user_id, project_id, type, name, config_encrypted, target_hint, header_names, enabled, confirmed_at, confirm_expires_at,
+  last_status, last_status_at, last_error, consecutive_failures, disabled_reason, is_account_email, created_at`;
 
-export async function listChannels(db: Executor, userId: number): Promise<ChannelRow[]> {
-  const { rows } = await db.execute(sql`SELECT ${CHANNEL_COLUMNS} FROM notification_channels WHERE user_id = ${userId} ORDER BY created_at`);
+/** The user's channels, or only those of one project. */
+export async function listChannels(db: Executor, userId: number, projectId?: string): Promise<ChannelRow[]> {
+  const { rows } = await db.execute(sql`
+    SELECT ${CHANNEL_COLUMNS} FROM notification_channels
+    WHERE user_id = ${userId} ${projectId ? sql`AND project_id = ${projectId}::uuid` : sql``}
+    ORDER BY created_at`);
   return rows;
 }
 
@@ -109,7 +118,8 @@ export async function getChannel(db: Executor, userId: number, id: string): Prom
   return rows[0] ?? null;
 }
 
-export interface NewChannelInput { type: ChannelType; name: string; url?: unknown; email?: unknown; headers?: unknown }
+/** projectId: one of the user's projects, already checked by the caller (server/projects.ts). */
+export interface NewChannelInput { projectId: string; type: ChannelType; name: string; url?: unknown; email?: unknown; headers?: unknown }
 export interface Account { id: number; email: string; google: boolean }
 
 // Creates a channel. Webhook channels return their signing secret once; email channels to an
@@ -147,9 +157,9 @@ export async function createChannel(db: Executor, account: Account, input: NewCh
   const confirm = confirmed ? null : newConfirmToken();
   const headerNames = input.type === 'webhook' ? Object.keys((config as WebhookConfig).headers) : [];
   const { rows } = await db.execute(sql`
-    INSERT INTO notification_channels (id, user_id, type, name, config_encrypted, target_hint, header_names, enabled,
+    INSERT INTO notification_channels (id, user_id, project_id, type, name, config_encrypted, target_hint, header_names, enabled,
       confirmed_at, confirm_token_hash, confirm_expires_at)
-    VALUES (${id}::uuid, ${account.id}, ${input.type}, ${name}, ${encryptConfig(id, config)}, ${targetHint(input.type, config)},
+    VALUES (${id}::uuid, ${account.id}, ${input.projectId}::uuid, ${input.type}, ${name}, ${encryptConfig(id, config)}, ${targetHint(input.type, config)},
       ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(headerNames)}::jsonb)),
       ${confirmed}, ${confirmed ? sql`now()` : sql`NULL`}, ${confirm?.hash ?? null},
       ${confirm ? sql`now() + make_interval(hours => ${CONFIRM_TTL_HOURS})` : sql`NULL`})
@@ -181,9 +191,45 @@ export async function confirmByToken(db: Executor, token: string): Promise<strin
     UPDATE notification_channels
     SET confirmed_at = now(), enabled = true, confirm_token_hash = NULL, confirm_expires_at = NULL, updated_at = now()
     WHERE confirm_token_hash = ${hashToken(token)} AND confirm_expires_at > now()
-    RETURNING name
+    RETURNING name, user_id, is_account_email
   `);
+  if (rows[0]) await mirrorToPreference(db, rows[0], true);
   return rows[0]?.name ?? null;
+}
+
+// The "Watchlist Alerts" switch and the account email channel are two views of one setting, so a
+// change to the channel is written back to the switch (WHA-82).
+async function mirrorToPreference(db: Executor, row: { user_id: number; is_account_email: boolean }, on: boolean) {
+  if (row.is_account_email) await db.execute(sql`UPDATE user_preferences SET email_watchlist_alerts = ${on} WHERE user_id = ${row.user_id}`);
+}
+
+// Applies the "Watchlist Alerts" switch: a channel for the account's own address, created the first
+// time it is turned on. An address Google has not verified gets a confirmation link first.
+export async function syncAccountEmail(db: Executor, userId: number, on: boolean, siteUrl: string): Promise<void> {
+  const channels = await listChannels(db, userId);
+  let channel = channels.find(c => c.is_account_email);
+  if (!on) {
+    if (channel?.enabled) await db.execute(sql`UPDATE notification_channels SET enabled = false, updated_at = now() WHERE id = ${channel.id}::uuid`);
+    return;
+  }
+  let created = false;
+  if (!channel) {
+    const { rows } = await db.execute(sql`SELECT email, google_id IS NOT NULL AS google FROM users WHERE id = ${userId}`);
+    if (!rows[0]) return;
+    const email = String(rows[0].email);
+    // Someone who already added this address by hand should not get every alert twice.
+    channel = channels.find(c => c.type === 'email' && c.target_hint.toLowerCase() === email.trim().toLowerCase());
+    if (!channel) {
+      // The switch's channel gets the alerts of the user's default project (WHA-83).
+      const project = await ensureDefaultProject(db, userId);
+      channel = (await createChannel(db, { id: userId, email, google: rows[0].google === true }, { projectId: project.id, type: 'email', name: 'Account email', email }, siteUrl)).row;
+      created = true;
+    }
+    await db.execute(sql`UPDATE notification_channels SET is_account_email = true WHERE id = ${channel.id}::uuid`);
+  }
+  const expired = channel.confirmed_at === null && channel.confirm_expires_at !== null && new Date(channel.confirm_expires_at!) < new Date();
+  if (!created && expired) await resendConfirmation(db, channel, siteUrl);
+  if (channel.confirmed_at !== null && !channel.enabled) await updateChannel(db, channel, { enabled: true });
 }
 
 // One-click unsubscribe: turns the channel off. Returns its name, or null if it no longer exists.
@@ -191,8 +237,9 @@ export async function unsubscribeChannel(db: Executor, channelId: string): Promi
   const { rows } = await db.execute(sql`
     UPDATE notification_channels
     SET enabled = false, disabled_reason = CASE WHEN enabled THEN 'Unsubscribed from an email.' ELSE disabled_reason END, updated_at = now()
-    WHERE id = ${channelId}::uuid RETURNING name
+    WHERE id = ${channelId}::uuid RETURNING name, user_id, is_account_email
   `);
+  if (rows[0]) await mirrorToPreference(db, rows[0], false);
   return rows[0]?.name ?? null;
 }
 
@@ -216,12 +263,14 @@ export async function updateChannel(db: Executor, row: ChannelRow, input: { name
     WHERE id = ${row.id}::uuid
     RETURNING ${CHANNEL_COLUMNS}
   `);
+  if (input.enabled !== undefined) await mirrorToPreference(db, row, input.enabled);
   return rows[0];
 }
 
 export async function deleteChannel(db: Executor, userId: number, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const { rows } = await db.execute(sql`DELETE FROM notification_channels WHERE id = ${id}::uuid AND user_id = ${userId} RETURNING id`);
+  const { rows } = await db.execute(sql`DELETE FROM notification_channels WHERE id = ${id}::uuid AND user_id = ${userId} RETURNING user_id, is_account_email`);
+  if (rows[0]) await mirrorToPreference(db, rows[0], false);
   return rows.length === 1;
 }
 
@@ -318,6 +367,7 @@ async function disableForFailures(db: Executor, row: ChannelRow, error: string, 
   const { rows } = await db.execute(sql`
     UPDATE notification_channels SET enabled = false, disabled_reason = ${reason}, updated_at = now()
     WHERE id = ${row.id}::uuid AND enabled RETURNING (SELECT email FROM users WHERE id = notification_channels.user_id) AS owner_email`);
+  if (rows[0]) await mirrorToPreference(db, row, false);
   const owner = rows[0]?.owner_email;
   if (!owner) return;
   const sent = await sendEmail(channelDisabledEmail(owner, row.name, error, `${siteUrl}/settings`));
@@ -338,15 +388,24 @@ export async function deliver(db: Executor, row: ChannelRow, message: Notificati
   return serializeDelivery({ ...saved[0], channel_name: row.name, channel_type: row.type });
 }
 
-// Retries alerts that are due. Claims rows with SKIP LOCKED, so two runs never send the same one.
+// Stores an alert for processDueRetries() to send. The engine calls this inside the transaction that
+// moves its watermark, so a message is either queued exactly once or not at all.
+export async function queueAlert(db: Executor, channel: { id: string; user_id: number }, deliveryId: string, message: NotificationMessage) {
+  await db.execute(sql`
+    INSERT INTO notification_deliveries (id, channel_id, user_id, kind, title, status, message, next_attempt_at)
+    VALUES (${deliveryId}::uuid, ${channel.id}::uuid, ${channel.user_id}, 'alert', ${message.title.slice(0, 200)}, 'retrying', ${JSON.stringify(message)}::jsonb, now())`);
+}
+
+// Sends queued alerts, and retries failed ones that are due. Claims rows with SKIP LOCKED, so two runs never send the same one.
 export async function processDueRetries(db: Executor, siteUrl: string, limit = 25): Promise<{ attempted: number; delivered: number }> {
   const { rows } = await db.execute(sql`
-    UPDATE notification_deliveries SET status = 'pending'
+    UPDATE notification_deliveries SET status = 'pending', next_attempt_at = now()
     WHERE id IN (
       SELECT id FROM notification_deliveries WHERE status = 'retrying' AND next_attempt_at <= now()
       ORDER BY next_attempt_at LIMIT ${limit} FOR UPDATE SKIP LOCKED)
     RETURNING id, channel_id, attempts, message, created_at`);
   let delivered = 0;
+  let lastEmailAt = 0;
   for (const delivery of rows) {
     const { rows: channels } = await db.execute(sql`SELECT ${CHANNEL_COLUMNS} FROM notification_channels WHERE id = ${delivery.channel_id}::uuid`);
     const channel: ChannelRow | undefined = channels[0];
@@ -357,11 +416,26 @@ export async function processDueRetries(db: Executor, siteUrl: string, limit = 2
           message = NULL, next_attempt_at = NULL, completed_at = now() WHERE id = ${delivery.id}::uuid`);
       continue;
     }
+    // Resend allows two requests a second.
+    if (channel.type === 'email') {
+      await new Promise(done => setTimeout(done, Math.max(0, lastEmailAt + 550 - Date.now())));
+      lastEmailAt = Date.now();
+    }
     const result = await attempt(channel, message, delivery.id, new Date(delivery.created_at), siteUrl);
     await finish(db, channel, delivery.id, 'alert', delivery.attempts + 1, message, result, siteUrl);
     if (result.ok) delivered++;
   }
   return { attempted: rows.length, delivered };
+}
+
+// A run killed between claiming a message and recording the result leaves it 'pending'. It may have
+// been sent, so it is marked failed rather than sent again. Alerts keep next_attempt_at while claimed.
+export async function failInterrupted(db: Executor): Promise<number> {
+  const { rows } = await db.execute(sql`
+    UPDATE notification_deliveries SET status = 'failed', error = 'Interrupted while sending, so it may or may not have arrived.',
+      message = NULL, next_attempt_at = NULL, completed_at = now()
+    WHERE status = 'pending' AND coalesce(next_attempt_at, created_at) < now() - interval '1 hour' RETURNING id`);
+  return rows.length;
 }
 
 export async function pruneOldDeliveries(db: Executor): Promise<number> {

@@ -7,6 +7,7 @@ import { VulnsSidebar } from '@/components/layout/sidebars/vulns-sidebar';
 import { SEO } from '@/components/seo';
 import { HubCveList, HubKevList, HubNewsList, HubSection, SeverityStrip } from '@/components/hub-lists';
 import { useSsrHandoff } from '@/lib/ssr-handoff';
+import { FollowButton } from '@/components/follow-button';
 import { vendorSeo } from '@/lib/seo-text';
 import { VENDORS_HUB, cweUrl, productUrl, vendorUrl } from '@/lib/urls';
 import type { VendorHub } from '../../../server/services/hub-data';
@@ -64,7 +65,10 @@ export default function VendorDetailPage() {
             </Link>{' '}
             / <span className="text-slate-300">{hub.name}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{hub.name} vulnerabilities</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{hub.name} vulnerabilities</h1>
+            {slug && <FollowButton type="vendor" vendor={slug} name={hub.name} />}
+          </div>
           <p className="max-w-3xl text-slate-400">
             {hub.name} has {hub.cveCount.toLocaleString('en-US')} CVEs recorded in the National Vulnerability Database
             {hub.kevCount > 0 ? `, ${hub.kevCount.toLocaleString('en-US')} of them in CISA's Known Exploited Vulnerabilities (KEV) catalog` : ''}.
