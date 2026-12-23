@@ -117,7 +117,8 @@ describe('alert engine', () => {
   it('groups everything for a user into one message per channel, a CVE once', async () => {
     await start(); await webhook(); await webhook(ADMIN.id, 'Second');
     await follow({ type: 'vendor', vendor: 'apache' }); await follow({ type: 'product', target: '2' });
-    await change('CVE-2024-0002', ['cvss']); await change('CVE-2024-0002', ['products']); await change('CVE-2024-0003', ['new_cve']);
+    // Different times: change_types follows recorded_at, and two inserts can share a timestamp.
+    await change('CVE-2024-0002', ['cvss'], '11 minutes'); await change('CVE-2024-0002', ['products']); await change('CVE-2024-0003', ['new_cve']);
     expect(await run()).toMatchObject({ messages: 2 });
     expect(posts).toHaveLength(2);
     expect(posts[0].data.total).toBe(2);
