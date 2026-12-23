@@ -25,6 +25,18 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
+## 2026-12-23
+
+- `GET /news` and `GET /news/{id}` no longer return article text: `summary` is now always `null`.
+  The field stays, with the same type, so clients keep working. Publishers own their articles, so
+  the API gives the headline and a link to the original. Fetch the article from `url` if you need it.
+- `GET /status` has a new `sources` list: each data source with its licence, terms and the notice
+  to show when you republish its data. See [Data sources](/docs/data-sources#licences).
+- Published the [API terms of use](/docs/terms). Creating your first key in Settings now asks you to
+  accept them. `POST /account/keys` takes `accept_terms: true` and answers `400 terms_required`
+  until the current terms are accepted; `GET /account/keys` reports `terms_accepted`. API keys
+  cannot call these routes, so integrations are unaffected.
+
 ## 2026-12-14
 
 - Added `GET /me`: the calling key's name, scopes and expiry, the plan, each limit with what is

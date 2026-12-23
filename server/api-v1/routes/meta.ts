@@ -1,6 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
 import { getDb } from '../../db.js';
+import { DATA_SOURCES } from '../lib/data-sources.js';
 import { DATASETS, datasetReports, overallStatus, type DatasetReport } from '../../services/dataset-status.js';
 import { READ_SCOPES } from '../api-keys.js';
 import { quotaFor, utcDay } from '../usage.js';
@@ -64,11 +65,22 @@ const DatasetSchema = z.object({
   message: z.string().nullable(),
 });
 
+const SourceSchema = z.object({
+  id: z.string().openapi({ example: 'nvd' }),
+  name: z.string(),
+  publisher: z.string(),
+  datasets: z.array(z.string()).openapi({ description: 'The ids in datasets that use this source.' }),
+  licence: z.string(),
+  terms_url: z.string().url(),
+  notice: z.string().nullable().openapi({ description: 'The credit to show when you republish this data: in the wording the source sets, if any. null: none needed.' }),
+}).openapi('DataSource');
+
 const StatusResponse = z.object({
   status: z.enum(['ok', 'degraded']).openapi({ description: 'degraded when any dataset is degraded.' }),
   api_version: z.string().openapi({ example: 'v1' }),
   time: z.string().datetime(),
   datasets: z.array(DatasetSchema),
+  sources: z.array(SourceSchema).openapi({ description: 'Where the data comes from, its licence, and the notice to show if you republish it. See https://www.whatcyber.com/docs/data-sources.' }),
 }).openapi('Status');
 
 const statusRoute = createRoute({
@@ -123,6 +135,6 @@ export function registerMetaRoutes(v1: OpenAPIHono<ApiEnv>) {
     const now = Date.now();
     if (!cached || now - cached.at > CACHE_MS) cached = { at: now, datasets: await datasetReports(getDb(), now) };
     c.header('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}`);
-    return c.json({ status: overallStatus(cached.datasets), api_version: 'v1', time: new Date(cached.at).toISOString(), datasets: cached.datasets }, 200);
+    return c.json({ status: overallStatus(cached.datasets), api_version: 'v1', time: new Date(cached.at).toISOString(), datasets: cached.datasets, sources: DATA_SOURCES }, 200);
   });
 }

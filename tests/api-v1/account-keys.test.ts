@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { API_TERMS_VERSION } from '../../server/api-v1/api-keys.js';
 import { useTestDb } from '../helpers/db.js';
 import { apiKey, call, sessionToken } from '../helpers/request.js';
 import { expectContract } from '../helpers/contract.js';
-import { OTHER_USER } from '../helpers/seed.js';
+import { ADMIN, OTHER_USER } from '../helpers/seed.js';
 
 const testDb = useTestDb();
 const token = () => sessionToken();
+// Most tests here are about keys, not the terms: start with the current terms accepted.
+beforeEach(async () => { await testDb.pg.query(`UPDATE users SET api_terms_version = $1, api_terms_accepted_at = now()`, [API_TERMS_VERSION]); });
 
 describe('/v1/account/keys', () => {
   it('creates, lists, uses and revokes a key', async () => {
@@ -121,6 +124,34 @@ describe('/v1/account/keys', () => {
     expect(listed.keys.map((k: any) => k.id)).not.toContain(summary.id);
     const { rows } = await testDb.pg.query<{ name: string; revoked: boolean }>(`SELECT name, revoked_at IS NOT NULL AS revoked FROM api_keys WHERE id = $1`, [summary.id]);
     expect(rows[0]).toEqual({ name: 'not yours', revoked: false });
+  });
+});
+
+describe('API terms (WHA-73)', () => {
+  beforeEach(async () => { await testDb.pg.query(`UPDATE users SET api_terms_version = NULL, api_terms_accepted_at = NULL`); });
+  const create = (body: Record<string, unknown>) => call('/v1/account/keys', { method: 'POST', token: token(), body: { name: 'Terms test', ...body } });
+  const accepted = async () => (await testDb.pg.query<any>(`SELECT api_terms_version, api_terms_accepted_at FROM users WHERE id = ${ADMIN.id}`)).rows[0];
+
+  it('refuses a first key until the terms are accepted', async () => {
+    const res = await create({});
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('terms_required');
+    expect((await testDb.pg.query<any>('SELECT count(*)::int AS n FROM api_keys WHERE name = $1', ['Terms test'])).rows[0].n).toBe(0);
+    expect((await create({ accept_terms: false })).status).toBe(400);
+  });
+
+  it('records the acceptance once, with the key that accepted it', async () => {
+    const list = async () => (await call('/v1/account/keys', { token: token() })).json();
+    expect(await list()).toMatchObject({ terms_accepted: false, terms_version: API_TERMS_VERSION, terms_url: 'https://www.whatcyber.com/docs/terms' });
+    expect((await create({ accept_terms: true })).status).toBe(201);
+    expect((await accepted()).api_terms_version).toBe(API_TERMS_VERSION);
+    expect((await list()).terms_accepted).toBe(true);
+    expect((await create({ name: 'Second key' })).status).toBe(201);
+  });
+
+  it('asks again when the terms change', async () => {
+    await testDb.pg.query(`UPDATE users SET api_terms_version = '2020-01-01', api_terms_accepted_at = now()`);
+    expect((await create({})).status).toBe(400);
   });
 });
 

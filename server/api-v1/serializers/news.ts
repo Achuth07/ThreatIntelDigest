@@ -1,10 +1,10 @@
 import { z } from '@hono/zod-openapi';
 import { toIso } from '../lib/responses.js';
-import { SUMMARY_MAX, plainText, shortSummary } from '../lib/text.js';
+import { plainText } from '../lib/text.js';
 import { SITE } from './cve.js';
 
-// News serialisers for v1 (WHA-63). Title, a short plain-text summary and the link only: the API
-// never serves an article's full text.
+// News serialisers for v1 (WHA-63). Headline and link only (WHA-73): the publishers own their
+// text and grant no licence to redistribute it, so summary stays in the schema but is always null.
 
 export const THREAT_LEVELS = ['critical', 'high', 'medium', 'low'] as const;
 
@@ -13,7 +13,7 @@ const LinkedActor = z.object({ name: z.string(), attack_id: z.string().nullable(
 export const NewsItemSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
-  summary: z.string().nullable().openapi({ description: `The feed's summary as plain text, at most ${SUMMARY_MAX} characters.` }),
+  summary: z.string().nullable().openapi({ description: 'Always null. Publishers own their article text, so the API gives the headline and a link to the original article only. Kept so existing clients do not break.' }),
   url: z.string().openapi({ description: 'The article on the publisher\'s site.' }),
   source: z.string(),
   published_at: z.string().datetime(),
@@ -30,7 +30,7 @@ export function serializeNewsItem(row: any): z.infer<typeof NewsItemSchema> {
   return {
     id: row.id,
     title: plainText(row.title),
-    summary: shortSummary(row.summary),
+    summary: null,
     url: row.url,
     source: row.source,
     published_at: toIso(row.published_at)!,

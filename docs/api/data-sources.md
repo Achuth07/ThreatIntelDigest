@@ -35,7 +35,7 @@ curl https://api.whatcyber.com/v1/status
 
 - **CVEs:** every CVE published since 1 January 2021. Coverage of older CVEs is partial.
 - **Change history:** `/changes` keeps 90 days.
-- **News:** articles are kept for their links to CVEs and threat actors. Text is limited to a short excerpt with a link to the publisher.
+- **News:** the API gives each article's headline, source, date and links to CVEs and threat actors, with a link to the original. It gives no article text: the publishers own it.
 
 ## Which score is which
 
@@ -43,6 +43,22 @@ curl https://api.whatcyber.com/v1/status
 - `severity` comes from that best score.
 - `epss.score` is the probability of exploitation in the next 30 days, from 0 to 1. `epss.percentile` ranks it against all other CVEs.
 
-## Attribution
+## Licences
 
-NVD, the CVE List, CISA KEV, EPSS, ATT&CK and MalwareBazaar have their own terms. Responses from `/malware/*` carry a `source` object naming MalwareBazaar and abuse.ch; credit them when you republish those counts. If you republish their data, credit them as their terms ask. News excerpts belong to their publishers; link to the original article.
+Each source has its own terms. They apply to you when you use or republish its data, and `GET /status` lists them in `sources`, with any notice to show. Read in December 2026; the source's own page is the authority.
+
+| Source | Used for | Licence | What you must do if you republish |
+| --- | --- | --- | --- |
+| [NVD](https://nvd.nist.gov/developers/terms-of-use) | CVE records, CVSS, CWEs, CPE products | NVD terms of use | Show: "This product uses the NVD API but is not endorsed or certified by the NVD." Don't use the NVD name to suggest endorsement. |
+| [CVE List](https://www.cve.org/Legal/TermsOfUse) | CVE records, CNA scores | Royalty-free licence from MITRE | Keep MITRE's copyright notice and the CVE terms of use with your copy. |
+| [CISA Vulnrichment](https://github.com/cisagov/vulnrichment) | CVSS 4.0, SSVC, CISA scores | CC0 1.0 | Nothing. Don't suggest CISA endorses you. |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploited vulnerabilities | CC0 1.0 | Nothing. Don't use the CISA logo or DHS seal, or suggest endorsement. |
+| [FIRST EPSS](https://www.first.org/epss/) | Exploit prediction scores | Free to use | FIRST asks for credit when EPSS is used in publications or products. |
+| [MITRE ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/) | Threat actors, techniques, software | Royalty-free licence, commercial use allowed | Show: "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation." |
+| [MITRE CWE](https://cwe.mitre.org/about/termsofuse.html) | Weakness names and descriptions | Royalty-free licence, commercial use allowed | Keep MITRE's copyright notice and the CWE terms of use with your copy. |
+| [MalwareBazaar](https://abuse.ch/terms-of-use/) | Malware families and daily sample counts | abuse.ch terms of use; not an open licence | Credit MalwareBazaar (abuse.ch). Ask abuse.ch before commercial use or republishing. |
+| News publishers (`GET /sources`) | Headlines and links | Owned by each publisher | Link to the original article. Don't copy article text. |
+
+MalwareBazaar's terms allow free access for not-for-profit purposes, and say commercial users may need a paid subscription from Spamhaus. They don't mention reusing counts like ours. If you plan to use `/malware/*` data commercially or republish it, check with [abuse.ch](https://contact.abuse.ch/) first: we can't grant that permission for them. Responses from `/malware/*` carry a `source` object with the credit to show.
+
+The [API terms](/docs/terms) also ask you to credit WhatCyber, with a link, when you show its data outside your organisation.
