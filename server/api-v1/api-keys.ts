@@ -83,6 +83,20 @@ export class KeyLimitError extends Error {}
 // address. When WHA-36 lands, accept email accounts verified through the link as well.
 export const KEY_ELIGIBILITY_MESSAGE = 'API keys need an account that signs in with Google for now, because email sign-ups are not verified yet. Sign in with Google using the same address to create keys.';
 
+// The API terms (docs/api/terms.md) as dated there. Changing the terms means a new date here, and
+// everyone accepts again before their next new key.
+export const API_TERMS_VERSION = '2026-12-23';
+export const API_TERMS_URL = 'https://www.whatcyber.com/docs/terms';
+
+export async function hasAcceptedTerms(db: Executor, userId: number): Promise<boolean> {
+  const { rows } = await db.execute(sql`SELECT api_terms_version FROM users WHERE id = ${userId}`);
+  return rows[0]?.api_terms_version === API_TERMS_VERSION;
+}
+
+export async function acceptTerms(db: Executor, userId: number): Promise<void> {
+  await db.execute(sql`UPDATE users SET api_terms_accepted_at = now(), api_terms_version = ${API_TERMS_VERSION} WHERE id = ${userId}`);
+}
+
 export async function canCreateKeys(db: Executor, userId: number): Promise<boolean> {
   const { rows } = await db.execute(sql`SELECT google_id IS NOT NULL AS google FROM users WHERE id = ${userId}`);
   return rows[0]?.google === true;

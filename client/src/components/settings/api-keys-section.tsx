@@ -80,6 +80,10 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
   const [expiry, setExpiry] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
+  // WHA-73: the API terms are accepted once, with the first key created under them.
+  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsUrl, setTermsUrl] = useState('/docs/terms');
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -96,9 +100,11 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null }>('GET', owner ? `?organization_id=${owner}` : '');
+      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null; terms_accepted?: boolean; terms_url?: string }>('GET', owner ? `?organization_id=${owner}` : '');
       setKeys(data?.keys ?? []);
       setMaxKeys(data?.max_active_keys ?? 5);
+      setTermsAccepted(data?.terms_accepted !== false);
+      if (data?.terms_url) setTermsUrl(new URL(data.terms_url).pathname);
       setBlockedReason(data?.can_create_keys === false ? data.create_blocked_reason ?? 'This account cannot create API keys yet.' : null);
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load your keys.');
@@ -135,16 +141,18 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setScopes(SCOPES.map(s => s.id));
     setExpiry('');
     setCreateError('');
+    setAcceptTerms(false);
     setCreateOpen(true);
   };
 
   const create = async () => {
-    if (!name.trim() || scopes.length === 0) return;
+    if (!name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms)) return;
     setCreating(true);
     setCreateError('');
     try {
-      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null, ...(owner ? { organization_id: owner } : {}) });
+      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null, ...(termsAccepted ? {} : { accept_terms: true }), ...(owner ? { organization_id: owner } : {}) });
       setCreateOpen(false);
+      setTermsAccepted(true);
       setCopied(false);
       setNewKey(data!.key);
       setKeys(current => [data!.api_key, ...current]);
@@ -343,11 +351,21 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
                 {EXPIRY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </div>
+            {!termsAccepted && (
+              <label className="flex items-start gap-2 text-sm text-slate-300" data-testid="api-terms-checkbox">
+                <Checkbox className="mt-0.5" checked={acceptTerms} onCheckedChange={checked => setAcceptTerms(checked === true)} />
+                <span>
+                  I accept the{' '}
+                  <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline">API terms of use</a>,
+                  including the data sources' own terms.
+                </span>
+              </label>
+            )}
             {createError && <p className="text-sm text-red-400">{createError}</p>}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creating} className="text-slate-300">Cancel</Button>
-            <Button onClick={create} disabled={creating || !name.trim() || scopes.length === 0} className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-600">
+            <Button onClick={create} disabled={creating || !name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms)} className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-600">
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
               Create key
             </Button>
