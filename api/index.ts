@@ -18,6 +18,7 @@ import { getDashboardOverview, publishDashboard } from '../server/services/dashb
 import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
+import { applyImport, previewImport } from '../server/tech-import/index.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 import { ProjectError, createProject, deleteProject, listProjects, projectOverview, resolveProject, updateProject } from '../server/projects.js';
@@ -5821,6 +5822,13 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
     }
     if (id === 'convert' && req.method === 'POST') {
       return res.status(201).json({ follow: await convertKeyword(db, userId, project!.id, body.keywordId) });
+    }
+    // Importing technology from an SBOM, CPE list or CSV (WHA-89): review first, then save.
+    if (id === 'import' && req.method === 'POST') {
+      return res.status(200).json(await previewImport(db, userId, project!.id, body.file));
+    }
+    if (id === 'import/apply' && req.method === 'POST') {
+      return res.status(200).json(await applyImport(db, userId, project!.id, { mode: body.mode, targets: body.targets }));
     }
     if (!id && req.method === 'POST') {
       const { follow, created } = await addFollow(db, userId, project!.id, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });

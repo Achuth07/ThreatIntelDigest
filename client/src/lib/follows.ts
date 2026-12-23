@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { useCurrentProject, withProject } from '@/lib/projects';
@@ -45,20 +45,22 @@ export function findFollow(follows: Follow[], type: FollowType, target?: string,
   return target === undefined ? undefined : follows.find((f) => f.type === type && f.target.toLowerCase() === target.toLowerCase());
 }
 
-async function errorMessage(error: unknown): Promise<string> {
+export async function followErrorMessage(error: unknown): Promise<string> {
   // apiRequest throws "<status>: <body>"; show the server's message when there is one.
   const text = error instanceof Error ? error.message : '';
   const body = text.replace(/^\d+:\s*/, '');
   try { return JSON.parse(body).error ?? body; } catch { return body || 'Please try again.'; }
 }
 
+export function refreshFollows(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: FOLLOWS_KEY });
+  queryClient.invalidateQueries({ queryKey: FEED_KEY });
+}
+
 export function useFollowMutations() {
   const queryClient = useQueryClient();
   const { id: projectId } = useCurrentProject();
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: FOLLOWS_KEY });
-    queryClient.invalidateQueries({ queryKey: FEED_KEY });
-  };
+  const refresh = () => refreshFollows(queryClient);
   const follow = useMutation({
     mutationFn: async (target: FollowTarget) =>
       (await apiRequest('POST', '/api/follows', { ...target, project: projectId })).json() as Promise<{ follow: Follow }>,
@@ -68,5 +70,5 @@ export function useFollowMutations() {
     mutationFn: async (id: string) => { await apiRequest('DELETE', `/api/follows/${id}`); },
     onSuccess: refresh,
   });
-  return { follow, unfollow, errorMessage };
+  return { follow, unfollow, errorMessage: followErrorMessage };
 }

@@ -292,6 +292,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
+  // Importing technology from a file (WHA-89)
+  app.post(['/api/follows/import', '/api/follows/import/apply'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
   app.delete('/api/follows/:id', async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, `/api/follows/${req.params.id}`);
     await consolidatedApiHandler(mockReq as any, mockRes as any);

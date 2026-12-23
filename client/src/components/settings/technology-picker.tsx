@@ -9,6 +9,7 @@ import { apiRequest } from '@/lib/queryClient';
 import { useDebounce } from '@/hooks/use-debounce';
 import { findFollow, useFollowMutations, useFollows } from '@/lib/follows';
 import { productUrl, vendorUrl } from '@/lib/urls';
+import { TechnologyImport } from './technology-import';
 import type { Follow } from '@shared/follows';
 
 // Settings > Following > Vendors and products (WHA-79): search the catalog and follow a vendor or a
@@ -60,9 +61,12 @@ export function TechnologyPicker() {
         <h3 className="flex items-center gap-2 text-sm font-medium text-slate-300"><Server className="h-4 w-4" /> Vendors and products</h3>
         {maxTechnology && <span className="text-xs text-slate-500">{technology.length} here · up to {maxTechnology} across projects</span>}
       </div>
-      <p className="text-xs text-slate-500">
-        Matches CVEs by the products NVD lists as affected, so you only see CVEs for what you run.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
+          Matches CVEs by the products NVD lists as affected, so you only see CVEs for what you run.
+        </p>
+        <TechnologyImport />
+      </div>
 
       {technology.length > 0 && (
         <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
