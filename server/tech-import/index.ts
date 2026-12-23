@@ -2,16 +2,20 @@ import { sql, type SQL } from 'drizzle-orm';
 import { FOLLOW_PLANS } from '../../shared/follows.js';
 import { targetKey, type ImportPreview, type ImportResult, type ImportTarget } from '../../shared/tech-import.js';
 import { FollowError, listFollows, planFor } from '../follows.js';
+import { resolveProject } from '../projects.js';
 import { matchComponents } from './match.js';
 import { ImportError, decodeUpload, parseImport } from './parse.js';
 
 // Importing vendors and products to follow from a file (WHA-89). previewImport() reads the file and
 // returns matches to review, saving nothing; applyImport() then saves the ones the user chose.
+// A project's follows are shared by everyone in it (WHA-87): both need the contributor role, and
+// "replace" works on the whole project. Plan limits count the follows each person added, as
+// addFollow() does, so importing into a shared project uses the importer's own allowance.
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 interface Database extends Executor { transaction<T>(work: (tx: any) => Promise<T>): Promise<T> }
 
-/** Vendors and products one project can follow, after what the user follows elsewhere. */
+/** Vendors and products the user can have in this project, after what they follow elsewhere. */
 async function slotsFor(db: Executor, userId: number, projectId: string): Promise<number> {
   const { rows: [other] } = await db.execute(sql`
     SELECT count(*)::int AS total, count(*) FILTER (WHERE target_type IN ('vendor', 'product'))::int AS technology
@@ -22,6 +26,7 @@ async function slotsFor(db: Executor, userId: number, projectId: string): Promis
 }
 
 export async function previewImport(db: Executor, userId: number, projectId: string, file: unknown): Promise<ImportPreview> {
+  await resolveProject(db as any, userId, projectId, 'project:edit');
   let parsed;
   try {
     parsed = parseImport(decodeUpload(file));
@@ -30,7 +35,7 @@ export async function previewImport(db: Executor, userId: number, projectId: str
     throw error;
   }
   const result = await matchComponents(db, parsed.components);
-  const follows = await listFollows(db, userId, projectId);
+  const follows = await listFollows(db, projectId);
   return {
     format: parsed.format, components: parsed.components.length, ...result,
     current: follows.filter(f => f.type === 'vendor' || f.type === 'product')
@@ -60,6 +65,7 @@ function checkTargets(value: unknown): ImportTarget[] {
 export async function applyImport(database: Database, userId: number, projectId: string, input: { mode?: unknown; targets?: unknown }): Promise<ImportResult> {
   if (input.mode !== 'add' && input.mode !== 'replace') throw new FollowError(400, 'mode must be add or replace.');
   const targets = checkTargets(input.targets);
+  await resolveProject(database as any, userId, projectId, 'project:edit');
   return database.transaction(async (db: Executor) => {
     // One import at a time per user, so two cannot pass the limit together.
     await db.execute(sql`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`);
@@ -72,7 +78,7 @@ export async function applyImport(database: Database, userId: number, projectId:
     let removed = 0;
     if (input.mode === 'replace') {
       const { rows } = await db.execute(sql`
-        DELETE FROM subscriptions s WHERE s.project_id = ${projectId}::uuid AND s.user_id = ${userId} AND s.target_type IN ('vendor', 'product')
+        DELETE FROM subscriptions s WHERE s.project_id = ${projectId}::uuid AND s.target_type IN ('vendor', 'product')
           AND NOT EXISTS (SELECT 1 FROM ${wanted} WHERE w.type = s.target_type AND w.id::text = s.target_id) RETURNING s.id`);
       removed = rows.length;
     }
@@ -82,9 +88,12 @@ export async function applyImport(database: Database, userId: number, projectId:
       ON CONFLICT (project_id, target_type, target_id) DO NOTHING RETURNING id`);
     const { rows: [{ n: total }] } = await db.execute(sql`
       SELECT count(*)::int AS n FROM subscriptions WHERE project_id = ${projectId}::uuid AND target_type IN ('vendor', 'product')`);
+    // The importer's own vendors and products here, against what their plan leaves for this project.
+    const { rows: [{ n: mine }] } = await db.execute(sql`
+      SELECT count(*)::int AS n FROM subscriptions WHERE project_id = ${projectId}::uuid AND user_id = ${userId} AND target_type IN ('vendor', 'product')`);
     const slots = await slotsFor(db, userId, projectId);
     // Throwing rolls everything back, the removals included. Unfollowing alone is always allowed.
-    if (added.length && total > slots) throw new FollowError(409, `This project can follow up to ${slots} vendors and products on your plan; this would make ${total}. Choose fewer.`);
+    if (added.length && mine > slots) throw new FollowError(409, `You can add up to ${slots} vendors and products to this project on your plan; this would make ${mine}. Choose fewer.`);
     return { added: added.length, removed, total };
   });
 }

@@ -77,7 +77,7 @@ export function useProjectMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
   const create = useMutation({
-    mutationFn: async (input: { name: string; description?: string }) =>
+    mutationFn: async (input: { name: string; description?: string; organization?: string }) =>
       (await apiRequest('POST', '/api/projects', input)).json() as Promise<{ project: Project }>,
     onSuccess: refresh,
   });

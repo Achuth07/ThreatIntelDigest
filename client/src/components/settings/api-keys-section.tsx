@@ -15,10 +15,15 @@ import { useToast } from '@/hooks/use-toast';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { Link } from 'wouter';
 import { ApiUsageSection, fetchApiUsage, type ApiUsage } from './api-usage-section';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useOrganizations } from '@/lib/organizations';
+import { can } from '@shared/organizations';
 
 // API keys in Settings (WHA-72), backed by /api/v1/account/keys. Admin-only while the API is private.
 // A newly created key is held only in this component's state while its dialog is open: it is not put
 // in the React Query cache or local storage, and closing the dialog drops it.
+// Keys can belong to an organization (WHA-87): its owners and admins manage them, and they share the
+// organization's quota rather than the person's.
 
 const SCOPES = [
   { id: 'catalog:read', label: 'CVEs, vendors and products' },
@@ -81,11 +86,17 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
   const [revoking, setRevoking] = useState(false);
 
+  // Whose keys are shown: '' for the user's own, or an organization they manage keys for.
+  const { organizations } = useOrganizations();
+  const keyOrgs = organizations.filter(o => !o.personal && can({ org: o.role }, 'org:manage_keys'));
+  const [owner, setOwner] = useState('');
+  const ownerName = keyOrgs.find(o => o.id === owner)?.name;
+
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null }>('GET');
+      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null }>('GET', owner ? `?organization_id=${owner}` : '');
       setKeys(data?.keys ?? []);
       setMaxKeys(data?.max_active_keys ?? 5);
       setBlockedReason(data?.can_create_keys === false ? data.create_blocked_reason ?? 'This account cannot create API keys yet.' : null);
@@ -94,7 +105,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [owner]);
 
   // Usage (WHA-47) loads separately, so a slow usage query never holds up the key list.
   const [usage, setUsage] = useState<ApiUsage | null>(null);
@@ -132,7 +143,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setCreating(true);
     setCreateError('');
     try {
-      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null });
+      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null, ...(owner ? { organization_id: owner } : {}) });
       setCreateOpen(false);
       setCopied(false);
       setNewKey(data!.key);
@@ -182,7 +193,9 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
         <div>
           <h4 className="text-sm font-medium text-slate-300">API keys</h4>
           <p className="mt-1 text-xs text-slate-500">
-            {keys.length} of {maxKeys} active keys. Beta plan: {limitsText} per account, shared by all your keys, and 30 a minute per IP.{' '}
+            {ownerName
+              ? <>{keys.length} of {maxKeys} active keys for {ownerName}. They share one quota of {limitsText}, apart from your own keys, and keep working if whoever made them leaves.{' '}</>
+              : <>{keys.length} of {maxKeys} active keys. Beta plan: {limitsText} per account, shared by all your keys, and 30 a minute per IP.{' '}</>}
             <Link href="/docs/rate-limits" className="text-cyan-400 hover:underline">How limits work</Link>
           </p>
         </div>
@@ -196,6 +209,19 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
           Create key
         </Button>
       </div>
+
+      {keyOrgs.length > 0 && (
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-slate-400" htmlFor="key-owner">Keys for</Label>
+          <Select value={owner || 'me'} onValueChange={v => setOwner(v === 'me' ? '' : v)}>
+            <SelectTrigger id="key-owner" className="h-8 w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="me">Yourself</SelectItem>
+              {keyOrgs.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {blockedReason && !loading && (
         <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">

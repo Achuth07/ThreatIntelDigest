@@ -304,7 +304,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Projects (WHA-83)
-  app.all(['/api/projects', '/api/projects/:id', '/api/projects/:id/overview'], async (req, res) => {
+  app.all(['/api/projects', '/api/projects/:id', '/api/projects/:id/overview', '/api/projects/:id/members', '/api/projects/:id/members/:userId'], async (req, res) => {
+    const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
+    await consolidatedApiHandler(mockReq as any, mockRes as any);
+  });
+
+  // Organizations, members and invitations (WHA-87)
+  app.all([
+    '/api/organizations', '/api/organizations/:id', '/api/organizations/:id/members', '/api/organizations/:id/members/:userId',
+    '/api/organizations/:id/invitations', '/api/organizations/:id/invitations/:invId', '/api/organizations/:id/invitations/:invId/resend',
+    '/api/invitations/:token', '/api/invitations/:token/accept',
+  ], async (req, res) => {
     const { mockReq, mockRes } = createMockHandlers(req, res, req.path);
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });

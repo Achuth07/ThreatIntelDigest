@@ -46,15 +46,15 @@ describe('projects', () => {
     await addFollow(db(), ADMIN.id, clientA.id, { type: 'product', vendor: 'apache', product: 'http_server' });
     await addFollow(db(), ADMIN.id, clientB.id, { type: 'vendor', vendor: 'fortinet' });
 
-    const feedA = await followFeed(db(), await listFollows(db(), ADMIN.id, clientA.id));
-    const feedB = await followFeed(db(), await listFollows(db(), ADMIN.id, clientB.id));
+    const feedA = await followFeed(db(), await listFollows(db(), clientA.id));
+    const feedB = await followFeed(db(), await listFollows(db(), clientB.id));
     expect(feedA.cves.map(c => c.id)).toEqual(['CVE-2024-0003', 'CVE-2024-0002']);
     expect(feedA.kevs).toEqual([]);
     expect(feedB.cves.map(c => c.id)).toEqual(['CVE-2024-0001']);
     expect(feedB.kevs.map(k => k.cveID)).toEqual(['CVE-2024-0001']);
     // The default project follows nothing.
     const defaultProject = await ensureDefaultProject(db(), ADMIN.id);
-    expect(await listFollows(db(), ADMIN.id, defaultProject.id)).toEqual([]);
+    expect(await listFollows(db(), defaultProject.id)).toEqual([]);
   });
 
   it('lets two projects follow the same thing', async () => {
