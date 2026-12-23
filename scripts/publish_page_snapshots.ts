@@ -3,6 +3,8 @@
 process.env.TZ = 'UTC'; // timestamps in the database have no zone and hold UTC
 import 'dotenv/config';
 import { neon } from '@neondatabase/serverless';
+import { getDb } from '../server/db.js';
+import { publishDashboard } from '../server/services/dashboard.js';
 import { publishFeedLists, publishLatestCves, publishPages } from '../server/services/page-snapshots.js';
 
 async function main() {
@@ -10,6 +12,7 @@ async function main() {
   const query = neon(process.env.DATABASE_URL) as any;
   console.log('Latest CVEs:', await publishLatestCves(query));
   console.log('Latest articles:', await publishFeedLists(query));
+  console.log('Dashboard:', (await publishDashboard(getDb() as any)).generatedAt);
   const result = await publishPages(query);
   console.log(`Pages: ${result.pages} written, ${result.failed.length} failed`);
   if (result.failed.length) process.exit(1);

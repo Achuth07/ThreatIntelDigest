@@ -63,6 +63,25 @@
   --viz-muted: #898781;
 }
 
+/* Dashboard charts (WHA-114): one teal ramp for severity, strongest first, plus grey for unscored.
+   Checked for contrast on the card and for telling neighbours apart with colour blindness. */
+:root {
+  --dash-bar: #0b7a66;
+  --dash-sev-critical: #0a4a3e;
+  --dash-sev-high: #0b7a66;
+  --dash-sev-medium: #2fa98f;
+  --dash-sev-low: #71bfae;
+  --dash-sev-none: #c4cccd;
+}
+.dark {
+  --dash-bar: #14b892;
+  --dash-sev-critical: #a9f0dc;
+  --dash-sev-high: #2fcfa9;
+  --dash-sev-medium: #14937a;
+  --dash-sev-low: #13604f;
+  --dash-sev-none: #3f4a4c;
+}
+
 :root {
   --background: hsl(180 25% 97%);
   --foreground: hsl(199 35% 11%);

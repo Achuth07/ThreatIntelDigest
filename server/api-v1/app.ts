@@ -18,10 +18,11 @@ import { registerChangeRoutes } from './routes/changes.js';
 import { errorBody } from './lib/responses.js';
 import { specJson } from './openapi.js';
 import { ADMIN_LIMITS, IP_LIMITS, hashIp, hit, pruneOldWindows, rateLimitHeaders } from './rate-limit.js';
-import { pruneOldUsage, recordUsage } from './usage.js';
+import { pruneOldUsage, quotaSubject, recordUsage } from './usage.js';
 import { registerAccountUsageRoutes } from './routes/account-usage.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMetaRoutes } from './routes/meta.js';
+import { requestLog } from './request-log.js';
 import { registerAccountChannelRoutes, registerNotificationLinkRoutes } from './routes/account-channels.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
@@ -95,6 +96,8 @@ export function createApp() {
 
   // Every response carries an id to quote in support requests and logs.
   app.use('*', requestId({ generator: () => crypto.randomUUID() }));
+  // One structured log line per request, with the final status and time taken (WHA-74).
+  app.use('*', requestLog());
 
   // Public, key-based API: any origin may call it from a browser. No cookies are used, so a
   // wildcard origin is safe. Clients can read the rate-limit and caching headers.
@@ -133,7 +136,8 @@ export function createApp() {
       if (!auth.ok) return c.json(errorBody(c, auth.code, auth.message), auth.status);
       c.set('admin', auth.admin);
 
-      const adminResults = await hit(db, `admin:${auth.admin.userId}`, ADMIN_LIMITS);
+      // An organization's keys share one quota (WHA-87).
+      const adminResults = await hit(db, quotaSubject(auth.admin), ADMIN_LIMITS);
       const all = [...ipResults, ...adminResults];
       send(rateLimitHeaders(all));
       if (all.some(r => r.exceeded)) {

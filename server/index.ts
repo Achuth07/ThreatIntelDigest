@@ -27,6 +27,8 @@ import passport from "./auth/google-auth";
 import sitemapRouter from "./routes/sitemap";
 
 const app = express();
+// Technology imports (WHA-89) send a compressed file inside JSON; everything else keeps the 100 KB default.
+app.use('/api/follows/import', express.json({ limit: '4.5mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

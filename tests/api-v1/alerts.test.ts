@@ -4,6 +4,7 @@ import { call, sessionToken } from '../helpers/request.js';
 import { ADMIN, ARTICLE_ID, OTHER_USER } from '../helpers/seed.js';
 import { getDb } from '../../server/db.js';
 import { addFollow } from '../../server/follows.js';
+import { ensureDefaultProject } from '../../server/projects.js';
 import { MAX_ITEMS, buildMessage, queueAlerts } from '../../server/notifications/alerts.js';
 import { saveAlertSettings } from '../../server/notifications/alert-settings.js';
 import { discordPayload, slackPayload, teamsPayload } from '../../server/notifications/channels.js';
@@ -35,14 +36,17 @@ beforeEach(async () => {
 afterAll(() => setNotificationIoForTests(null));
 
 const start = (ago = '1 hour') => testDb.pg.exec(`INSERT INTO alert_state (id, watermark) VALUES (1, now() - interval '${ago}') ON CONFLICT (id) DO UPDATE SET watermark = EXCLUDED.watermark`);
-const webhook = async (userId = ADMIN.id, name = 'SIEM') =>
-  (await createChannel(db(), { id: userId, email: 'x@test.local', google: false }, { type: 'webhook', name, url: 'https://hooks.example.com/in' }, SITE)).row;
+// Follows and channels go in the user's default project unless a test says otherwise.
+const project = async (userId = ADMIN.id) => (await ensureDefaultProject(db(), userId)).id;
+const webhook = async (userId = ADMIN.id, name = 'SIEM', projectId?: string) =>
+  (await createChannel(db(), { id: userId, email: 'x@test.local', google: false },
+    { projectId: projectId ?? await project(userId), type: 'webhook', name, url: 'https://hooks.example.com/in' }, SITE)).row;
 const change = (cve: string, types: string[], ago = '10 minutes') => testDb.pg.exec(`
   INSERT INTO cve_change_events (id, cve_id, event_name, types, change_types, created_at, recorded_at)
   VALUES (gen_random_uuid(), '${cve}', 'Test', '{}', '{${types.join(',')}}', now(), now() - interval '${ago}')`);
 // Follows made "long ago", so they are older than the test's events.
 const follow = async (request: Record<string, string>, userId = ADMIN.id) => {
-  await addFollow(db(), userId, request);
+  await addFollow(db(), userId, await project(userId), request);
   await testDb.pg.exec(`UPDATE subscriptions SET created_at = now() - interval '30 days'`);
 };
 const run = async () => { const result = await queueAlerts(db(), SITE); await processDueRetries(db(), SITE); return result; };
@@ -59,6 +63,37 @@ describe('alert engine', () => {
     // Even if the watermark is lost, the sent record stops a repeat.
     await start(); await run();
     expect(posts).toHaveLength(1);
+  });
+
+  it("sends each project's alerts to that project's channels only, and none for a paused project", async () => {
+    const { createProject, updateProject } = await import('../../server/projects.js');
+    const { listFollows } = await import('../../server/follows.js');
+    const client = await createProject(db(), ADMIN.id, { name: 'Client' });
+    await start();
+    const own = await webhook(ADMIN.id, 'Default hook');
+    const clients = await webhook(ADMIN.id, 'Client hook', client.id);
+    await follow({ type: 'product', target: '2' }); // Apache, default project
+    await addFollow(db(), ADMIN.id, client.id, { type: 'product', target: '1' }); // FortiOS, client project
+    await testDb.pg.exec(`UPDATE subscriptions SET created_at = now() - interval '30 days'`);
+    expect((await listFollows(db(), client.id)).map(f => f.target)).toEqual(['1']);
+    await change('CVE-2024-0002', ['cvss']);
+    await change('CVE-2024-0001', ['cvss']);
+    await run();
+    expect(posts).toHaveLength(2);
+    const { rows } = await testDb.pg.query<{ channel_id: string; event_key: string }>(`SELECT channel_id, event_key FROM alert_sent`);
+    const cvesOf = (id: string) => rows.filter(r => r.channel_id === id).map(r => r.event_key);
+    expect(cvesOf(own.id).join()).toContain('change:');
+    expect(cvesOf(own.id)).toHaveLength(1);
+    expect(cvesOf(clients.id)).toHaveLength(1);
+    expect(posts.map(p => p.data.alerts[0].cve_id).sort()).toEqual(['CVE-2024-0001', 'CVE-2024-0002']);
+    const { rows: [ownEvent] } = await testDb.pg.query<{ cve_id: string }>(
+      `SELECT e.cve_id FROM alert_sent s JOIN cve_change_events e ON 'change:' || e.id = s.event_key WHERE s.channel_id = $1`, [own.id]);
+    expect(ownEvent.cve_id).toBe('CVE-2024-0002');
+
+    await updateProject(db(), ADMIN.id, client.id, { active: false });
+    await change('CVE-2024-0001', ['kev']);
+    await start('5 minutes'); await run();
+    expect(posts).toHaveLength(2);
   });
 
   it('only sets the starting point on the first run', async () => {
@@ -82,7 +117,8 @@ describe('alert engine', () => {
   it('groups everything for a user into one message per channel, a CVE once', async () => {
     await start(); await webhook(); await webhook(ADMIN.id, 'Second');
     await follow({ type: 'vendor', vendor: 'apache' }); await follow({ type: 'product', target: '2' });
-    await change('CVE-2024-0002', ['cvss']); await change('CVE-2024-0002', ['products']); await change('CVE-2024-0003', ['new_cve']);
+    // Different times: change_types follows recorded_at, and two inserts can share a timestamp.
+    await change('CVE-2024-0002', ['cvss'], '11 minutes'); await change('CVE-2024-0002', ['products']); await change('CVE-2024-0003', ['new_cve']);
     expect(await run()).toMatchObject({ messages: 2 });
     expect(posts).toHaveLength(2);
     expect(posts[0].data.total).toBe(2);
@@ -158,7 +194,7 @@ describe('alert engine', () => {
   it('ignores what happened before the follow, other users, and channels that are off', async () => {
     await start(); const channel = await webhook();
     await change('CVE-2024-0002', ['cvss']);
-    await addFollow(db(), ADMIN.id, { type: 'product', target: '2' });
+    await addFollow(db(), ADMIN.id, await project(), { type: 'product', target: '2' });
     await follow({ type: 'kev', target: 'all' }, OTHER_USER.id);
     await testDb.pg.exec(`UPDATE subscriptions SET created_at = now() WHERE user_id = ${ADMIN.id}`);
     await run();

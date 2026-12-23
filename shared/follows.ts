@@ -10,11 +10,13 @@ export const TECH_TYPES = ['vendor', 'product'] as const;
 export const isTech = (type: FollowType) => (TECH_TYPES as readonly string[]).includes(type);
 
 /**
- * Follow limits per plan (WHA-79). Everyone is on `free` until there are paid plans; extra
- * technology follows can then be sold the way OpenCVE sells extra subscriptions.
+ * Limits per plan (WHA-79, WHA-83, WHA-87): follows across all of a user's projects; projects per
+ * organization; team organizations a user can create; members per organization. Everyone is on
+ * `free` until there are paid plans; extra technology follows can then be sold the way OpenCVE
+ * sells extra subscriptions, and bigger teams the way it sells organization seats.
  */
 export const FOLLOW_PLANS = {
-  free: { total: 100, technology: 50 },
+  free: { total: 100, technology: 50, projects: 5, organizations: 3, members: 10 },
 } as const;
 export type FollowPlan = keyof typeof FOLLOW_PLANS;
 export const DEFAULT_PLAN: FollowPlan = 'free';

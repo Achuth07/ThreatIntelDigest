@@ -56,11 +56,15 @@ const LABEL_JOINS = sql`
   LEFT JOIN vendors ve ON (s.target_type = 'vendor' AND ve.id::text = s.target_id) OR (s.target_type = 'product' AND ve.id = pr.vendor_id)`;
 const LABEL_COLUMNS = sql`tg.name AS actor_name, ve.slug AS vendor_slug, ve.display_name AS vendor_name, pr.slug AS product_slug, pr.display_name AS product_name`;
 
-export async function listFollows(db: Executor, userId: number): Promise<Follow[]> {
+/**
+ * The follows of a project (WHA-83). Everyone who works in the project shares them (WHA-87);
+ * callers resolve the project, and check access, first.
+ */
+export async function listFollows(db: Executor, projectId: string): Promise<Follow[]> {
   const { rows } = await db.execute(sql`
     SELECT s.id, s.target_type, s.target_id, s.created_at, ${LABEL_COLUMNS}
     FROM subscriptions s ${LABEL_JOINS}
-    WHERE s.user_id = ${userId}
+    WHERE s.project_id = ${projectId}::uuid
     ORDER BY s.created_at, s.id`);
   return rows.map(toFollow);
 }
@@ -79,8 +83,12 @@ async function resolveCatalogTarget(db: Executor, checked: { type: 'vendor' | 'p
   return String(rows[0].id);
 }
 
-/** Adds a follow. Following something already followed returns the existing follow. */
-export async function addFollow(db: Executor, userId: number, request: FollowRequest): Promise<{ follow: Follow; created: boolean }> {
+/**
+ * Adds a follow to a project, recorded as added by the user. Following something already followed
+ * returns the existing follow. Limits count every follow the user has added, across projects, so
+ * splitting follows into projects does not raise them.
+ */
+export async function addFollow(db: Executor, userId: number, projectId: string, request: FollowRequest): Promise<{ follow: Follow; created: boolean }> {
   const checked = checkFollow(request.type, request.target, { vendor: request.vendor, product: request.product });
   if (!checked.ok) throw new FollowError(400, checked.message);
 
@@ -97,7 +105,7 @@ export async function addFollow(db: Executor, userId: number, request: FollowReq
   const read = async () => (await db.execute(sql`
     SELECT s.id, s.target_type, s.target_id, s.created_at, ${LABEL_COLUMNS}
     FROM subscriptions s ${LABEL_JOINS}
-    WHERE s.user_id = ${userId} AND s.target_type = ${type} AND s.target_id = ${target}`)).rows[0];
+    WHERE s.project_id = ${projectId}::uuid AND s.target_type = ${type} AND s.target_id = ${target}`)).rows[0];
 
   const existing = await read();
   if (existing) return { follow: toFollow(existing), created: false };
@@ -113,15 +121,15 @@ export async function addFollow(db: Executor, userId: number, request: FollowReq
   }
 
   await db.execute(sql`
-    INSERT INTO subscriptions (user_id, target_type, target_id) VALUES (${userId}, ${type}, ${target})
-    ON CONFLICT (user_id, target_type, target_id) DO NOTHING`);
+    INSERT INTO subscriptions (user_id, project_id, target_type, target_id) VALUES (${userId}, ${projectId}::uuid, ${type}, ${target})
+    ON CONFLICT (project_id, target_type, target_id) DO NOTHING`);
   return { follow: toFollow(await read()), created: true };
 }
 
-/** Removes one of the user's follows. False when there is no such follow for this user. */
-export async function removeFollow(db: Executor, userId: number, id: string): Promise<boolean> {
+/** Removes a follow from a project, whoever added it. False when the project has no such follow. */
+export async function removeFollow(db: Executor, projectId: string, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const { rows } = await db.execute(sql`DELETE FROM subscriptions WHERE id = ${id} AND user_id = ${userId} RETURNING id`);
+  const { rows } = await db.execute(sql`DELETE FROM subscriptions WHERE id = ${id} AND project_id = ${projectId}::uuid RETURNING id`);
   return rows.length > 0;
 }
 
@@ -378,23 +386,23 @@ export interface KeywordMatch { keywordId: string; keyword: string; vendorId: nu
  * Watchlist keywords that name a catalog vendor exactly, and that the user does not follow yet.
  * A keyword matching on free text also hits unrelated mentions; a vendor follow matches CVEs exactly.
  */
-export async function keywordVendorMatches(db: Executor, userId: number): Promise<KeywordMatch[]> {
+export async function keywordVendorMatches(db: Executor, userId: number, projectId: string): Promise<KeywordMatch[]> {
   const { rows } = await db.execute(sql`
     SELECT DISTINCT ON (w.id) w.id, w.keyword, v.id AS vendor_id, v.slug, v.display_name
     FROM watchlist_items w
     JOIN vendors v ON v.slug = lower(trim(w.keyword)) OR lower(v.display_name) = lower(trim(w.keyword))
     WHERE w.user_id = ${userId}
-      AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = ${userId} AND s.target_type = 'vendor' AND s.target_id = v.id::text)
+      AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.project_id = ${projectId}::uuid AND s.target_type = 'vendor' AND s.target_id = v.id::text)
     ORDER BY w.id, (v.slug = lower(trim(w.keyword))) DESC, v.id`);
   return rows.map(row => ({ keywordId: row.id, keyword: row.keyword, vendorId: row.vendor_id, vendor: row.slug, label: row.display_name }));
 }
 
-/** Replaces a watchlist keyword that names a vendor with a follow of that vendor. */
-export async function convertKeyword(db: Executor, userId: number, keywordId: unknown): Promise<Follow> {
+/** Replaces a watchlist keyword that names a vendor with a follow of that vendor in the given project. */
+export async function convertKeyword(db: Executor, userId: number, projectId: string, keywordId: unknown): Promise<Follow> {
   if (typeof keywordId !== 'string') throw new FollowError(400, 'keywordId is required.');
-  const match = (await keywordVendorMatches(db, userId)).find(m => m.keywordId === keywordId);
+  const match = (await keywordVendorMatches(db, userId, projectId)).find(m => m.keywordId === keywordId);
   if (!match) throw new FollowError(404, 'That keyword does not name a vendor you can follow.');
-  const { follow } = await addFollow(db, userId, { type: 'vendor', target: String(match.vendorId) });
+  const { follow } = await addFollow(db, userId, projectId, { type: 'vendor', target: String(match.vendorId) });
   await db.execute(sql`DELETE FROM watchlist_items WHERE id = ${keywordId} AND user_id = ${userId}`);
   return follow;
 }

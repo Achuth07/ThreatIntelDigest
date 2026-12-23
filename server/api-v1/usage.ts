@@ -69,11 +69,19 @@ const DAY_TOTALS = sql`
 
 export interface QuotaUsage { name: string; limit: number; window_seconds: number; used: number; remaining: number; resets_at: string }
 
-// Where the account stands against each of its limits right now, read from the rate-limit counters.
-export async function quotaFor(db: Executor, userId: number, now = Date.now()): Promise<QuotaUsage[]> {
+/**
+ * Whose quota a request counts against: the organization's for its keys (shared by all of them,
+ * WHA-87), otherwise the person's.
+ */
+export const quotaSubject = (identity: { userId: number; organizationId?: string | null }) =>
+  identity.organizationId ? `org:${identity.organizationId}` : `admin:${identity.userId}`;
+
+// Where the account (or organization) stands against each of its limits right now, read from the rate-limit counters.
+export async function quotaFor(db: Executor, identity: { userId: number; organizationId?: string | null }, now = Date.now()): Promise<QuotaUsage[]> {
+  const subject = quotaSubject(identity);
   const windows = ADMIN_LIMITS.map(limit => {
     const start = Math.floor(now / 1000 / limit.windowSeconds) * limit.windowSeconds;
-    return { limit, start, bucket: `${limit.name}:admin:${userId}` };
+    return { limit, start, bucket: `${limit.name}:${subject}` };
   });
   const { rows } = await db.execute(sql`
     SELECT bucket, hits FROM api_rate_limits

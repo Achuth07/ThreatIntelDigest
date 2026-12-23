@@ -14,11 +14,19 @@ import { linkArticleActors, loadActors } from '../server/services/actor-news.js'
 import { ARTICLE_EXCERPT_MAX, shortSummary } from '../server/api-v1/lib/text.js';
 import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '../server/services/cve-page-data.js';
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
+import { getDashboardOverview, publishDashboard } from '../server/services/dashboard.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
+import { applyImport, previewImport } from '../server/tech-import/index.js';
+import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
+import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
+import {
+  OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
+  previewInvitation, removeMember, renameOrganization, requireOrg, resendInvitation, revokeInvitation, setMemberRole,
+} from '../server/organizations.js';
 
 // Module-level guard: only initialize storage once per warm function invocation
 let storageInitialized = false;
@@ -182,7 +190,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return handleFollowEndpoints(req, res, pathname);
     }
 
+    // Projects that group follows and channels (WHA-83)
+    if (pathname === '/api/projects' || pathname.startsWith('/api/projects/')) {
+      return handleProjectEndpoints(req, res, pathname);
+    }
+
+    // Organizations, members and invitations (WHA-87)
+    if (pathname === '/api/organizations' || pathname.startsWith('/api/organizations/') || pathname.startsWith('/api/invitations/')) {
+      return handleOrganizationEndpoints(req, res, pathname);
+    }
+
     // Stats endpoints
+    // The dashboard's figures normally come from R2 (snapshotApiResponse); this is the fallback.
+    if (pathname === '/api/stats/overview') {
+      try {
+        const overview = await getDashboardOverview(getSharedDb() as any);
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+        return res.status(200).json(overview);
+      } catch (error) {
+        console.error('Error building the dashboard overview:', error);
+        return res.status(500).json({ error: 'Failed to fetch stats' });
+      }
+    }
+
     if (pathname.startsWith('/api/stats/top-cwes')) {
       try {
         const stats = await storage.getTop25CWEs();
@@ -5539,6 +5569,7 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       await publishSafely('hub lists', async () => publishHubs(await hubs.getVendorIndex(query), await hubs.getCweIndex(query)));
       // And the pages themselves are served from there.
       await publishSafely('pages', () => publishPages(query));
+      await publishSafely('dashboard', () => publishDashboard(getSharedDb() as any));
       return res.json(refreshed);
     }
 
@@ -5772,7 +5803,8 @@ async function handleWhatCyberRssEndpoint(req: VercelRequest, res: VercelRespons
 
 
 // Follows (WHA-80): GET /api/follows lists them, POST adds one ({ type, target }),
-// DELETE /api/follows/:id removes one. Signed-in users only.
+// DELETE /api/follows/:id removes one. Signed-in users only. Each call works on one project
+// (WHA-83): `project` in the query string or the POST body, or the user's default project.
 async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
   const userId = getUserIdFromRequest(req);
   if (!userId) {
@@ -5783,9 +5815,13 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
   const id = pathname.replace(/^\/api\/follows\/?/, '').replace(/\/$/, '');
 
   try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    // Search does not depend on a project; everything else does. Reading needs view access to the
+    // project, changing its follows the contributor role (WHA-87).
+    const project = id === 'search' ? null : await resolveProject(db, userId, body.project ?? req.query.project, req.method === 'GET' ? 'project:view' : 'project:edit');
     if (!id && req.method === 'GET') {
       const plan = FOLLOW_PLANS[planFor(userId)];
-      return res.status(200).json({ follows: await listFollows(db, userId), max: plan.total, maxTechnology: plan.technology });
+      return res.status(200).json({ project, follows: await listFollows(db, project!.id), max: plan.total, maxTechnology: plan.technology });
     }
     // Vendor and product picker (WHA-79).
     if (id === 'search' && req.method === 'GET') {
@@ -5793,27 +5829,157 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
     }
     // Watchlist keywords that name a vendor, and turning one into a vendor follow (WHA-79).
     if (id === 'keyword-matches' && req.method === 'GET') {
-      return res.status(200).json({ matches: await keywordVendorMatches(db, userId) });
+      return res.status(200).json({ matches: await keywordVendorMatches(db, userId, project!.id) });
     }
     if (id === 'convert' && req.method === 'POST') {
-      const body = req.body && typeof req.body === 'object' ? req.body : {};
-      return res.status(201).json({ follow: await convertKeyword(db, userId, body.keywordId) });
+      return res.status(201).json({ follow: await convertKeyword(db, userId, project!.id, body.keywordId) });
+    }
+    // Importing technology from an SBOM, CPE list or CSV (WHA-89): review first, then save.
+    if (id === 'import' && req.method === 'POST') {
+      return res.status(200).json(await previewImport(db, userId, project!.id, body.file));
+    }
+    if (id === 'import/apply' && req.method === 'POST') {
+      return res.status(200).json(await applyImport(db, userId, project!.id, { mode: body.mode, targets: body.targets }));
     }
     if (!id && req.method === 'POST') {
-      const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const { follow, created } = await addFollow(db, userId, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
+      const { follow, created } = await addFollow(db, userId, project!.id, { type: body.type, target: body.target, vendor: body.vendor, product: body.product });
       return res.status(created ? 201 : 200).json({ follow });
     }
     if (id && req.method === 'DELETE') {
-      return (await removeFollow(db, userId, id))
+      return (await removeFollow(db, project!.id, id))
         ? res.status(204).end()
         : res.status(404).json({ error: 'No such follow.' });
     }
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (error) {
-    if (error instanceof FollowError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof FollowError || error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
     console.error('Error handling follows:', error);
     return res.status(500).json({ error: 'Could not update your follows. Please try again.' });
+  }
+}
+
+// Projects (WHA-83): GET /api/projects lists them, POST creates one ({ name, description, organization }),
+// PATCH /api/projects/:id renames, describes or pauses one, DELETE /api/projects/:id deletes one
+// with its follows and channels, GET /api/projects/:id/overview counts. Who works in a project
+// (WHA-87): GET /api/projects/:id/members, PUT /api/projects/:id/members/:userId ({ role }) adds or
+// changes, DELETE removes. Signed-in users only; access is checked in server/projects.ts.
+async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ error: 'Sign in to use projects.' });
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const [id, sub, memberId] = pathname.replace(/^\/api\/projects\/?/, '').replace(/\/$/, '').split('/');
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  try {
+    if (!id && req.method === 'GET') {
+      return res.status(200).json({ projects: await listProjects(db, userId), max: FOLLOW_PLANS[planFor(userId)].projects });
+    }
+    if (!id && req.method === 'POST') return res.status(201).json({ project: await createProject(db, userId, body) });
+    if (id && sub === 'overview' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      return res.status(200).json({ project, overview: await projectOverview(db, userId, project) });
+    }
+    if (id && sub === 'members' && !memberId && req.method === 'GET') {
+      return res.status(200).json({ members: await listProjectMembers(db, userId, id) });
+    }
+    if (id && sub === 'members' && memberId) {
+      const target = Number(memberId);
+      if (!Number.isInteger(target)) return res.status(404).json({ error: 'No such member.' });
+      if (req.method === 'PUT') {
+        await setProjectMember(db, userId, id, target, body.role);
+        return res.status(200).json({ members: await listProjectMembers(db, userId, id) });
+      }
+      if (req.method === 'DELETE') {
+        await removeProjectMember(db, userId, id, target);
+        return res.status(204).end();
+      }
+    }
+    if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
+    if (id && !sub && req.method === 'DELETE') {
+      await deleteProject(db, userId, id);
+      return res.status(204).end();
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof ProjectError || error instanceof OrgError) return res.status(error.status).json({ error: error.message, field: error.field });
+    console.error('Error handling projects:', error);
+    return res.status(500).json({ error: 'Could not update your projects. Please try again.' });
+  }
+}
+
+// Organizations (WHA-87). Signed-in users only; access is checked in server/organizations.ts.
+//   GET /api/organizations                         the user's organizations, personal first
+//   POST /api/organizations { name }               create a team organization
+//   PATCH|DELETE /api/organizations/:id            rename { name } or delete one
+//   GET /api/organizations/:id/members             members, and open invitations for those who may invite
+//   PATCH|DELETE /api/organizations/:id/members/:userId   change a role { role }, remove, or leave (your own id)
+//   POST /api/organizations/:id/invitations { email, role }       invite; the link is returned too
+//   POST /api/organizations/:id/invitations/:invId/resend, DELETE /api/organizations/:id/invitations/:invId
+//   GET /api/invitations/:token                    what the link is for (anyone with the link)
+//   POST /api/invitations/:token/accept            join, signed in with the invited address
+async function handleOrganizationEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const siteUrl = process.env.PUBLIC_SITE_URL ?? 'https://www.whatcyber.com';
+  const userId = getUserIdFromRequest(req);
+  try {
+    if (pathname.startsWith('/api/invitations/')) {
+      const [token, sub] = pathname.replace(/^\/api\/invitations\//, '').replace(/\/$/, '').split('/');
+      if (!sub && req.method === 'GET') return res.status(200).json({ invitation: await previewInvitation(db, token) });
+      if (sub === 'accept' && req.method === 'POST') {
+        if (!userId) return res.status(401).json({ error: 'Sign in to accept the invitation.' });
+        return res.status(200).json(await acceptInvitation(db, userId, token));
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+    if (!userId) return res.status(401).json({ error: 'Sign in to use organizations.' });
+    const [id, sub, itemId, action] = pathname.replace(/^\/api\/organizations\/?/, '').replace(/\/$/, '').split('/');
+    if (!id && req.method === 'GET') {
+      return res.status(200).json({ organizations: await listOrganizations(db, userId), max: FOLLOW_PLANS[planFor(userId)].organizations, maxMembers: FOLLOW_PLANS[planFor(userId)].members });
+    }
+    if (!id && req.method === 'POST') return res.status(201).json({ organization: await createOrganization(db, userId, body) });
+    if (id && !sub && req.method === 'PATCH') {
+      await renameOrganization(db, userId, id, body);
+      return res.status(200).json({ organizations: await listOrganizations(db, userId) });
+    }
+    if (id && !sub && req.method === 'DELETE') {
+      await deleteOrganization(db, userId, id);
+      return res.status(204).end();
+    }
+    if (id && sub === 'members' && !itemId && req.method === 'GET') {
+      const org = await requireOrg(db, userId, id, 'org:view');
+      const members = await listMembers(db, userId, id);
+      const invitations = can({ org: org.role, personal: org.personal }, 'org:invite') ? await listInvitations(db, userId, id) : [];
+      return res.status(200).json({ organization: org, members, invitations });
+    }
+    if (id && sub === 'members' && itemId) {
+      const target = Number(itemId);
+      if (!Number.isInteger(target)) return res.status(404).json({ error: 'No such member.' });
+      if (req.method === 'PATCH') {
+        await setMemberRole(db, userId, id, target, body.role);
+        return res.status(200).json({ members: await listMembers(db, userId, id) });
+      }
+      if (req.method === 'DELETE') {
+        await removeMember(db, userId, id, target);
+        return res.status(204).end();
+      }
+    }
+    if (id && sub === 'invitations' && !itemId && req.method === 'POST') {
+      return res.status(201).json(await createInvitation(db, userId, id, body, siteUrl));
+    }
+    if (id && sub === 'invitations' && itemId && action === 'resend' && req.method === 'POST') {
+      return res.status(200).json(await resendInvitation(db, userId, id, itemId, siteUrl));
+    }
+    if (id && sub === 'invitations' && itemId && !action && req.method === 'DELETE') {
+      await revokeInvitation(db, userId, id, itemId);
+      return res.status(204).end();
+    }
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (error) {
+    if (error instanceof OrgError || error instanceof ProjectError) return res.status(error.status).json({ error: error.message, field: error.field });
+    console.error('Error handling organizations:', error);
+    return res.status(500).json({ error: 'Could not update the organization. Please try again.' });
   }
 }
 
@@ -5832,7 +5998,15 @@ async function handleWatchlistEndpoints(req: VercelRequest, res: VercelResponse,
       const keywords = items.map(item => item.keyword);
 
       const db = getSharedDb() as any;
-      const follows = await listFollows(db, userId);
+      // The feed of one project (WHA-83); keywords are the user's own and show in every project.
+      let project;
+      try {
+        project = await resolveProject(db, userId, req.query.project);
+      } catch (error) {
+        if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
+        throw error;
+      }
+      const follows = await listFollows(db, project.id);
       const [articles, cves, kevs, followed] = await Promise.all([
         storage.getArticlesByKeywords(keywords),
         storage.getCVEsByKeywords(keywords),

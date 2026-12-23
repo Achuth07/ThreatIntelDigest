@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TopNav, type AppTab } from '@/components/layout/top-nav';
 import { SidebarCloseContext, SidebarSupportSection } from '@/components/layout/sidebar-primitives';
+import { ProjectSwitcher } from '@/components/layout/project-switcher';
 import logoImage from '@/assets/logo/android-chrome-512x512.png';
 
 interface AppShellProps {
@@ -19,6 +20,8 @@ export function AppShell({ activeTab, sidebar, children }: AppShellProps) {
   const sidebarContent = (
     <SidebarCloseContext.Provider value={closeSidebar}>
       <div className="flex flex-col gap-6 p-4">
+        {/* Signed-in users only (WHA-83) */}
+        <ProjectSwitcher />
         {sidebar}
         <SidebarSupportSection />
       </div>
