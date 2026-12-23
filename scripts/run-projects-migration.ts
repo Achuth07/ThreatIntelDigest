@@ -4,15 +4,19 @@ import { Pool } from '@neondatabase/serverless';
 
 dotenv.config();
 
-// Runs one of the projects migrations (WHA-83) on the database in DATABASE_URL:
+// Runs one of the projects (WHA-83) or organizations (WHA-87) migrations on the database in DATABASE_URL:
 //   npx tsx scripts/run-projects-migration.ts 024   before deploying the projects code
 //   npx tsx scripts/run-projects-migration.ts 025   once that code is live
+//   npx tsx scripts/run-projects-migration.ts 027   before deploying the organizations code
+//   npx tsx scripts/run-projects-migration.ts 028   once that code is live
 // The whole file runs in one transaction, so it applies completely or not at all. Both files are
 // safe to rerun. The tables involved are small (follows and channels), so locks are brief;
 // lock_timeout stops it rather than queue behind a long query.
 const FILES: Record<string, string> = {
   '024': 'migrations/024_projects.sql',
   '025': 'migrations/025_projects_finalize.sql',
+  '027': 'migrations/027_organizations.sql',
+  '028': 'migrations/028_organizations_finalize.sql',
 };
 
 async function main() {
@@ -40,7 +44,18 @@ async function main() {
              (SELECT count(*) FROM notification_channels)::int AS channels,
              (SELECT count(*) FROM notification_channels WHERE project_id IS NULL)::int AS channels_without_project,
              (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'subscriptions' AND column_name = 'project_id') AS project_id_nullable,
-             to_regclass('public.idx_subscriptions_user_target') IS NOT NULL AS old_unique_index`);
+             to_regclass('public.idx_subscriptions_user_target') IS NOT NULL AS old_unique_index,
+             to_regclass('public.organizations') IS NOT NULL AS organizations_table`);
+    if (rows[0].organizations_table) {
+      const { rows: orgs } = await client.query(`
+        SELECT (SELECT count(*) FROM organizations)::int AS organizations,
+               (SELECT count(*) FROM organizations WHERE personal_user_id IS NOT NULL)::int AS personal_organizations,
+               (SELECT count(*) FROM memberships)::int AS memberships,
+               (SELECT count(*) FROM projects WHERE organization_id IS NULL)::int AS projects_without_organization,
+               (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'projects' AND column_name = 'organization_id') AS organization_id_nullable,
+               to_regproc('public.projects_fill_organization') IS NOT NULL AS fill_trigger`);
+      Object.assign(rows[0], orgs[0]);
+    }
     console.log(rows[0]);
   } finally {
     client.release();

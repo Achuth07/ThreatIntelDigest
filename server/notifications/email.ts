@@ -98,3 +98,15 @@ ${button(settingsUrl, 'Check the channel')}`,
   const text = `WhatCyber turned off the alert channel "${channelName}" because deliveries kept failing.\n\nLast error: ${reason}\n\nFix it and turn it back on: ${settingsUrl}`;
   return { to, subject: `WhatCyber alert channel "${channelName}" was turned off`, html, text };
 }
+
+/** An invitation to join an organization (WHA-87). The link is the only way in, and it expires. */
+export function invitationEmail(to: string, organization: string, invitedBy: string | null, role: string, acceptUrl: string, days: number): OutgoingEmail {
+  const who = invitedBy ? `${invitedBy} has invited you` : 'You have been invited';
+  const html = layout(`Join ${organization} on WhatCyber`,
+    `<h1 style="margin:0 0 12px;font-size:20px;color:#f1f5f9">Join ${escape(organization)} on WhatCyber</h1>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.5">${escape(who)} to join the organization "${escape(organization)}" as ${escape(role)}. Sign in with this email address to accept. The link works for ${days} days.</p>
+${button(acceptUrl, 'Accept invitation')}`,
+    'If you were not expecting this, ignore this email: nothing changes unless you accept.');
+  const text = `${who} to join the organization "${organization}" on WhatCyber as ${role}.\n\nSign in with this email address and accept (the link works for ${days} days):\n${acceptUrl}\n\nIf you were not expecting this, ignore this email.`;
+  return { to, subject: `Join ${organization} on WhatCyber`, html, text };
+}

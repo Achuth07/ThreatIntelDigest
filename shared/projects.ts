@@ -1,5 +1,9 @@
+import type { OrgRole, ProjectRole } from './organizations.js';
+
 // Projects (WHA-83), shared by the server and the client. A project groups follows and notification
-// channels, each with its own feed. Stored in `projects` (migrations/024_projects.sql).
+// channels, each with its own feed. Stored in `projects` (migrations/024_projects.sql). Projects
+// belong to organizations (WHA-87); everyone who can see a project shares its follows, and each
+// person adds their own alert channels.
 
 export interface Project {
   id: string;
@@ -7,8 +11,28 @@ export interface Project {
   slug: string;
   description: string;
   active: boolean;
+  /** The project used when a request names none: the one in the user's personal organization. */
   isDefault: boolean;
   createdAt: string;
+  organizationId: string;
+  organizationName: string;
+  /** In the user's personal organization. */
+  personal: boolean;
+  /** The user's role in the project: owners and admins of the organization are project admins. */
+  role: ProjectRole;  /** The user's role in the project's organization (deleting a project needs owner or admin). */
+  orgRole: OrgRole;
+}
+
+/** Someone who works in a project, or could be added to it. */
+export interface ProjectMember {
+  userId: number;
+  name: string;
+  email: string;
+  orgRole: OrgRole;
+  /** Their role in the project; null for an organization member not added to it. */
+  role: ProjectRole | null;
+  /** Owners and admins have every project through their organization role. */
+  inherited: boolean;
 }
 
 /** Counts for the project overview (GET /api/projects/:id/overview). */

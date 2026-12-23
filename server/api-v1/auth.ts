@@ -9,7 +9,9 @@ import { looksLikeApiKey, lookupKey, type Scope } from './api-keys.js';
 
 // via: 'key' for an API key (WHA-42), 'session' for the site's login token. Managing keys needs a
 // session, so a leaked key cannot be used to create more keys.
-export interface AdminIdentity { userId: number; email: string; via: 'session' | 'key'; keyId?: string; scopes?: Scope[] }
+// organizationId: set for an organization's key (WHA-87), whose requests count against the
+// organization's quota rather than the person's.
+export interface AdminIdentity { userId: number; email: string; via: 'session' | 'key'; keyId?: string; scopes?: Scope[]; organizationId?: string | null }
 
 // One message for every bad credential, so responses do not reveal which part was wrong (WHA-45).
 const INVALID_CREDENTIALS = 'The API key or token is invalid, revoked or expired.';
@@ -62,7 +64,7 @@ export async function authenticateAdmin(db: Executor, authorization: string | un
     if (!owner) return { ok: false, status: 401, code: 'invalid_token', message: INVALID_CREDENTIALS };
     // Admin-only for now: a key works only while its owner is the admin account.
     if (owner.email.trim().toLowerCase() !== adminEmail) return { ok: false, status: 403, code: 'forbidden', message: 'The API is admin-only for now.' };
-    return { ok: true, admin: { userId: owner.userId, email: owner.email.trim().toLowerCase(), via: 'key', keyId: owner.keyId, scopes: owner.scopes } };
+    return { ok: true, admin: { userId: owner.userId, email: owner.email.trim().toLowerCase(), via: 'key', keyId: owner.keyId, scopes: owner.scopes, organizationId: owner.organizationId } };
   }
 
   if (!bearer) {

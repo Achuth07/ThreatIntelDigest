@@ -476,6 +476,14 @@
             ],
             "format": "date-time",
             "description": "Set while an administrator has suspended the key. A suspended key is refused until the suspension is lifted."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The organization that owns the key, or null for a personal key."
           }
         },
         "required": [
@@ -486,7 +494,8 @@
           "created_at",
           "last_used_at",
           "expires_at",
-          "suspended_at"
+          "suspended_at",
+          "organization_id"
         ]
       },
       "CreatedApiKey": {
@@ -3445,6 +3454,18 @@
           "Account"
         ],
         "summary": "List your active API keys",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "List this organization's keys instead of your own."
+            },
+            "required": false,
+            "name": "organization_id",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Your active keys",
@@ -3511,7 +3532,8 @@
                       "created_at": "2026-12-01T09:30:00.000Z",
                       "last_used_at": "2026-12-13T08:12:44.000Z",
                       "expires_at": null,
-                      "suspended_at": null
+                      "suspended_at": null,
+                      "organization_id": null
                     }
                   ],
                   "max_active_keys": 5,
@@ -3671,6 +3693,11 @@
                   "accept_terms": {
                     "type": "boolean",
                     "description": "true to accept the API terms (https://www.whatcyber.com/docs/terms). Needed until the current terms have been accepted; otherwise the request fails with terms_required."
+                  },
+                  "organization_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Create the key for this organization instead of yourself. Needs the owner or admin role there."
                   }
                 },
                 "required": [
@@ -3704,7 +3731,8 @@
                     "created_at": "2026-12-01T09:30:00.000Z",
                     "last_used_at": null,
                     "expires_at": null,
-                    "suspended_at": null
+                    "suspended_at": null,
+                    "organization_id": null
                   }
                 }
               }
@@ -3949,7 +3977,8 @@
                   "created_at": "2026-12-01T09:30:00.000Z",
                   "last_used_at": "2026-12-13T08:12:44.000Z",
                   "expires_at": null,
-                  "suspended_at": null
+                  "suspended_at": null,
+                  "organization_id": null
                 }
               }
             },

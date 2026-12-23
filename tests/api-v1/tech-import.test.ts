@@ -55,7 +55,7 @@ describe('matching', () => {
     // Another owner's package of the same name is never assumed to be the same product.
     expect(result.unmatched).toEqual(['@acme/express', 'left-pad']);
     expect(result.unsure.map(u => [u.component, u.candidates.map(c => c.id).sort()])).toEqual([['openssl', [23, 24]]]);
-    expect(await listFollows(db(), ADMIN.id, project)).toEqual([]);
+    expect(await listFollows(db(), project)).toEqual([]);
   });
 
   it('reads SPDX 2, GitHub exports and SPDX 3', async () => {
@@ -107,10 +107,10 @@ describe('saving', () => {
     await addFollow(db(), ADMIN.id, project, { type: 'product', target: '3' });
     await addFollow(db(), ADMIN.id, project, { type: 'kev', target: 'all' });
     expect(await apply('replace', [product(20), product(27)])).toEqual({ added: 1, removed: 1, total: 2 });
-    const follows = await listFollows(db(), ADMIN.id, project);
+    const follows = await listFollows(db(), project);
     expect(follows.map(f => `${f.type}:${f.target}`).sort()).toEqual(['kev:all', 'product:20', 'product:27']);
     expect(follows.find(f => f.target === '20')!.id).toBe(kept.follow.id);
-    expect(await listFollows(db(), ADMIN.id, other)).toHaveLength(1);
+    expect(await listFollows(db(), other)).toHaveLength(1);
   });
 
   it('refuses to pass the plan limit, and then changes nothing', async () => {
@@ -120,7 +120,7 @@ describe('saving', () => {
     expect((await preview(SBOM)).slots).toBe(49);
     const many = Array.from({ length: 50 }, (_, i) => product(1001 + i));
     await expect(apply('replace', many)).rejects.toMatchObject({ status: 409 });
-    expect((await listFollows(db(), ADMIN.id, project)).map(f => f.target)).toEqual(['2']);
+    expect((await listFollows(db(), project)).map(f => f.target)).toEqual(['2']);
     expect(await apply('replace', many.slice(0, 49))).toEqual({ added: 49, removed: 1, total: 49 });
   });
 
@@ -130,7 +130,7 @@ describe('saving', () => {
     await expect(apply('add', [product(999999)])).rejects.toMatchObject({ status: 404 });
     await addFollow(db(), ADMIN.id, project, { type: 'product', target: '3' });
     await apply('replace', [product(20)], OTHER_USER.id).catch(() => {});
-    expect((await listFollows(db(), ADMIN.id, project)).map(f => f.target)).toEqual(['3']);
+    expect((await listFollows(db(), project)).map(f => f.target)).toEqual(['3']);
   });
 });
 
@@ -146,9 +146,9 @@ describe('reading files', () => {
   });
   it('limits the number of components, and survives deep nesting and odd values', () => {
     expect(() => parseImport(Array.from({ length: 10_001 }, (_, i) => `v${i},p${i}`).join('\n'))).toThrow(ImportError);
-    let nested: any = { name: 'x' };
-    for (let i = 0; i < 3000; i++) nested = { name: 'x', components: [nested, null, 5] };
-    expect(parseImport(JSON.stringify({ bomFormat: 'CycloneDX', components: [nested, { name: 7 }, { name: 'y', purl: 3, cpe: {} }] })).components).toHaveLength(2);
+    // Built as text: JSON.stringify itself overflows the stack at this depth on Node 20.
+    const nested = `${'{"name":"x","components":['.repeat(3000)}{"name":"x"}${',null,5]}'.repeat(3000)}`;
+    expect(parseImport(`{"bomFormat":"CycloneDX","components":[${nested},{"name":7},{"name":"y","purl":3,"cpe":{}}]}`).components).toHaveLength(2);
   });
   it('parses names and rows', () => {
     expect(parsePurl('pkg:npm/%40babel/core@7.0.0?x=1#y')).toEqual({ type: 'npm', namespace: '@babel', name: 'core' });

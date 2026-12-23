@@ -18,7 +18,7 @@ import { registerChangeRoutes } from './routes/changes.js';
 import { errorBody } from './lib/responses.js';
 import { specJson } from './openapi.js';
 import { ADMIN_LIMITS, IP_LIMITS, hashIp, hit, pruneOldWindows, rateLimitHeaders } from './rate-limit.js';
-import { pruneOldUsage, recordUsage } from './usage.js';
+import { pruneOldUsage, quotaSubject, recordUsage } from './usage.js';
 import { registerAccountUsageRoutes } from './routes/account-usage.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMetaRoutes } from './routes/meta.js';
@@ -136,7 +136,8 @@ export function createApp() {
       if (!auth.ok) return c.json(errorBody(c, auth.code, auth.message), auth.status);
       c.set('admin', auth.admin);
 
-      const adminResults = await hit(db, `admin:${auth.admin.userId}`, ADMIN_LIMITS);
+      // An organization's keys share one quota (WHA-87).
+      const adminResults = await hit(db, quotaSubject(auth.admin), ADMIN_LIMITS);
       const all = [...ipResults, ...adminResults];
       send(rateLimitHeaders(all));
       if (all.some(r => r.exceeded)) {

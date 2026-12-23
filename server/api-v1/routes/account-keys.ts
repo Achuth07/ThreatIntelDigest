@@ -4,9 +4,13 @@ import { getDb } from '../../db.js';
 import { API_TERMS_URL, API_TERMS_VERSION, KEY_ELIGIBILITY_MESSAGE, MAX_ACTIVE_KEYS, READ_SCOPES, KeyLimitError, acceptTerms, canCreateKeys, hasAcceptedTerms, createKey, listKeys, renameKey, revokeKey, type ApiKeySummary } from '../api-keys.js';
 import { ErrorSchema, errorBody, validationDetails } from '../lib/responses.js';
 import type { ApiEnv } from '../app.js';
+import { orgAccess } from '../../organizations.js';
+import { can } from '../../../shared/organizations.js';
 
 // Key management for the signed-in user (WHA-46). Used by Settings with the site's session token.
 // An API key cannot call these routes, so a leaked key cannot mint more keys or revoke others.
+// With organization_id, the keys are an organization's (WHA-87): its owners and admins manage them,
+// and they share the organization's quota.
 
 const KeySummary = z.object({
   id: z.string().uuid(),
@@ -17,6 +21,7 @@ const KeySummary = z.object({
   last_used_at: z.string().datetime().nullable(),
   expires_at: z.string().datetime().nullable(),
   suspended_at: z.string().datetime().nullable().openapi({ description: 'Set while an administrator has suspended the key. A suspended key is refused until the suspension is lifted.' }),
+  organization_id: z.string().uuid().nullable().openapi({ description: 'The organization that owns the key, or null for a personal key.' }),
 }).openapi('ApiKey');
 
 const serialize = (key: ApiKeySummary) => ({
@@ -28,6 +33,7 @@ const serialize = (key: ApiKeySummary) => ({
   last_used_at: key.lastUsedAt,
   expires_at: key.expiresAt,
   suspended_at: key.suspendedAt,
+  organization_id: key.organizationId,
 });
 
 const CreateKeyBody = z.object({
@@ -35,6 +41,7 @@ const CreateKeyBody = z.object({
   scopes: z.array(z.enum(READ_SCOPES)).min(1).optional().openapi({ description: 'Defaults to every read scope.' }),
   expires_in_days: z.number().int().min(1).max(365).nullable().optional().openapi({ description: 'Leave out for a key that does not expire.' }),
   accept_terms: z.boolean().optional().openapi({ description: `true to accept the API terms (${API_TERMS_URL}). Needed until the current terms have been accepted; otherwise the request fails with terms_required.` }),
+  organization_id: z.string().uuid().optional().openapi({ description: 'Create the key for this organization instead of yourself. Needs the owner or admin role there.' }),
 });
 
 const CreatedKey = z.object({
@@ -47,6 +54,7 @@ const errors = { 401: json(ErrorSchema, 'Not signed in'), 403: json(ErrorSchema,
 
 const listRoute = createRoute({
   method: 'get', path: '/account/keys', tags: ['Account'], summary: 'List your active API keys',
+  request: { query: z.object({ organization_id: z.string().uuid().optional().openapi({ description: "List this organization's keys instead of your own." }) }) },
   responses: { 200: json(z.object({
     keys: z.array(KeySummary),
     max_active_keys: z.number(),
@@ -78,6 +86,15 @@ const revokeRoute = createRoute({
   responses: { 204: { description: 'Revoked' }, 404: json(ErrorSchema, 'No such active key'), ...errors },
 });
 
+// 404 unless the signed-in user is an owner or admin of the organization (the same answer for one
+// they are not in, so ids reveal nothing).
+async function orgForKeys(c: Context<ApiEnv>, organizationId: string | undefined) {
+  if (!organizationId) return null;
+  const access = await orgAccess(getDb() as any, c.get('admin').userId, organizationId);
+  if (access && can({ org: access.role, personal: access.personal }, 'org:manage_keys')) return null;
+  return c.json(errorBody(c, 'not_found', 'No organization with that id whose keys you manage.'), 404);
+}
+
 function requireSession(c: Context<ApiEnv>) {
   const admin = c.get('admin');
   return admin?.via === 'session' ? null : c.json(errorBody(c, 'session_required', 'Manage keys from Settings while signed in. API keys cannot manage keys.'), 403);
@@ -88,7 +105,9 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
     const denied = requireSession(c); if (denied) return denied as any;
     c.header('Cache-Control', 'no-store');
     const userId = c.get('admin').userId;
-    const [keys, eligible, accepted] = await Promise.all([listKeys(getDb(), userId), canCreateKeys(getDb(), userId), hasAcceptedTerms(getDb(), userId)]);
+    const organizationId = c.req.valid('query').organization_id;
+    const refused = await orgForKeys(c, organizationId); if (refused) return refused as any;
+    const [keys, eligible, accepted] = await Promise.all([listKeys(getDb(), userId, organizationId), canCreateKeys(getDb(), userId), hasAcceptedTerms(getDb(), userId)]);
     return c.json({
       keys: keys.map(serialize),
       max_active_keys: MAX_ACTIVE_KEYS,
@@ -104,6 +123,7 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
     const denied = requireSession(c); if (denied) return denied as any;
     c.header('Cache-Control', 'no-store');
     const body = c.req.valid('json');
+    const refused = await orgForKeys(c, body.organization_id); if (refused) return refused as any;
     if (!(await canCreateKeys(getDb(), c.get('admin').userId))) {
       return c.json(errorBody(c, 'verification_required', KEY_ELIGIBILITY_MESSAGE), 403);
     }
@@ -115,8 +135,8 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
       await acceptTerms(getDb(), c.get('admin').userId);
     }
     try {
-      const { key, summary } = await createKey(getDb(), c.get('admin').userId, { name: body.name, scopes: body.scopes, expiresInDays: body.expires_in_days });
-      console.log(`[api-v1] key ${summary.keyId} created for user ${c.get('admin').userId}`);
+      const { key, summary } = await createKey(getDb(), c.get('admin').userId, { name: body.name, scopes: body.scopes, expiresInDays: body.expires_in_days, organizationId: body.organization_id });
+      console.log(`[api-v1] key ${summary.keyId} created by user ${c.get('admin').userId}${body.organization_id ? ` for organization ${body.organization_id}` : ''}`);
       return c.json({ key, api_key: serialize(summary) }, 201);
     } catch (error) {
       if (error instanceof KeyLimitError) return c.json(errorBody(c, 'key_limit', error.message), 409);

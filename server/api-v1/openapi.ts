@@ -106,6 +106,7 @@ const KEY_SUMMARY = {
   last_used_at: '2026-12-13T08:12:44.000Z',
   expires_at: null,
   suspended_at: null,
+  organization_id: null,
 };
 
 // Success examples for routes that have no production capture (account data is private).

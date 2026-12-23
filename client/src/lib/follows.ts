@@ -67,7 +67,8 @@ export function useFollowMutations() {
     onSuccess: refresh,
   });
   const unfollow = useMutation({
-    mutationFn: async (id: string) => { await apiRequest('DELETE', `/api/follows/${id}`); },
+    // The project matters: follows are found within it, and others' projects need their own access (WHA-87).
+    mutationFn: async (id: string) => { await apiRequest('DELETE', withProject(`/api/follows/${id}`, projectId)); },
     onSuccess: refresh,
   });
   return { follow, unfollow, errorMessage: followErrorMessage };

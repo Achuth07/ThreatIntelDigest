@@ -25,9 +25,12 @@ export interface ApiKeySummary {
   lastUsedAt: string | null;
   expiresAt: string | null;
   suspendedAt: string | null;
+  /** Set for a key owned by an organization (WHA-87): it shares the organization's quota. */
+  organizationId: string | null;
 }
 
-export interface KeyOwner { keyId: string; userId: number; email: string; scopes: Scope[] }
+/** userId is whoever created the key; organizationId is set when an organization owns it. */
+export interface KeyOwner { keyId: string; userId: number; email: string; scopes: Scope[]; organizationId: string | null }
 
 function randomKeyId(): string {
   const bytes = randomBytes(16);
@@ -58,7 +61,19 @@ const toSummary = (row: any): ApiKeySummary => ({
   lastUsedAt: row.last_used_at ? new Date(row.last_used_at).toISOString() : null,
   expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
   suspendedAt: row.suspended_at ? new Date(row.suspended_at).toISOString() : null,
+  organizationId: row.organization_id ?? null,
 });
+
+const SUMMARY_COLUMNS = sql`id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at, organization_id`;
+
+// Organization keys (WHA-87) are organization-wide, as OpenCVE's tokens are: they are not tied to
+// a role and keep working when the person who made them leaves. Owners and admins manage them.
+// A personal key belongs to the user who made it.
+const manageable = (userId: number) => sql`(
+  (organization_id IS NULL AND user_id = ${userId})
+  OR organization_id IN (SELECT organization_id FROM memberships WHERE user_id = ${userId} AND role IN ('owner', 'admin')))`;
+const owned = (userId: number, organizationId?: string | null) =>
+  organizationId ? sql`organization_id = ${organizationId}::uuid` : sql`organization_id IS NULL AND user_id = ${userId}`;
 
 export class KeyLimitError extends Error {}
 
@@ -87,50 +102,54 @@ export async function canCreateKeys(db: Executor, userId: number): Promise<boole
   return rows[0]?.google === true;
 }
 
-// Creates a key and returns it once, in full. Only the summary can be read back later.
-export async function createKey(db: Executor, userId: number, input: { name: string; scopes?: Scope[]; expiresInDays?: number | null }): Promise<{ key: string; summary: ApiKeySummary }> {
+// Creates a key and returns it once, in full. Only the summary can be read back later. With
+// organizationId the organization owns it; callers check the user may manage its keys first.
+export async function createKey(db: Executor, userId: number, input: { name: string; scopes?: Scope[]; expiresInDays?: number | null; organizationId?: string | null }): Promise<{ key: string; summary: ApiKeySummary }> {
   const { rows: active } = await db.execute(sql`
     SELECT count(*)::int AS n FROM api_keys
-    WHERE user_id = ${userId} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+    WHERE ${owned(userId, input.organizationId)} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
   `);
-  if (active[0].n >= MAX_ACTIVE_KEYS) throw new KeyLimitError(`You can have at most ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
+  if (active[0].n >= MAX_ACTIVE_KEYS) {
+    throw new KeyLimitError(`${input.organizationId ? 'An organization' : 'You'} can have at most ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
+  }
 
   const scopes = input.scopes?.length ? [...new Set(input.scopes)] : [...READ_SCOPES];
   const { key, keyId, secretHash } = generateKey();
   const { rows } = await db.execute(sql`
-    INSERT INTO api_keys (key_id, secret_hash, user_id, name, scopes, expires_at)
-    VALUES (${keyId}, ${secretHash}, ${userId}, ${input.name.trim()}, ${JSON.stringify(scopes)}::jsonb,
+    INSERT INTO api_keys (key_id, secret_hash, user_id, organization_id, name, scopes, expires_at)
+    VALUES (${keyId}, ${secretHash}, ${userId}, ${input.organizationId ?? null}, ${input.name.trim()}, ${JSON.stringify(scopes)}::jsonb,
             ${input.expiresInDays ? sql`now() + make_interval(days => ${input.expiresInDays})` : sql`NULL`})
-    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at
+    RETURNING ${SUMMARY_COLUMNS}
   `);
   return { key, summary: toSummary(rows[0]) };
 }
 
-export async function listKeys(db: Executor, userId: number): Promise<ApiKeySummary[]> {
+/** The user's personal keys, or an organization's (callers check the user may manage them). */
+export async function listKeys(db: Executor, userId: number, organizationId?: string | null): Promise<ApiKeySummary[]> {
   const { rows } = await db.execute(sql`
-    SELECT id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at FROM api_keys
-    WHERE user_id = ${userId} AND revoked_at IS NULL
+    SELECT ${SUMMARY_COLUMNS} FROM api_keys
+    WHERE ${owned(userId, organizationId)} AND revoked_at IS NULL
     ORDER BY created_at DESC
   `);
   return rows.map(toSummary);
 }
 
-// Revoking is permanent. Returns false when the key is not this user's or is already revoked.
+// Revoking is permanent. Returns false when the user may not manage the key or it is already revoked.
 export async function revokeKey(db: Executor, userId: number, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
   const { rows } = await db.execute(sql`
-    UPDATE api_keys SET revoked_at = now() WHERE id = ${id}::uuid AND user_id = ${userId} AND revoked_at IS NULL RETURNING id
+    UPDATE api_keys SET revoked_at = now() WHERE id = ${id}::uuid AND ${manageable(userId)} AND revoked_at IS NULL RETURNING id
   `);
   return rows.length === 1;
 }
 
-// Renames one of the user's active keys. Returns the updated summary, or null when the key is not
-// theirs or not active (the same answer either way, so other users' key ids reveal nothing).
+// Renames an active key the user may manage. Returns the updated summary, or null when they may not
+// or it is not active (the same answer either way, so other users' key ids reveal nothing).
 export async function renameKey(db: Executor, userId: number, id: string, name: string): Promise<ApiKeySummary | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { rows } = await db.execute(sql`
-    UPDATE api_keys SET name = ${name.trim()} WHERE id = ${id}::uuid AND user_id = ${userId} AND revoked_at IS NULL
-    RETURNING id, key_id, name, scopes, created_at, last_used_at, expires_at, suspended_at
+    UPDATE api_keys SET name = ${name.trim()} WHERE id = ${id}::uuid AND ${manageable(userId)} AND revoked_at IS NULL
+    RETURNING ${SUMMARY_COLUMNS}
   `);
   return rows[0] ? toSummary(rows[0]) : null;
 }
@@ -140,7 +159,7 @@ export async function lookupKey(db: Executor, value: string): Promise<KeyOwner |
   const parsed = parseKey(value);
   if (!parsed) return null;
   const { rows } = await db.execute(sql`
-    SELECT k.key_id, k.secret_hash, k.user_id, k.scopes, u.email, (k.last_used_at IS NULL OR k.last_used_at < now() - interval '5 minutes') AS stale
+    SELECT k.key_id, k.secret_hash, k.user_id, k.scopes, k.organization_id, u.email, (k.last_used_at IS NULL OR k.last_used_at < now() - interval '5 minutes') AS stale
     FROM api_keys k JOIN users u ON u.id = k.user_id
     WHERE k.key_id = ${parsed.keyId} AND k.revoked_at IS NULL AND k.suspended_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())
       -- An admin can suspend a key or a whole user (WHA-47); both are refused like a revoked key.
@@ -153,5 +172,5 @@ export async function lookupKey(db: Executor, value: string): Promise<KeyOwner |
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   // Recording use costs a write, so it is done at most every 5 minutes per key.
   if (row.stale) db.execute(sql`UPDATE api_keys SET last_used_at = now() WHERE key_id = ${row.key_id}`).catch(() => {});
-  return { keyId: row.key_id, userId: row.user_id, email: row.email, scopes: row.scopes ?? [] };
+  return { keyId: row.key_id, userId: row.user_id, email: row.email, scopes: row.scopes ?? [], organizationId: row.organization_id ?? null };
 }

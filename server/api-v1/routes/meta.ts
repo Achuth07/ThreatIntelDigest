@@ -108,7 +108,7 @@ export function registerMetaRoutes(v1: OpenAPIHono<ApiEnv>) {
     const today = utcDay(Date.now());
     const [keyRows, limits, usageRows] = await Promise.all([
       db.execute(sql`SELECT key_id, name, scopes, created_at, expires_at FROM api_keys WHERE key_id = ${identity.keyId}`),
-      quotaFor(db, identity.userId),
+      quotaFor(db, identity),
       db.execute(sql`
         SELECT coalesce(sum(requests), 0)::int AS requests,
                coalesce(sum(requests) FILTER (WHERE status_group IN ('4xx', '5xx')), 0)::int AS errors,

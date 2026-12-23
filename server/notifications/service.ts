@@ -34,6 +34,9 @@ export function setNotificationIoForTests(io: { transport?: Transport; email?: E
   resolver = io?.resolver;
 }
 
+/** The email sender in use, so other features (WHA-87 invitations) send the same way and tests catch them. */
+export const currentEmailSender = (): EmailSender => sendEmail;
+
 export interface ChannelRow {
   id: string;
   user_id: number;

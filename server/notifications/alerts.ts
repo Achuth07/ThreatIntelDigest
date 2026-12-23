@@ -271,7 +271,7 @@ export async function queueAlerts(database: Database, siteUrl: string): Promise<
       const settings = await getAlertSettings(db, userId);
       const userChannels = channels.filter(c => c.user_id === userId);
       for (const projectId of [...new Set(userChannels.map(c => c.project_id as string))]) {
-        const follows = await listFollows(db, userId, projectId);
+        const follows = await listFollows(db, projectId);
         if (!follows.length && !mine.length) continue;
         const matched = matchUser(events, follows, mine, settings);
         if (!matched.length) continue;
