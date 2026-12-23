@@ -146,9 +146,9 @@ describe('reading files', () => {
   });
   it('limits the number of components, and survives deep nesting and odd values', () => {
     expect(() => parseImport(Array.from({ length: 10_001 }, (_, i) => `v${i},p${i}`).join('\n'))).toThrow(ImportError);
-    let nested: any = { name: 'x' };
-    for (let i = 0; i < 3000; i++) nested = { name: 'x', components: [nested, null, 5] };
-    expect(parseImport(JSON.stringify({ bomFormat: 'CycloneDX', components: [nested, { name: 7 }, { name: 'y', purl: 3, cpe: {} }] })).components).toHaveLength(2);
+    // Built as text: JSON.stringify itself overflows the stack at this depth on Node 20.
+    const nested = `${'{"name":"x","components":['.repeat(3000)}{"name":"x"}${',null,5]}'.repeat(3000)}`;
+    expect(parseImport(`{"bomFormat":"CycloneDX","components":[${nested},{"name":7},{"name":"y","purl":3,"cpe":{}}]}`).components).toHaveLength(2);
   });
   it('parses names and rows', () => {
     expect(parsePurl('pkg:npm/%40babel/core@7.0.0?x=1#y')).toEqual({ type: 'npm', namespace: '@babel', name: 'core' });
