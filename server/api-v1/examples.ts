@@ -2,7 +2,7 @@
 
 export const EXAMPLES: Record<string, unknown> = {
   "GET /cves": {
-    "count": 677,
+    "count": 678,
     "next": "https://api.whatcyber.com/v1/cves?kev=true&severity=critical&page_size=2&page=2",
     "previous": null,
     "results": [
@@ -11,8 +11,8 @@ export const EXAMPLES: Record<string, unknown> = {
         "title": "Mitel MiCollab OS Command Injection Vulnerability",
         "description": "A command injection vulnerability in the Audio, Web, and Video (AWV) conferencing component of Mitel MiCollab through 10.3 (10.3.0.18) could allow an unauthenticated remote attacker with prior knowledge of an active conference call identifier to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. A successful exploit could allow the attacker to achieve remote code execution, with impacts to the confidentiality, integrity, and availability of the system. It was exploited in the wild in December 2026.",
         "published_at": "2026-12-18T16:18:01.110Z",
-        "modified_at": "2026-12-20T21:07:04.240Z",
-        "status": "Deferred",
+        "modified_at": "2026-12-21T14:52:19.930Z",
+        "status": "Analyzed",
         "severity": "critical",
         "cvss": {
           "score": 9,
@@ -22,22 +22,24 @@ export const EXAMPLES: Record<string, unknown> = {
           "source": "nvd"
         },
         "epss": {
-          "score": 0.03068,
-          "percentile": 0.88329
+          "score": 0.03843,
+          "percentile": 0.90697
         },
         "is_kev": true,
         "weaknesses": [
           "CWE-78"
         ],
-        "vendors": []
+        "vendors": [
+          "mitel"
+        ]
       },
       {
         "cve_id": "CVE-2026-146868",
         "title": "Mitel MiCollab and MiVoice Unrestricted Upload of File with Dangerous Type Vulnerability",
         "description": "An arbitrary file upload vulnerability in the MiCollab Client Service component of Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) could allow an authenticated attacker to upload a crafted file due to insufficient validation of uploaded content. A successful exploit could allow an attacker to execute arbitrary code within the context of the web server, potentially allowing access to sensitive information, modification of system configuration and application data, and disruption of services, with potential impacts on the confidentiality, integrity and availability of the system. This vulnerability affects MiCollab through 10.3 (10.3.0.18) and MiVoice Business Solution Virtual Instance (MiVB SVI) through 2.1 (2.1.0.9). It was exploited in the wild in December 2026.",
         "published_at": "2026-12-18T15:18:20.373Z",
-        "modified_at": "2026-12-20T21:07:03.930Z",
-        "status": "Awaiting Analysis",
+        "modified_at": "2026-12-21T14:52:28.833Z",
+        "status": "Analyzed",
         "severity": "critical",
         "cvss": {
           "score": 9.9,
@@ -47,14 +49,16 @@ export const EXAMPLES: Record<string, unknown> = {
           "source": "nvd"
         },
         "epss": {
-          "score": 0.02095,
-          "percentile": 0.8267
+          "score": 0.02451,
+          "percentile": 0.85276
         },
         "is_kev": true,
         "weaknesses": [
           "CWE-434"
         ],
-        "vendors": []
+        "vendors": [
+          "mitel"
+        ]
       }
     ]
   },
@@ -159,68 +163,68 @@ export const EXAMPLES: Record<string, unknown> = {
     "archived": false
   },
   "GET /kev": {
-    "count": 1863,
+    "count": 1865,
     "next": "https://api.whatcyber.com/v1/kev?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "cve_id": "CVE-2026-155117",
-        "name": "Mitel MiCollab Untrusted Search Path Vulnerability",
-        "vendor": "Mitel",
-        "product": "MiCollab",
-        "description": "Mitel MiCollab contains an untrusted search path vulnerability in the NuPoint Unified Messaging (NPM) component that could allow an authenticated local attacker to execute arbitrary commands with elevated privileges due to improper validation of externally supplied configuration files.",
+        "cve_id": "CVE-2026-145459",
+        "name": "Apple iOS and iPadOS SQL Injection Vulnerability",
+        "vendor": "Apple",
+        "product": "iOS and iPadOS",
+        "description": "Apple iOS and iPadOS contain a SQL injection vulnerability in MobileBackup in which processing a maliciously crafted SQLite database during backup may lead to arbitrary code execution.",
         "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
-        "date_added": "2026-12-18",
-        "due_date": "2026-12-21",
+        "date_added": "2026-12-22",
+        "due_date": "2026-12-25",
         "overdue": false,
         "ransomware_use": "unknown",
-        "notes": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-155117",
+        "notes": "https://support.apple.com/en-us/150281 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-145459",
         "severity": "high",
         "cvss": {
-          "score": 7.8,
+          "score": 7,
           "version": "3.1",
           "severity": "high",
-          "vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "vector": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H",
           "source": "nvd"
         },
         "epss": {
-          "score": 0.00601,
-          "percentile": 0.50332
+          "score": 0.00574,
+          "percentile": 0.48994
         },
         "links": {
-          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-155117",
-          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-155117",
-          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-155117"
+          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-145459",
+          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-145459",
+          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-145459"
         }
       },
       {
-        "cve_id": "CVE-2026-155112",
-        "name": "Mitel MiCollab OS Command Injection Vulnerability",
-        "vendor": "Mitel",
-        "product": "MiCollab",
-        "description": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated attacker to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. Successful exploitation could allow the attacker to achieve remote code execution, impacting the confidentiality, integrity, and availability of the system.",
+        "cve_id": "CVE-2026-138442",
+        "name": "ServiceNow AI Platform Unsafe Reflection Vulnerability",
+        "vendor": "ServiceNow",
+        "product": "ServiceNow AI Platform",
+        "description": "ServiceNow AI Platform contains a use of externally-controlled input to select classes or code (“unsafe reflection”) vulnerability that allows an unauthenticated remote attacker to bypass script sandbox restrictions and execute arbitrary code on an affected instance.",
         "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines.",
-        "date_added": "2026-12-18",
-        "due_date": "2026-12-21",
+        "date_added": "2026-12-22",
+        "due_date": "2026-12-25",
         "overdue": false,
         "ransomware_use": "unknown",
-        "notes": "https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0015 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-155112",
-        "severity": "high",
+        "notes": "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB3241765 ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk ; https://nvd.nist.gov/vuln/detail/CVE-2026-138442",
+        "severity": "critical",
         "cvss": {
-          "score": 8.8,
+          "score": 10,
           "version": "3.1",
-          "severity": "high",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "severity": "critical",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
           "source": "nvd"
         },
         "epss": {
-          "score": 0.03215,
-          "percentile": 0.88856
+          "score": 0.02836,
+          "percentile": 0.87443
         },
         "links": {
-          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-155112",
-          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-155112",
-          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-155112"
+          "whatcyber": "https://www.whatcyber.com/cve/CVE-2026-138442",
+          "cve": "https://api.whatcyber.com/v1/cves/CVE-2026-138442",
+          "nvd": "https://nvd.nist.gov/vuln/detail/CVE-2026-138442"
         }
       }
     ]
@@ -322,30 +326,56 @@ export const EXAMPLES: Record<string, unknown> = {
     ]
   },
   "GET /threat-actors/{id}/articles": {
-    "count": 1,
-    "next": null,
+    "count": 11,
+    "next": "https://api.whatcyber.com/v1/threat-actors/G1057/articles?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "id": "861f8bbf-62c2-4f3d-9659-c0713ee4efc1",
-        "title": "Zones Data Breach – The Gentlemen Security Attack Explained (2026)",
-        "summary": "A data breach involving Zones was reported in December 2026. See incident details, impact on customers, and recommended security measures.",
-        "url": "https://www.upguard.com/news/zones-data-breach-2026-12-17",
-        "source": "UpGuard Blog (news)",
-        "published_at": "2026-12-18T01:00:41.000Z",
-        "threat_level": "critical",
+        "id": "77319cbb-e682-4b85-9f71-d915b6257fc9",
+        "title": "ShinyHunters: US Unmasks Two Suspects Behind Major Data Theft Campaigns",
+        "summary": null,
+        "url": "https://securityaffairs.com/206197/cyber-crime/shinyhunters-us-unmasks-two-suspects-behind-major-data-theft-campaigns.html",
+        "source": "Security Affairs",
+        "published_at": "2026-12-22T18:56:55.000Z",
+        "threat_level": "medium",
         "tags": [],
-        "targeted_industries": [],
+        "targeted_industries": [
+          "Transport"
+        ],
         "cves": [],
         "threat_actors": [
           {
-            "name": "The Gentlemen",
-            "attack_id": "G1058",
-            "whatcyber_url": "https://www.whatcyber.com/threat-actors/the-gentlemen"
+            "name": "ShinyHunters",
+            "attack_id": "G1057",
+            "whatcyber_url": "https://www.whatcyber.com/threat-actors/shinyhunters"
           }
         ],
         "links": {
-          "whatcyber": "https://www.whatcyber.com/article/861f8bbf-62c2-4f3d-9659-c0713ee4efc1"
+          "whatcyber": "https://www.whatcyber.com/article/77319cbb-e682-4b85-9f71-d915b6257fc9"
+        }
+      },
+      {
+        "id": "b577f45f-3a21-4948-82d0-fafe3aa88259",
+        "title": "US Charges Two Suspected ShinyHunters Hackers Held in France",
+        "summary": null,
+        "url": "https://www.securityweek.com/us-charges-two-suspected-shinyhunters-hackers-held-in-france/",
+        "source": "SecurityWeek",
+        "published_at": "2026-12-22T11:52:33.000Z",
+        "threat_level": "medium",
+        "tags": [],
+        "targeted_industries": [
+          "Technology"
+        ],
+        "cves": [],
+        "threat_actors": [
+          {
+            "name": "ShinyHunters",
+            "attack_id": "G1057",
+            "whatcyber_url": "https://www.whatcyber.com/threat-actors/shinyhunters"
+          }
+        ],
+        "links": {
+          "whatcyber": "https://www.whatcyber.com/article/b577f45f-3a21-4948-82d0-fafe3aa88259"
         }
       }
     ]
@@ -402,8 +432,8 @@ export const EXAMPLES: Record<string, unknown> = {
           "source": "nvd"
         },
         "epss": {
-          "score": 0.14831,
-          "percentile": 0.96786
+          "score": 0.14949,
+          "percentile": 0.96887
         },
         "is_kev": true
       },
@@ -433,64 +463,61 @@ export const EXAMPLES: Record<string, unknown> = {
     ]
   },
   "GET /news": {
-    "count": 1420,
+    "count": 1563,
     "next": "https://api.whatcyber.com/v1/news?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
-        "title": "Senate approves FISA renewal, sending it to Trump",
+        "id": "cb42a8b9-a791-408a-930a-8e9ad9efed8d",
+        "title": "DNSSEC Flaw Let Attackers Trick Major DNS Resolvers Into Authenticating Forged Answers",
         "summary": null,
-        "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
-        "source": "The Record",
-        "published_at": "2026-12-20T16:43:00.000Z",
-        "threat_level": "medium",
-        "tags": [],
-        "targeted_industries": [
-          "Technology",
-          "Government"
-        ],
-        "cves": [],
-        "threat_actors": [],
-        "links": {
-          "whatcyber": "https://www.whatcyber.com/article/c3b8468b-780e-4f24-baff-9c2d14007e93"
-        }
-      },
-      {
-        "id": "fb2bb9e1-6992-4721-8a4d-2256b53d062e",
-        "title": "Cyber czar nominee in jeopardy as lawmakers adjourn for the year",
-        "summary": null,
-        "url": "https://therecord.media/cyber-czar-nominee-in-jeopardy-as-congress-adjourns",
-        "source": "The Record",
-        "published_at": "2026-12-20T16:22:00.000Z",
-        "threat_level": "medium",
+        "url": "https://thehackernews.com/2026/12/dnssec-flaw-let-attackers-trick-major.html",
+        "source": "The Hacker News",
+        "published_at": "2026-12-23T12:56:04.000Z",
+        "threat_level": "critical",
         "tags": [],
         "targeted_industries": [],
         "cves": [],
         "threat_actors": [],
         "links": {
-          "whatcyber": "https://www.whatcyber.com/article/fb2bb9e1-6992-4721-8a4d-2256b53d062e"
+          "whatcyber": "https://www.whatcyber.com/article/cb42a8b9-a791-408a-930a-8e9ad9efed8d"
+        }
+      },
+      {
+        "id": "0d761776-dea8-4440-99a7-d649a2dc41e3",
+        "title": "Pension provider Fidelity says customer data stolen in cyber-attack",
+        "summary": null,
+        "url": "https://www.theguardian.com/technology/2026/dec/23/pension-provider-fidelity-customer-data-stolen-cyber-attack",
+        "source": "Guardian (Data and Computer Security)",
+        "published_at": "2026-12-23T12:48:31.000Z",
+        "threat_level": "medium",
+        "tags": [],
+        "targeted_industries": [
+          "Finance",
+          "Retail"
+        ],
+        "cves": [],
+        "threat_actors": [],
+        "links": {
+          "whatcyber": "https://www.whatcyber.com/article/0d761776-dea8-4440-99a7-d649a2dc41e3"
         }
       }
     ]
   },
   "GET /news/{id}": {
-    "id": "c3b8468b-780e-4f24-baff-9c2d14007e93",
-    "title": "Senate approves FISA renewal, sending it to Trump",
+    "id": "cb42a8b9-a791-408a-930a-8e9ad9efed8d",
+    "title": "DNSSEC Flaw Let Attackers Trick Major DNS Resolvers Into Authenticating Forged Answers",
     "summary": null,
-    "url": "https://therecord.media/senate-approves-fisa-renewal-sending-it-to-trump",
-    "source": "The Record",
-    "published_at": "2026-12-20T16:43:00.000Z",
-    "threat_level": "medium",
+    "url": "https://thehackernews.com/2026/12/dnssec-flaw-let-attackers-trick-major.html",
+    "source": "The Hacker News",
+    "published_at": "2026-12-23T12:56:04.000Z",
+    "threat_level": "critical",
     "tags": [],
-    "targeted_industries": [
-      "Technology",
-      "Government"
-    ],
+    "targeted_industries": [],
     "cves": [],
     "threat_actors": [],
     "links": {
-      "whatcyber": "https://www.whatcyber.com/article/c3b8468b-780e-4f24-baff-9c2d14007e93"
+      "whatcyber": "https://www.whatcyber.com/article/cb42a8b9-a791-408a-930a-8e9ad9efed8d"
     }
   },
   "GET /sources": {
@@ -504,15 +531,15 @@ export const EXAMPLES: Record<string, unknown> = {
         "feed_url": "https://blog.0patch.com/feeds/posts/default",
         "site_url": "https://blog.0patch.com",
         "article_count": 3,
-        "last_fetched_at": "2026-12-20T21:16:59.658Z"
+        "last_fetched_at": "2026-12-23T13:23:41.475Z"
       },
       {
         "name": "Ars Technica (Security)",
         "category": "news",
         "feed_url": "https://arstechnica.com/tag/security/feed/",
         "site_url": "https://arstechnica.com",
-        "article_count": 1,
-        "last_fetched_at": "2026-12-20T21:17:01.841Z"
+        "article_count": 2,
+        "last_fetched_at": "2026-12-23T13:23:41.291Z"
       }
     ]
   },
@@ -700,7 +727,7 @@ export const EXAMPLES: Record<string, unknown> = {
         },
         "epss": {
           "score": 0.00787,
-          "percentile": 0.57585
+          "percentile": 0.58128
         },
         "is_kev": false,
         "weaknesses": [
@@ -727,7 +754,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "parents": [
           "CWE-284"
         ],
-        "cve_count": 3419,
+        "cve_count": 3472,
         "kev_count": 54,
         "links": {
           "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -745,7 +772,7 @@ export const EXAMPLES: Record<string, unknown> = {
         "parents": [
           "CWE-306"
         ],
-        "cve_count": 738,
+        "cve_count": 740,
         "kev_count": 22,
         "links": {
           "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-288/cves",
@@ -765,7 +792,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "parents": [
       "CWE-284"
     ],
-    "cve_count": 3419,
+    "cve_count": 3472,
     "kev_count": 54,
     "links": {
       "cves": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves",
@@ -774,16 +801,16 @@ export const EXAMPLES: Record<string, unknown> = {
     }
   },
   "GET /weaknesses/{cwe_id}/cves": {
-    "count": 3419,
+    "count": 3472,
     "next": "https://api.whatcyber.com/v1/weaknesses/CWE-287/cves?page_size=2&page=2",
     "previous": null,
     "results": [
       {
-        "cve_id": "CVE-2026-156192",
+        "cve_id": "CVE-2026-158539",
         "title": null,
-        "description": "A security flaw has been discovered in Symetrix Edge Audio DSP 1.26. This issue affects the function IsUserAuthenticated of the component arc_mix_cgi/arc_web_cgi/dialer_cgi. The manipulation results in improper authentication. The attack may be launched remotely. The vendor was contacted early about this disclosure but did not respond in any way.",
-        "published_at": "2026-12-20T21:17:18.820Z",
-        "modified_at": "2026-12-20T21:17:19.040Z",
+        "description": "A vulnerability has been found in D-Link DIR-823X 250416. This impacts an unknown function of the file /usr/sbin/goahead. Such manipulation of the argument sessionid leads to missing authentication. The attack may be launched remotely. The exploit has been disclosed to the public and may be used.",
+        "published_at": "2026-12-23T17:18:15.987Z",
+        "modified_at": "2026-12-23T17:18:16.217Z",
         "status": "Deferred",
         "severity": "critical",
         "cvss": {
@@ -801,18 +828,18 @@ export const EXAMPLES: Record<string, unknown> = {
         "vendors": []
       },
       {
-        "cve_id": "CVE-2026-156004",
+        "cve_id": "CVE-2026-19495",
         "title": null,
-        "description": "PinePods before 0.9.3 contains an improper authentication vulnerability in the OIDC login callback in rust-api/src/handlers/auth.rs that matches accounts by unverified email without checking email_verified or the OIDC subject. Attackers with an identity provider account can set their email to any PinePods user's address, including the administrator, to obtain the victim's long-lived API key.",
-        "published_at": "2026-12-20T21:16:32.400Z",
-        "modified_at": "2026-12-20T21:16:32.400Z",
-        "status": "Received",
-        "severity": "high",
+        "description": "IBM Security Verify Access 10.0 through 10.0.9.4 Interim Fix 001 and IBM Verify Identity Access 11.0 through 11.0.3.2 Interim Fix 001 Appliance could allow a remote attacker to forge security tokens due to improper authentication.",
+        "published_at": "2026-12-23T16:19:52.577Z",
+        "modified_at": "2026-12-23T16:19:52.723Z",
+        "status": "Awaiting Analysis",
+        "severity": "critical",
         "cvss": {
-          "score": 8.8,
+          "score": 9.1,
           "version": "3.1",
-          "severity": "high",
-          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+          "severity": "critical",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
           "source": "nvd"
         },
         "epss": null,
@@ -829,16 +856,16 @@ export const EXAMPLES: Record<string, unknown> = {
       {
         "cwe_id": "CWE-79",
         "name": "Improper Neutralization of Input During Web Page Generation",
-        "cve_count": 36853,
+        "cve_count": 37127,
         "kev_count": 36,
-        "kev_ratio": 0.0009768539874637071
+        "kev_ratio": 0.0009696447329436798
       },
       {
         "cwe_id": "CWE-89",
         "name": "Improper Neutralization of Special Elements used in an SQL Command",
-        "cve_count": 13561,
-        "kev_count": 34,
-        "kev_ratio": 0.0025071897352702604
+        "cve_count": 13611,
+        "kev_count": 35,
+        "kev_ratio": 0.0025714495628535745
       }
     ]
   },
@@ -846,25 +873,25 @@ export const EXAMPLES: Record<string, unknown> = {
     "results": [
       {
         "name": "Technology",
-        "articles": 812
+        "articles": 888
       },
       {
         "name": "Government",
-        "articles": 369
+        "articles": 388
       }
     ]
   },
   "GET /malware/families": {
-    "count": 2730,
+    "count": 2740,
     "next": "https://api.whatcyber.com/v1/malware/families?page_size=2&page=2",
     "previous": null,
     "results": [
       {
         "family": "Mirai",
         "type": "Malware",
-        "total_samples": 227696,
+        "total_samples": 229676,
         "first_seen": "2020-03-23",
-        "last_seen": "2026-12-20"
+        "last_seen": "2026-12-23"
       },
       {
         "family": "Heodo",
