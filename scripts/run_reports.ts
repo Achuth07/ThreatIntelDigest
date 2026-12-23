@@ -5,7 +5,7 @@ import { Summarizer } from '../server/reports/summary.js';
 
 dotenv.config();
 
-// Makes the project reports that are due (WHA-90) and queues their messages. Run hourly after the
+// Makes the project reports that are due (WHA-90) and queues their messages. Run after each
 // CVE sync, before scripts/run_alerts.ts, which sends them. Needs DATABASE_URL. GROQ_API is optional:
 // without it, or once its free quota is used up, summaries have the report's facts and no prose.
 const SITE_URL = process.env.PUBLIC_SITE_URL ?? 'https://www.whatcyber.com';

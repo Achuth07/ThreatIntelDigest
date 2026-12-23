@@ -62,7 +62,7 @@ function Settings({ project, settings }: { project: Project; settings: ReportSet
         </div>
       </div>
       <p className="mt-3 text-xs text-slate-500">
-        A report covers the last full day, or the last week from Monday to Sunday, and is made within about an hour of it ending.
+        A report covers the last full day, or the last week from Monday to Sunday, and usually arrives within a few hours of it ending.
         It is also sent to this project's alert channels.{editable ? '' : ' Only project admins can change this.'}
       </p>
       {!project.active && <p className="mt-2 text-xs text-amber-400">This project is paused, so no reports are made.</p>}
@@ -219,7 +219,7 @@ export default function ProjectReportsPage() {
             {!reports.length ? (
               <p className="text-sm text-slate-400">
                 {list.data.settings.daily || list.data.settings.weekly
-                  ? 'No reports yet. The first one is made within about an hour, if the project follows something.'
+                  ? 'No reports yet. The first one usually arrives within a few hours, if the project follows something.'
                   : 'No reports yet. Turn on daily or weekly reports to get the first one.'}
               </p>
             ) : (
