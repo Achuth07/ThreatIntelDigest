@@ -295,7 +295,7 @@
               "string",
               "null"
             ],
-            "description": "Text the source asks you to show when you republish its data. null: none required."
+            "description": "The credit to show when you republish this data: in the wording the source sets, if any. null: none needed."
           }
         },
         "required": [
