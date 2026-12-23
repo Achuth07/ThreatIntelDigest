@@ -91,6 +91,7 @@
     "hono": "4.13.17",
     "input-otp": "^1.4.2",
     "jsdom": "^26.1.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.453.0",
     "mailersend": "^2.6.0",
     "memorystore": "^1.6.7",

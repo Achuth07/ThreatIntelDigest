@@ -22,6 +22,7 @@ import { applyImport, previewImport } from '../server/tech-import/index.js';
 import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
+import { getReport, getReportSettings, listReports, saveReportSettings } from '../server/reports/store.js';
 import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
 import {
   OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
@@ -5858,6 +5859,10 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
   }
 }
 
+// Reports of a project (WHA-90): GET /api/projects/:id/reports lists them with the settings,
+// GET /api/projects/:id/reports/:reportId returns one, PUT /api/projects/:id/reports
+// ({ daily, weekly, timezone }) changes the settings. scripts/run_reports.ts makes the reports.
+//
 // Projects (WHA-83): GET /api/projects lists them, POST creates one ({ name, description, organization }),
 // PATCH /api/projects/:id renames, describes or pauses one, DELETE /api/projects/:id deletes one
 // with its follows and channels, GET /api/projects/:id/overview counts. Who works in a project
@@ -5893,6 +5898,16 @@ async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, p
         await removeProjectMember(db, userId, id, target);
         return res.status(204).end();
       }
+    }
+    if (id && sub === 'reports' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      if (memberId) return res.status(200).json({ report: await getReport(db, project.id, memberId) });
+      const [reports, settings] = await Promise.all([listReports(db, project.id), getReportSettings(db, project.id)]);
+      return res.status(200).json({ reports, settings });
+    }
+    if (id && sub === 'reports' && !memberId && req.method === 'PUT') {
+      const project = await resolveProject(db, userId, id, 'project:manage');
+      return res.status(200).json({ settings: await saveReportSettings(db, project.id, body) });
     }
     if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
     if (id && !sub && req.method === 'DELETE') {

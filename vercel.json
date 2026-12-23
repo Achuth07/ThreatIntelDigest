@@ -155,6 +155,10 @@
       "destination": "/api/page"
     },
     {
+      "source": "/projects/:projectId/reports",
+      "destination": "/api/page"
+    },
+    {
       "source": "/tools/:tool/:variant",
       "destination": "/api/page"
     },
@@ -266,6 +270,15 @@
     },
     {
       "source": "/(login|register|forgot-password|reset-password|set-password|onboarding|settings|watchlist|projects|organizations|report-bugs)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/projects/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",
