@@ -65,9 +65,21 @@ export function useOrganizationMutations() {
     mutationFn: async ({ id, name }: { id: string; name: string }) => { await apiRequest('PATCH', `/api/organizations/${id}`, { name }); },
     onSuccess: (_d, v) => refresh(v.id),
   });
+  // After deleting or leaving, drop the organization from the cached list first, so the page moves
+  // off it before anything refetches it (that would be a 404).
+  const gone = (id: string) => {
+    queryClient.setQueryData<{ organizations: Organization[] }>(ORGANIZATIONS_KEY, (old) =>
+      old ? { ...old, organizations: old.organizations.filter((o) => o.id !== id) } : old);
+    queryClient.removeQueries({ queryKey: ['/api/organizations', id] });
+    refresh();
+  };
   const remove = useMutation({
     mutationFn: async (id: string) => { await apiRequest('DELETE', `/api/organizations/${id}`); },
-    onSuccess: (_d, id) => { queryClient.removeQueries({ queryKey: ['/api/organizations', id] }); refresh(); },
+    onSuccess: (_d, id) => gone(id),
+  });
+  const leave = useMutation({
+    mutationFn: async ({ id, userId }: { id: string; userId: number }) => { await apiRequest('DELETE', `/api/organizations/${id}/members/${userId}`); },
+    onSuccess: (_d, v) => gone(v.id),
   });
   const setRole = useMutation({
     mutationFn: async ({ id, userId, role }: { id: string; userId: number; role: OrgRole }) => { await apiRequest('PATCH', `/api/organizations/${id}/members/${userId}`, { role }); },
@@ -91,7 +103,7 @@ export function useOrganizationMutations() {
     mutationFn: async ({ id, invitationId }: { id: string; invitationId: string }) => { await apiRequest('DELETE', `/api/organizations/${id}/invitations/${invitationId}`); },
     onSuccess: (_d, v) => refresh(v.id),
   });
-  return { create, rename, remove, setRole, removeMember, invite, resend, revoke };
+  return { create, rename, remove, leave, setRole, removeMember, invite, resend, revoke };
 }
 
 export function useProjectMembers(projectId: string | undefined) {

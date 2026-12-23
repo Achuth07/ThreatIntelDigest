@@ -132,7 +132,8 @@ function OrganizationDetail({ org, onDeleted }: { org: Organization; onDeleted: 
                       {member.role !== 'member' && <div className="mt-1 text-xs text-slate-500">All projects</div>}
                     </div>
                     <div className="flex items-center gap-1">
-                      {can(access, 'org:manage_members') && roles.length > 1 ? (
+                      {/* Your own role is changed by another owner, so you never lock yourself out. */}
+                      {can(access, 'org:manage_members') && member.userId !== myId && roles.length > 1 ? (
                         <Select value={member.role} onValueChange={(r) => run(() => m.setRole.mutateAsync({ id: org.id, userId: member.userId, role: r as OrgRole }), 'Could not change the role')}>
                           <SelectTrigger className="h-8 w-28" aria-label={`Role of ${member.name}`}><SelectValue /></SelectTrigger>
                           <SelectContent>{roles.map((r) => <SelectItem key={r} value={r}>{ORG_ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
@@ -252,7 +253,7 @@ function OrganizationDetail({ org, onDeleted }: { org: Organization; onDeleted: 
             <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
               const ok = confirm === 'delete'
                 ? await run(() => m.remove.mutateAsync(org.id), 'Could not delete it', `Deleted ${org.name}`)
-                : myId !== undefined && await run(() => m.removeMember.mutateAsync({ id: org.id, userId: myId }), 'Could not leave', `You left ${org.name}`);
+                : myId !== undefined && await run(() => m.leave.mutateAsync({ id: org.id, userId: myId }), 'Could not leave', `You left ${org.name}`);
               setConfirm(null);
               if (ok) onDeleted();
             }}>

@@ -197,7 +197,7 @@ export default function ProjectsPage() {
                     <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
                       <Building2 className="h-4 w-4" /> {org.name}
                     </h2>
-                    <div className="flex gap-3 text-xs">
+                    <div className="flex shrink-0 gap-3 whitespace-nowrap text-xs">
                       {!org.personal && can({ org: org.role }, 'org:create_project') && (
                         <button type="button" onClick={() => open('new', org.id)} className="text-whatcyber-teal hover:underline">New project here</button>
                       )}
