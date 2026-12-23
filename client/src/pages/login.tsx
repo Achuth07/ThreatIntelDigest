@@ -9,6 +9,7 @@ import { setAuthToken } from '@/lib/auth';
 import logoImage from '@/assets/logo/android-chrome-512x512.png';
 import { SEO } from '@/components/seo';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { takePendingInvite } from '@/lib/organizations';
 
 export default function LoginPage() {
   const [, navigate] = useLocation();
@@ -106,8 +107,9 @@ export default function LoginPage() {
 
           // Check if user has onboarded
           if (userData.hasOnboarded) {
-            console.log('Login page - User has onboarded, navigating to /threatfeed');
-            navigate('/threatfeed');
+            console.log('Login page - User has onboarded, navigating on');
+            // Back to an invitation opened while signed out (WHA-87), else the feed.
+            navigate(takePendingInvite() ?? '/threatfeed');
           } else {
             console.log('Login page - User needs onboarding, navigating to /onboarding');
             navigate('/onboarding');
@@ -167,7 +169,7 @@ export default function LoginPage() {
 
         // Redirect based on onboarding status
         if (data.user.hasOnboarded) {
-          navigate('/threatfeed');
+          navigate(takePendingInvite() ?? '/threatfeed');
         } else {
           navigate('/onboarding');
         }

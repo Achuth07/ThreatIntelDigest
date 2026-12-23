@@ -56,12 +56,15 @@ const LABEL_JOINS = sql`
   LEFT JOIN vendors ve ON (s.target_type = 'vendor' AND ve.id::text = s.target_id) OR (s.target_type = 'product' AND ve.id = pr.vendor_id)`;
 const LABEL_COLUMNS = sql`tg.name AS actor_name, ve.slug AS vendor_slug, ve.display_name AS vendor_name, pr.slug AS product_slug, pr.display_name AS product_name`;
 
-/** The follows of one of the user's projects (WHA-83). Callers resolve the project first. */
-export async function listFollows(db: Executor, userId: number, projectId: string): Promise<Follow[]> {
+/**
+ * The follows of a project (WHA-83). Everyone who works in the project shares them (WHA-87);
+ * callers resolve the project, and check access, first.
+ */
+export async function listFollows(db: Executor, projectId: string): Promise<Follow[]> {
   const { rows } = await db.execute(sql`
     SELECT s.id, s.target_type, s.target_id, s.created_at, ${LABEL_COLUMNS}
     FROM subscriptions s ${LABEL_JOINS}
-    WHERE s.project_id = ${projectId}::uuid AND s.user_id = ${userId}
+    WHERE s.project_id = ${projectId}::uuid
     ORDER BY s.created_at, s.id`);
   return rows.map(toFollow);
 }
@@ -80,10 +83,10 @@ async function resolveCatalogTarget(db: Executor, checked: { type: 'vendor' | 'p
   return String(rows[0].id);
 }
 
-/** Adds a follow. Following something already followed returns the existing follow. */
 /**
- * Adds a follow to one of the user's projects. Limits count every follow the user has, across
- * projects, so splitting follows into projects does not raise them.
+ * Adds a follow to a project, recorded as added by the user. Following something already followed
+ * returns the existing follow. Limits count every follow the user has added, across projects, so
+ * splitting follows into projects does not raise them.
  */
 export async function addFollow(db: Executor, userId: number, projectId: string, request: FollowRequest): Promise<{ follow: Follow; created: boolean }> {
   const checked = checkFollow(request.type, request.target, { vendor: request.vendor, product: request.product });
@@ -123,10 +126,10 @@ export async function addFollow(db: Executor, userId: number, projectId: string,
   return { follow: toFollow(await read()), created: true };
 }
 
-/** Removes one of the user's follows. False when there is no such follow for this user. */
-export async function removeFollow(db: Executor, userId: number, id: string): Promise<boolean> {
+/** Removes a follow from a project, whoever added it. False when the project has no such follow. */
+export async function removeFollow(db: Executor, projectId: string, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const { rows } = await db.execute(sql`DELETE FROM subscriptions WHERE id = ${id} AND user_id = ${userId} RETURNING id`);
+  const { rows } = await db.execute(sql`DELETE FROM subscriptions WHERE id = ${id} AND project_id = ${projectId}::uuid RETURNING id`);
   return rows.length > 0;
 }
 

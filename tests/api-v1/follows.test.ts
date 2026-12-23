@@ -22,15 +22,15 @@ describe('follows', () => {
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'kev', target: 'ransomware' });
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'topic', target: 'ransomware' });
 
-    const follows = await listFollows(db(), ADMIN.id, await project(ADMIN.id));
+    const follows = await listFollows(db(), await project(ADMIN.id));
     expect(follows.map(f => [f.type, f.target, f.label])).toEqual([
       ['actor', 'test-panda', 'Test Panda'],
       ['kev', 'ransomware', 'Ransomware-linked KEV entries'],
       ['topic', 'Ransomware', 'Ransomware'],
     ]);
 
-    expect(await removeFollow(db(), ADMIN.id, actor.follow.id)).toBe(true);
-    expect((await listFollows(db(), ADMIN.id, await project(ADMIN.id))).map(f => f.type)).toEqual(['kev', 'topic']);
+    expect(await removeFollow(db(), await project(ADMIN.id), actor.follow.id)).toBe(true);
+    expect((await listFollows(db(), await project(ADMIN.id))).map(f => f.type)).toEqual(['kev', 'topic']);
   });
 
   it('returns the existing follow when following twice', async () => {
@@ -38,7 +38,7 @@ describe('follows', () => {
     const again = await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'industry', target: 'Energy' });
     expect(again.created).toBe(false);
     expect(again.follow.id).toBe(first.follow.id);
-    expect(await listFollows(db(), ADMIN.id, await project(ADMIN.id))).toHaveLength(1);
+    expect(await listFollows(db(), await project(ADMIN.id))).toHaveLength(1);
   });
 
   it('rejects unknown actors and invalid targets', async () => {
@@ -47,15 +47,15 @@ describe('follows', () => {
     await expect(addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'vendor', target: 'apache' })).rejects.toMatchObject({ status: 400 });
     await expect(addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'vendor', vendor: 'no-such-vendor' })).rejects.toMatchObject({ status: 404 });
     await expect(addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'product', target: '999' })).rejects.toMatchObject({ status: 404 });
-    expect(await listFollows(db(), ADMIN.id, await project(ADMIN.id))).toEqual([]);
+    expect(await listFollows(db(), await project(ADMIN.id))).toEqual([]);
   });
 
   it('keeps each user to their own follows', async () => {
     const mine = await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'actor', target: 'apt29' });
-    expect(await listFollows(db(), OTHER_USER.id, await project(OTHER_USER.id))).toEqual([]);
-    expect(await removeFollow(db(), OTHER_USER.id, mine.follow.id)).toBe(false);
-    expect(await removeFollow(db(), OTHER_USER.id, 'not-a-uuid')).toBe(false);
-    expect(await listFollows(db(), ADMIN.id, await project(ADMIN.id))).toHaveLength(1);
+    expect(await listFollows(db(), await project(OTHER_USER.id))).toEqual([]);
+    expect(await removeFollow(db(), await project(OTHER_USER.id), mine.follow.id)).toBe(false);
+    expect(await removeFollow(db(), await project(OTHER_USER.id), 'not-a-uuid')).toBe(false);
+    expect(await listFollows(db(), await project(ADMIN.id))).toHaveLength(1);
   });
 
   it(`stops at ${MAX_FOLLOWS} follows`, async () => {
@@ -69,7 +69,7 @@ describe('follows', () => {
 describe('follow feed', () => {
   it("shows a followed actor's articles, never ones from feeds people added", async () => {
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'actor', target: 'test-panda' });
-    const feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    const feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.articles.map(a => a.id)).toEqual([ARTICLE_ID]);
     expect(feed.articles[0].matchedBy).toEqual(['Test Panda']);
     expect(feed.articles.map(a => a.id)).not.toContain(PRIVATE_ARTICLE);
@@ -79,7 +79,7 @@ describe('follow feed', () => {
   it('matches industries and whole-word topic terms', async () => {
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'industry', target: 'Government' });
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'topic', target: 'Threat Intelligence' });
-    const feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    const feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.articles.map(a => [a.id, a.matchedBy])).toEqual([[ARTICLE_ID, ['Industry: Government']]]);
 
     await testDb.pg.exec(`UPDATE articles SET summary = 'The group adapted its tooling.' WHERE id = '${ARTICLE_2}'`);
@@ -90,11 +90,11 @@ describe('follow feed', () => {
 
   it('lists all KEV entries or only ransomware-linked ones', async () => {
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'kev', target: 'ransomware' });
-    let feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    let feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.kevs.map(k => [k.cveID, k.matchedBy])).toEqual([['CVE-2024-0001', ['Ransomware-linked KEV']]]);
 
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'kev', target: 'all' });
-    feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.kevs.map(k => [k.cveID, k.matchedBy])).toEqual([
       ['CVE-2025-9999', ['KEV catalog']],
       ['CVE-2024-0001', ['Ransomware-linked KEV']],
@@ -123,12 +123,12 @@ describe('technology follows (WHA-79)', () => {
     expect(again).toMatchObject({ created: false, follow: { id: product.follow.id } });
     const vendor = await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'vendor', vendor: 'fortinet' });
     expect(vendor.follow).toMatchObject({ target: '1', label: 'Fortinet', vendor: 'fortinet' });
-    expect((await listFollows(db(), ADMIN.id, await project(ADMIN.id))).map(f => f.label)).toEqual(['Apache HTTP Server', 'Fortinet']);
+    expect((await listFollows(db(), await project(ADMIN.id))).map(f => f.label)).toEqual(['Apache HTTP Server', 'Fortinet']);
   });
 
   it("shows exactly the CVEs affecting a followed product, and its vendor's through the vendor list", async () => {
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'product', vendor: 'apache', product: 'http_server' });
-    let feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    let feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.cves.map(c => [c.id, c.matchedBy])).toEqual([
       ['CVE-2024-0003', ['Apache HTTP Server']],
       ['CVE-2024-0002', ['Apache HTTP Server']],
@@ -136,7 +136,7 @@ describe('technology follows (WHA-79)', () => {
     expect(feed.kevs).toEqual([]);
 
     await addFollow(db(), ADMIN.id, await project(ADMIN.id), { type: 'vendor', vendor: 'fortinet' });
-    feed = await followFeed(db(), await listFollows(db(), ADMIN.id, await project(ADMIN.id)));
+    feed = await followFeed(db(), await listFollows(db(), await project(ADMIN.id)));
     expect(feed.cves.map(c => c.id)).toEqual(['CVE-2024-0003', 'CVE-2024-0002', 'CVE-2024-0001']);
     expect(feed.cves.find(c => c.id === 'CVE-2024-0001')).toMatchObject({ isKev: true, matchedBy: ['Fortinet'] });
     // KEV entries for followed technology.

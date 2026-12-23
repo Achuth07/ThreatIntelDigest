@@ -64,6 +64,8 @@ const Blog = lazy(() => import("@/pages/blog"));
 const BlogPost = lazy(() => import("@/pages/blog-post"));
 const WatchlistPage = lazy(() => import("@/pages/watchlist"));
 const ProjectsPage = lazy(() => import("@/pages/projects"));
+const OrganizationsPage = lazy(() => import("@/pages/organizations"));
+const InvitePage = lazy(() => import("@/pages/invite"));
 const DocsPage = lazy(() => import("@/pages/docs"));
 const DocsReferencePage = lazy(() => import("@/pages/docs-reference"));
 const AdminDashboard = lazy(() => import("@/components/admin-dashboard").then((m) => ({ default: m.AdminDashboard })));
@@ -105,6 +107,8 @@ function Router() {
         <Route path="/threatfeed" component={Home} />
         <Route path="/watchlist" component={WatchlistPage} />
         <Route path="/projects" component={ProjectsPage} />
+        <Route path="/organizations" component={OrganizationsPage} />
+        <Route path="/invite/:token" component={InvitePage} />
         <Route path="/login" component={LoginPage} />
         <Route path="/register" component={RegisterPage} />
         <Route path="/onboarding" component={OnboardingPage} />

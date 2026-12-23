@@ -75,7 +75,7 @@ describe('alert engine', () => {
     await follow({ type: 'product', target: '2' }); // Apache, default project
     await addFollow(db(), ADMIN.id, client.id, { type: 'product', target: '1' }); // FortiOS, client project
     await testDb.pg.exec(`UPDATE subscriptions SET created_at = now() - interval '30 days'`);
-    expect((await listFollows(db(), ADMIN.id, client.id)).map(f => f.target)).toEqual(['1']);
+    expect((await listFollows(db(), client.id)).map(f => f.target)).toEqual(['1']);
     await change('CVE-2024-0002', ['cvss']);
     await change('CVE-2024-0001', ['cvss']);
     await run();

@@ -50,7 +50,7 @@ export function registerAccountUsageRoutes(v1: OpenAPIHono<ApiEnv>) {
     }
     c.header('Cache-Control', 'no-store');
     const db = getDb();
-    const [usage, quota] = await Promise.all([usageForUser(db, admin.userId, c.req.valid('query').days), quotaFor(db, admin.userId)]);
+    const [usage, quota] = await Promise.all([usageForUser(db, admin.userId, c.req.valid('query').days), quotaFor(db, { userId: admin.userId })]);
     return c.json({ ...usage, quota }, 200);
   }, (result, c) => {
     if (!result.success) return c.json(errorBody(c, 'validation_error', 'days must be a whole number from 1 to 90.', validationDetails(result.error.issues)), 400);
