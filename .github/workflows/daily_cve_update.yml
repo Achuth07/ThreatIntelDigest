@@ -83,6 +83,17 @@ jobs:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: npx tsx scripts/refresh_catalog_counts.ts
 
+    # Project reports for the day or week that has just ended (WHA-90). Makes them and queues their
+    # messages; the alerts step below sends those.
+    - name: Make project reports
+      if: ${{ !cancelled() && github.event.inputs.history_only != 'true' }}
+      continue-on-error: true
+      timeout-minutes: 15
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        GROQ_API: ${{ secrets.GROQ_API }}
+      run: npx tsx scripts/run_reports.ts
+
     # Alerts for what changed since the last run, and retries of failed deliveries (WHA-82, WHA-81).
     # Not after a history backfill, which would alert about old changes.
     - name: Send alerts

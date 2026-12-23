@@ -75,6 +75,7 @@ function ProjectCard({ project, current, onEdit, onDelete, onPeople }: { project
           >
             Open feed
           </Button>
+          <Button size="sm" variant="outline" onClick={() => setLocation(`/projects/${project.id}/reports`)}>Reports</Button>
           {!project.personal && project.role === 'project_admin' && (
             <Button size="sm" variant="ghost" onClick={onPeople} aria-label={`People in ${project.name}`}><Users className="h-4 w-4" /></Button>
           )}
@@ -252,7 +253,7 @@ export default function ProjectsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its follows and alert channels are deleted too. This cannot be undone.
+              Its follows, alert channels and reports are deleted too. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -9,6 +9,7 @@ dotenv.config();
 //   npx tsx scripts/run-projects-migration.ts 025   once that code is live
 //   npx tsx scripts/run-projects-migration.ts 027   before deploying the organizations code
 //   npx tsx scripts/run-projects-migration.ts 028   once that code is live
+//   npx tsx scripts/run-projects-migration.ts 030   before deploying project reports (WHA-90)
 // The whole file runs in one transaction, so it applies completely or not at all. Both files are
 // safe to rerun. The tables involved are small (follows and channels), so locks are brief;
 // lock_timeout stops it rather than queue behind a long query.
@@ -17,6 +18,7 @@ const FILES: Record<string, string> = {
   '025': 'migrations/025_projects_finalize.sql',
   '027': 'migrations/027_organizations.sql',
   '028': 'migrations/028_organizations_finalize.sql',
+  '030': 'migrations/030_reports.sql',
 };
 
 async function main() {
@@ -45,7 +47,8 @@ async function main() {
              (SELECT count(*) FROM notification_channels WHERE project_id IS NULL)::int AS channels_without_project,
              (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'subscriptions' AND column_name = 'project_id') AS project_id_nullable,
              to_regclass('public.idx_subscriptions_user_target') IS NOT NULL AS old_unique_index,
-             to_regclass('public.organizations') IS NOT NULL AS organizations_table`);
+             to_regclass('public.organizations') IS NOT NULL AS organizations_table,
+             to_regclass('public.reports') IS NOT NULL AS reports_table`);
     if (rows[0].organizations_table) {
       const { rows: orgs } = await client.query(`
         SELECT (SELECT count(*) FROM organizations)::int AS organizations,
