@@ -9,7 +9,8 @@ import { queueAlert } from '../notifications/service.js';
 import { buildContent, lastFullPeriod, loadPeriod, type Window } from './content.js';
 import { hasNews, type Summarizer } from './summary.js';
 
-// The report job (WHA-90). Runs every hour with the CVE sync, and makes each report that is due and
+// The report job (WHA-90). Runs with the CVE sync, which is set to hourly but which GitHub starts only
+// every 4 to 10 hours (December 2026), and makes each report that is due and
 // not made yet: the last full day or week in the project's timezone. The report and the messages
 // about it are saved together, so running again, or two runs at once, sends nothing twice.
 // scripts/run_alerts.ts then sends the messages.
