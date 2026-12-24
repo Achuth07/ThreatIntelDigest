@@ -132,7 +132,7 @@ export const STATIC_EXAMPLES: Record<string, unknown> = {
     ],
     sources: DATA_SOURCES.filter(s => ['nvd', 'cisa_kev', 'epss'].includes(s.id)),
   },
-  'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null, terms_accepted: true, terms_version: API_TERMS_VERSION, terms_url: API_TERMS_URL },
+  'GET /account/keys': { keys: [KEY_SUMMARY], max_active_keys: 5, can_create_keys: true, create_blocked_reason: null, terms_accepted: true, terms_version: API_TERMS_VERSION, terms_url: API_TERMS_URL, mfa_code_required: false },
   'POST /account/keys': { key: 'wc_live_Ab3dEf6hJk9mNp2q.<secret shown once>', api_key: { ...KEY_SUMMARY, last_used_at: null } },
   'PATCH /account/keys/{id}': KEY_SUMMARY,
   'GET /account/api-usage': {

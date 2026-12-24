@@ -3509,6 +3509,10 @@
                     "terms_url": {
                       "type": "string",
                       "format": "uri"
+                    },
+                    "mfa_code_required": {
+                      "type": "boolean",
+                      "description": "true when creating a key needs mfa_code, because two-step sign-in is on."
                     }
                   },
                   "required": [
@@ -3518,7 +3522,8 @@
                     "create_blocked_reason",
                     "terms_accepted",
                     "terms_version",
-                    "terms_url"
+                    "terms_url",
+                    "mfa_code_required"
                   ]
                 },
                 "example": {
@@ -3546,7 +3551,8 @@
                   "create_blocked_reason": null,
                   "terms_accepted": true,
                   "terms_version": "2026-12-23",
-                  "terms_url": "https://www.whatcyber.com/docs/terms"
+                  "terms_url": "https://www.whatcyber.com/docs/terms",
+                  "mfa_code_required": false
                 }
               }
             },
@@ -3698,6 +3704,11 @@
                   "accept_terms": {
                     "type": "boolean",
                     "description": "true to accept the API terms (https://www.whatcyber.com/docs/terms). Needed until the current terms have been accepted; otherwise the request fails with terms_required."
+                  },
+                  "mfa_code": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "description": "A current code from your authenticator app, or a recovery code. Needed when two-step sign-in is on (mfa_code_required in the list response); otherwise the request fails with mfa_required."
                   },
                   "organization_id": {
                     "type": "string",

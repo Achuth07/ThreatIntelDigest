@@ -25,22 +25,31 @@ const derived = (purpose: string) => Buffer.from(hkdfSync('sha256', masterKey(),
 
 export const encryptionConfigured = () => { try { masterKey(); return true; } catch { return false; } };
 
-export function encryptConfig(channelId: string, config: unknown): string {
+function seal(purpose: string, owner: string, text: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', derived('config'), iv);
-  cipher.setAAD(Buffer.from(`channel:${channelId}`));
-  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(config), 'utf8'), cipher.final()]);
+  const cipher = createCipheriv('aes-256-gcm', derived(purpose), iv);
+  cipher.setAAD(Buffer.from(owner));
+  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
   return [VERSION, iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), ciphertext.toString('base64url')].join('.');
 }
 
-export function decryptConfig<T>(channelId: string, value: string): T {
+function open(purpose: string, owner: string, value: string): string {
   const [version, iv, tag, ciphertext] = value.split('.');
-  if (version !== VERSION || !iv || !tag || ciphertext === undefined) throw new Error('Unknown channel config format');
-  const decipher = createDecipheriv('aes-256-gcm', derived('config'), Buffer.from(iv, 'base64url'));
-  decipher.setAAD(Buffer.from(`channel:${channelId}`));
+  if (version !== VERSION || !iv || !tag || ciphertext === undefined) throw new Error('Unknown encrypted format');
+  const decipher = createDecipheriv('aes-256-gcm', derived(purpose), Buffer.from(iv, 'base64url'));
+  decipher.setAAD(Buffer.from(owner));
   decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]).toString('utf8'));
+  return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]).toString('utf8');
 }
+
+export const encryptConfig = (channelId: string, config: unknown) => seal('config', `channel:${channelId}`, JSON.stringify(config));
+export const decryptConfig = <T>(channelId: string, value: string): T => JSON.parse(open('config', `channel:${channelId}`, value));
+
+// Authenticator secrets and recovery codes (WHA-86): same master key, their own derived keys. A
+// secret is bound to its user, and a recovery code's hash cannot be guessed from the table alone.
+export const encryptMfaSecret = (userId: number, secret: string) => seal('mfa-secret', `user:${userId}`, secret);
+export const decryptMfaSecret = (userId: number, value: string) => open('mfa-secret', `user:${userId}`, value);
+export const hashRecoveryCode = (userId: number, code: string) => createHmac('sha256', derived('mfa-recovery')).update(`${userId}:${code}`).digest('hex');
 
 // Unsubscribe links carry no state: the channel id and an HMAC of it. They never expire, as
 // required for List-Unsubscribe, and only ever turn one channel off.

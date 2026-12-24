@@ -37,6 +37,8 @@ Every error has the same shape, whatever the endpoint:
 | 403 | `key_required` | `GET /me` was called without an API key | Call it with your key |
 | 403 | `verification_required` | The account cannot create keys | Sign in with Google |
 | 400 | `terms_required` | A key was created before the current API terms were accepted | Tick the terms box in Settings, or send `accept_terms: true` |
+| 403 | `mfa_required`, `mfa_invalid`, `mfa_reused` | A key was created without a good two-step sign-in code | Enter the current code from your authenticator app in Settings, or send it as `mfa_code` |
+| 429 | `mfa_rate_limited` | Too many two-step sign-in codes were tried | Wait as long as the message says |
 | 404 | `not_found` | No such record or route | Check the ID; CVE IDs look like `CVE-2024-3400` |
 | 409 | `key_limit` | The account already has 5 active keys | Revoke one first |
 | 429 | `rate_limited` | A rate limit was reached | Wait for `Retry-After` seconds |

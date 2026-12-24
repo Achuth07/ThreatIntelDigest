@@ -22,6 +22,7 @@ import { DashboardSidebar } from '@/components/layout/sidebars/dashboard-sidebar
 import { SEO } from '@/components/seo';
 import { ApiKeysSection } from '@/components/settings/api-keys-section';
 import { AlertChannelsSection } from '@/components/settings/alert-channels-section';
+import { MfaSection } from '@/components/settings/mfa-section';
 import { ALERTS_OPEN } from '@shared/alerts';
 import { AlertFiltersSection } from '@/components/settings/alert-filters-section';
 import { FollowingSection } from '@/components/settings/following-section';
@@ -385,6 +386,7 @@ export default function Settings() {
                     Set/Change Password
                   </Button>
                 </div>
+                {!user.isGuest && <MfaSection />}
                 <div>
                   <h4 className="text-sm font-medium text-slate-300 mb-3">Active Sessions</h4>
                   <div className="bg-slate-950 rounded-lg p-4 border border-slate-800 flex items-center justify-between">

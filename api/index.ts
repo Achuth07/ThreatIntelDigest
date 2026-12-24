@@ -23,6 +23,7 @@ import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 import { getReport, getReportSettings, listReports, saveReportSettings } from '../server/reports/store.js';
+import { MfaError, completeChallenge, disableMfa, enableMfa, mfaEnabled, mfaStatus, newChallenge, replaceRecoveryCodes, startSetup } from '../server/auth/mfa.js';
 import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
 import {
   OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
@@ -140,6 +141,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Auth endpoints - handle email auth separately from Google OAuth
     if (pathname.startsWith('/api/auth/email')) {
       return handleEmailAuthEndpoints(req, res);
+    }
+
+    // Two-step sign-in settings (WHA-86)
+    if (pathname === '/api/account/mfa' || pathname.startsWith('/api/account/mfa/')) {
+      return handleMfaEndpoints(req, res, pathname);
     }
 
     if (pathname.startsWith('/api/auth')) {
@@ -1090,6 +1096,34 @@ async function handleLogout(req: VercelRequest, res: VercelResponse) {
   });
 }
 
+// Two-step sign-in for the signed-in user (WHA-86): GET /api/account/mfa says whether it is on;
+// POST /setup ({ password }) returns a new secret, /enable ({ code }) turns it on and returns the
+// recovery codes, /disable and /recovery-codes ({ code }) need a fresh code. See server/auth/mfa.ts.
+async function handleMfaEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Sign in first.' });
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const action = pathname.replace(/^\/api\/account\/mfa\/?/, '').replace(/\/$/, '');
+  try {
+    if (!action && req.method === 'GET') return res.status(200).json(await mfaStatus(db, userId));
+    if (req.method === 'POST') {
+      if (action === 'setup') return res.status(200).json(await startSetup(db, userId, req.body?.password));
+      if (action === 'enable') return res.status(200).json({ recoveryCodes: await enableMfa(db, userId, req.body?.code) });
+      if (action === 'recovery-codes') return res.status(200).json({ recoveryCodes: await replaceRecoveryCodes(db, userId, req.body?.code) });
+      if (action === 'disable') {
+        await disableMfa(db, userId, req.body?.code);
+        return res.status(200).json(await mfaStatus(db, userId));
+      }
+    }
+    return res.status(404).json({ message: 'Not found' });
+  } catch (error) {
+    if (error instanceof MfaError) return res.status(error.status).json({ code: error.code, message: error.message });
+    console.error('Error handling two-step sign-in:', error);
+    return res.status(500).json({ message: 'Could not update two-step sign-in. Please try again.' });
+  }
+}
+
 async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse) {
   const { pathname } = new URL(req.url!, `https://${req.headers.host}`);
 
@@ -1126,6 +1160,33 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
   const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
   const baseUrl = isProduction ? 'https://www.whatcyber.com/threatfeed' : 'http://localhost:5173';
 
+  // The end of a password sign-in: records it and answers with the login token.
+  const finishLogin = async (user: { id: number; name: string; email: string; avatar: string | null; hasOnboarded: boolean | null }) => {
+    await db.update(usersTable)
+      .set({ lastLoginAt: new Date() })
+      .where(eq(usersTable.id, user.id));
+    const isAdmin = isAdminEmail(user.email);
+    const token = generateToken({ userId: user.id, email: user.email, name: user.name, isAdmin });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      token,
+      user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, isAdmin, hasOnboarded: user.hasOnboarded || false },
+    });
+  };
+
+  // POST /api/auth/email/login/mfa ({ challenge, code }) - The second step (WHA-86)
+  if ((pathname === '/api/auth/email/login/mfa' || pathname === '/api/auth/email/login/mfa/') && req.method === 'POST') {
+    try {
+      const userId = await completeChallenge(db, req.body?.challenge, req.body?.code);
+      const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      return await finishLogin(user);
+    } catch (error) {
+      if (error instanceof MfaError) return res.status(error.status).json({ code: error.code, message: error.message });
+      console.error('MFA login error:', error);
+      return res.status(500).json({ message: 'Could not sign you in. Please try again.' });
+    }
+  }
+
   // POST /api/auth/email/login - Login with email/password
   if ((pathname === '/api/auth/email/login' || pathname === '/api/auth/email/login/') && req.method === 'POST') {
     try {
@@ -1157,31 +1218,14 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
       //   });
       // }
 
-      // Update last login
-      await db.update(usersTable)
-        .set({ lastLoginAt: new Date() })
-        .where(eq(usersTable.id, user.id));
+      // With two-step sign-in on, the password earns a challenge for the next step, not a token.
+      // An error reading the setting fails the sign-in: it must not skip the second step.
+      if (await mfaEnabled(db, user.id)) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json({ mfaRequired: true, challenge: newChallenge(user.id, user.passwordHash) });
+      }
 
-      // Generate JWT token
-      const tokenPayload = {
-        userId: user.id,
-        email: user.email,
-        name: user.name,
-        isAdmin: isAdminEmail(user.email),
-      };
-      const token = generateToken(tokenPayload);
-
-      return res.status(200).json({
-        token,
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          avatar: user.avatar,
-          isAdmin: isAdminEmail(user.email),
-          hasOnboarded: user.hasOnboarded || false,
-        }
-      });
+      return await finishLogin(user);
 
     } catch (error) {
       console.error('Email Login Error:', error);

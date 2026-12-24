@@ -6,6 +6,7 @@ import { ErrorSchema, errorBody, validationDetails } from '../lib/responses.js';
 import type { ApiEnv } from '../app.js';
 import { orgAccess } from '../../organizations.js';
 import { can } from '../../../shared/organizations.js';
+import { MfaError, type CodeFailure, mfaEnabled, requireFreshCode } from '../../auth/mfa.js';
 
 // Key management for the signed-in user (WHA-46). Used by Settings with the site's session token.
 // An API key cannot call these routes, so a leaked key cannot mint more keys or revoke others.
@@ -41,6 +42,7 @@ const CreateKeyBody = z.object({
   scopes: z.array(z.enum(READ_SCOPES)).min(1).optional().openapi({ description: 'Defaults to every read scope.' }),
   expires_in_days: z.number().int().min(1).max(365).nullable().optional().openapi({ description: 'Leave out for a key that does not expire.' }),
   accept_terms: z.boolean().optional().openapi({ description: `true to accept the API terms (${API_TERMS_URL}). Needed until the current terms have been accepted; otherwise the request fails with terms_required.` }),
+  mfa_code: z.string().max(20).optional().openapi({ description: 'A current code from your authenticator app, or a recovery code. Needed when two-step sign-in is on (mfa_code_required in the list response); otherwise the request fails with mfa_required.' }),
   organization_id: z.string().uuid().optional().openapi({ description: 'Create the key for this organization instead of yourself. Needs the owner or admin role there.' }),
 });
 
@@ -63,6 +65,7 @@ const listRoute = createRoute({
     terms_accepted: z.boolean().openapi({ description: 'false until the current API terms are accepted; the next key created must send accept_terms: true.' }),
     terms_version: z.string().openapi({ description: 'Date of the current API terms.' }),
     terms_url: z.string().url(),
+    mfa_code_required: z.boolean().openapi({ description: 'true when creating a key needs mfa_code, because two-step sign-in is on.' }),
   }), 'Your active keys'), ...errors },
 });
 const createKeyRoute = createRoute({
@@ -107,7 +110,7 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
     const userId = c.get('admin').userId;
     const organizationId = c.req.valid('query').organization_id;
     const refused = await orgForKeys(c, organizationId); if (refused) return refused as any;
-    const [keys, eligible, accepted] = await Promise.all([listKeys(getDb(), userId, organizationId), canCreateKeys(getDb(), userId), hasAcceptedTerms(getDb(), userId)]);
+    const [keys, eligible, accepted, needsCode] = await Promise.all([listKeys(getDb(), userId, organizationId), canCreateKeys(getDb(), userId), hasAcceptedTerms(getDb(), userId), mfaEnabled(getDb(), userId)]);
     return c.json({
       keys: keys.map(serialize),
       max_active_keys: MAX_ACTIVE_KEYS,
@@ -116,6 +119,7 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
       terms_accepted: accepted,
       terms_version: API_TERMS_VERSION,
       terms_url: API_TERMS_URL,
+      mfa_code_required: needsCode,
     }, 200);
   });
 
@@ -128,12 +132,18 @@ export function registerAccountKeyRoutes(v1: OpenAPIHono<ApiEnv>) {
       return c.json(errorBody(c, 'verification_required', KEY_ELIGIBILITY_MESSAGE), 403);
     }
     // WHA-73: the terms are accepted once per version, with the first key created under them.
-    if (!(await hasAcceptedTerms(getDb(), c.get('admin').userId))) {
-      if (body.accept_terms !== true) {
-        return c.json(errorBody(c, 'terms_required', `Accept the API terms (${API_TERMS_URL}) to create a key.`), 400);
-      }
-      await acceptTerms(getDb(), c.get('admin').userId);
+    const accepted = await hasAcceptedTerms(getDb(), c.get('admin').userId);
+    if (!accepted && body.accept_terms !== true) {
+      return c.json(errorBody(c, 'terms_required', `Accept the API terms (${API_TERMS_URL}) to create a key.`), 400);
     }
+    // WHA-86: a stolen login token alone cannot mint a key. Checked last, since it uses the code up.
+    try {
+      await requireFreshCode(getDb(), c.get('admin').userId, body.mfa_code);
+    } catch (error) {
+      if (error instanceof MfaError) return c.json(errorBody(c, error.code as CodeFailure, error.message), error.status as 403) as any;
+      throw error;
+    }
+    if (!accepted) await acceptTerms(getDb(), c.get('admin').userId);
     try {
       const { key, summary } = await createKey(getDb(), c.get('admin').userId, { name: body.name, scopes: body.scopes, expiresInDays: body.expires_in_days, organizationId: body.organization_id });
       console.log(`[api-v1] key ${summary.keyId} created by user ${c.get('admin').userId}${body.organization_id ? ` for organization ${body.organization_id}` : ''}`);
