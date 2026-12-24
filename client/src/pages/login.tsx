@@ -92,7 +92,6 @@ export default function LoginPage() {
   // Check for user data from Google login
   useEffect(() => {
     console.log('Login page - checking for user data in URL');
-    console.log('Login page - Current URL:', window.location.href);
     const params = new URLSearchParams(window.location.search);
     const userStr = params.get('user');
     console.log('Login page - User param:', userStr ? 'Found' : 'Not found');
@@ -100,7 +99,6 @@ export default function LoginPage() {
     if (userStr) {
       try {
         const userData = JSON.parse(decodeURIComponent(userStr));
-        console.log('Login page - Parsed user data:', userData);
         if (userData.token) {
           setAuthToken(userData.token);
           toast({

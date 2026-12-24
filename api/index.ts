@@ -1041,9 +1041,7 @@ async function handleGoogleCallback(req: VercelRequest, res: VercelResponse) {
     // Redirect to frontend with user data (URL encoded)
     const userDataString = encodeURIComponent(JSON.stringify(userData));
     const redirectUrl = `${frontendUrl}?user=${userDataString}`;
-    console.log('Google Callback - Redirecting with user data');
-    console.log('Google Callback - Redirect URL:', redirectUrl);
-    console.log('Google Callback - User data:', JSON.stringify(userData));
+    // Never log this address: it holds the login token.
     res.redirect(redirectUrl);
   } catch (error) {
     console.error('Authentication error:', error);
@@ -1242,11 +1240,9 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
         return res.status(400).json({ error: 'All fields are required' });
       }
 
-      if (!validatePasswordStrength(password)) {
-        return res.status(400).json({
-          error: 'Password too weak',
-          message: 'Password must be at least 8 characters long, and contain uppercase letters, numbers and symbols'
-        });
+      const strength = validatePasswordStrength(password);
+      if (!strength.valid) {
+        return res.status(400).json({ error: 'Password too weak', message: strength.message });
       }
 
       const existingUser = await storage.getUserByEmail(email);

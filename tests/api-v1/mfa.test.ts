@@ -218,3 +218,11 @@ describe('creating an API key', () => {
     expect((await testDb.pg.query('SELECT count(*)::int AS n FROM api_keys')).rows).toEqual([{ n: 2 }]);
   });
 });
+
+describe('signing up', () => {
+  it('refuses a weak password', async () => {
+    const res = await site('POST', '/api/auth/email/register', { name: 'Test', email: 'weak@test.local', password: 'password' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/uppercase/);
+  });
+});
