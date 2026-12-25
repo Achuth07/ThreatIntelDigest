@@ -28,6 +28,8 @@ import type { Project } from '@shared/projects';
 interface Row { field: ConditionField; op: string; value: string }
 interface Draft { name: string; enabled: boolean; trigger: TriggerType; days: string; groups: Row[][]; channelId: string }
 
+// The dry-run only reads; this stands in for a channel before the project has one.
+const NO_CHANNEL = '00000000-0000-0000-0000-000000000000';
 const NUMBER_HINTS: Partial<Record<ConditionField, string>> = { cvss: '0 to 10', epss: '0 to 1, such as 0.5', age_days: 'days' };
 const newRow = (field: ConditionField = 'cvss'): Row => ({
   field, op: CONDITION_FIELDS[field].kind === 'number' ? 'gte' : CONDITION_FIELDS[field].kind === 'boolean' ? 'is' : 'in',
@@ -44,7 +46,7 @@ function toDraft(automation: Automation | null, channels: AutomationChannel[]): 
 }
 
 /** The definition the API checks, or the first thing wrong with the draft. */
-function toDefinition(draft: Draft): { definition: AutomationDefinition } | { error: string } {
+function toDefinition(draft: Draft, preview = false): { definition: AutomationDefinition } | { error: string } {
   const conditions: Condition[][] = [];
   for (const group of draft.groups) {
     const clean: Condition[] = [];
@@ -63,14 +65,14 @@ function toDefinition(draft: Draft): { definition: AutomationDefinition } | { er
     }
     if (clean.length) conditions.push(clean);
   }
-  if (!draft.channelId) return { error: 'Choose a channel to notify. Add one in Settings first if there is none.' };
+  if (!draft.channelId && !preview) return { error: 'Choose a channel to notify. Add one in Settings first if there is none.' };
   const days = Number(draft.days);
   if (draft.trigger === 'kev_due_soon' && (!Number.isInteger(days) || days < 0 || days > MAX_DUE_DAYS)) return { error: `Choose how many days before the due date, from 0 to ${MAX_DUE_DAYS}.` };
   return {
     definition: {
       version: 1, conditions,
       trigger: draft.trigger === 'kev_due_soon' ? { type: draft.trigger, days } : { type: draft.trigger },
-      actions: [{ type: 'notify', channelId: draft.channelId }],
+      actions: [{ type: 'notify', channelId: draft.channelId || NO_CHANNEL }],
     },
   };
 }
@@ -104,9 +106,9 @@ function Editor({ projectId, data, automation, onClose }: { projectId: string; d
   const setRow = (g: number, r: number, change: Partial<Row>) => set({ groups: draft.groups.map((group, gi) => gi !== g ? group : group.map((row, ri) => ri !== r ? row : { ...row, ...change })) });
   const saving = create.isPending || update.isPending;
 
-  const check = () => { const built = toDefinition(draft); if ('error' in built) { setProblem(built.error); return null; } return built.definition; };
+  const check = (forPreview = false) => { const built = toDefinition(draft, forPreview); if ('error' in built) { setProblem(built.error); return null; } return built.definition; };
   const runPreview = async () => {
-    const definition = check();
+    const definition = check(true);
     if (!definition) return;
     try { setResult((await preview.mutateAsync(definition)).preview); } catch (error) { setProblem(await apiErrorMessage(error)); }
   };

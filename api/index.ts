@@ -24,7 +24,7 @@ import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 import { getReport, getReportSettings, listReports, saveReportSettings } from '../server/reports/store.js';
 import { previewAutomation } from '../server/automations/engine.js';
-import { createAutomation, deleteAutomation, listAutomations, listExecutions, updateAutomation, validateDefinition } from '../server/automations/store.js';
+import { checkPreviewDefinition, createAutomation, deleteAutomation, listAutomations, listExecutions, updateAutomation } from '../server/automations/store.js';
 import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
 import {
   OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
@@ -5901,7 +5901,7 @@ async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, p
       }
       if (!memberId && req.method === 'POST') return res.status(201).json({ automation: await createAutomation(db, userId, project.id, body, plan) });
       if (memberId === 'preview' && req.method === 'POST') {
-        return res.status(200).json({ preview: await previewAutomation(db, project.id, await validateDefinition(db, project.id, body.definition, plan)) });
+        return res.status(200).json({ preview: await previewAutomation(db, project.id, checkPreviewDefinition(body.definition, plan)) });
       }
       if (memberId === 'history' && req.method === 'GET') {
         const automation = typeof req.query?.automation === 'string' ? req.query.automation : undefined;

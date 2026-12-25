@@ -43,6 +43,13 @@ export async function validateDefinition(db: Executor, projectId: string, input:
   return checked.definition;
 }
 
+/** The dry-run only reads, so it needs no real channel (the editor can preview before one exists). */
+export function checkPreviewDefinition(input: unknown, plan: FollowPlan): AutomationDefinition {
+  const checked = checkDefinition(input, FOLLOW_PLANS[plan].automationGroups);
+  if (!checked.ok) throw new ProjectError(400, checked.message, checked.field);
+  return checked.definition;
+}
+
 export async function createAutomation(db: Executor, userId: number, projectId: string, input: unknown, plan: FollowPlan): Promise<Automation> {
   const checked = checkAutomationInput(input, true, FOLLOW_PLANS[plan].automationGroups);
   if (!checked.ok) throw new ProjectError(400, checked.message, checked.field);

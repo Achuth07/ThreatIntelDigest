@@ -7,6 +7,7 @@ import { previewAutomation, runAutomations } from '../../server/automations/engi
 import { createAutomation, deleteAutomation, listAutomations, listExecutions, updateAutomation, validateDefinition } from '../../server/automations/store.js';
 import { createChannel, processDueRetries, setNotificationIoForTests, updateChannel } from '../../server/notifications/service.js';
 import { createProject, ensureDefaultProject, resolveProject, updateProject } from '../../server/projects.js';
+import { checkPreviewDefinition } from '../../server/automations/store.js';
 import { checkDefinition, type AutomationDefinition, type Condition, type Trigger } from '../../shared/automations.js';
 
 // When-if-then automations (WHA-95), against the in-process Postgres with the shared seed: FortiOS
@@ -271,5 +272,11 @@ describe('definitions and limits', () => {
   it('is managed only by people who can see the project', async () => {
     const id = await project();
     await expect(resolveProject(db(), OTHER_USER.id, id, 'project:manage')).rejects.toMatchObject({ status: expect.any(Number) });
+  });
+
+  it('accepts a dry-run definition whose channel does not exist yet', () => {
+    const definition = { version: 1, trigger: { type: 'kev_added' }, conditions: [], actions: [{ type: 'notify', channelId: '00000000-0000-0000-0000-000000000000' }] };
+    expect(checkPreviewDefinition(definition, 'free').trigger.type).toBe('kev_added');
+    expect(() => checkPreviewDefinition({ ...definition, trigger: { type: 'nope' } }, 'free')).toThrow();
   });
 });
