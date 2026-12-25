@@ -48,6 +48,7 @@ export function ProjectSwitcher() {
           </SelectContent>
         </Select>
         {!project.personal && <p className="truncate text-xs text-slate-500">in {project.organizationName}</p>}
+        <Link href={`/projects/${project.id}/tracker`} className="block text-xs text-slate-400 hover:text-whatcyber-teal">CVE tracker</Link>
         <Link href="/organizations" className="block text-xs text-slate-400 hover:text-whatcyber-teal">Organizations and members</Link>
       </div>
     </SidebarSection>

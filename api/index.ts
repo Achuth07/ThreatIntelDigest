@@ -19,6 +19,7 @@ import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
 import { applyImport, previewImport } from '../server/tech-import/index.js';
+import { getTracked, listTracked, updateTracked } from '../server/tracker.js';
 import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
@@ -5908,6 +5909,16 @@ async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, p
     if (id && sub === 'reports' && !memberId && req.method === 'PUT') {
       const project = await resolveProject(db, userId, id, 'project:manage');
       return res.status(200).json({ settings: await saveReportSettings(db, project.id, body) });
+    }
+    // The CVE tracker (WHA-88): GET /api/projects/:id/cves?view= lists, GET .../cves/:cveId gives one with
+    // its history, PATCH .../cves ({ cveIds, status, assigneeId, note, reviewed }) changes one or many.
+    if (id && sub === 'cves' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      return res.status(200).json(memberId ? await getTracked(db, project, memberId) : await listTracked(db, userId, project, req.query));
+    }
+    if (id && sub === 'cves' && !memberId && req.method === 'PATCH') {
+      const project = await resolveProject(db, userId, id, 'project:edit');
+      return res.status(200).json(await updateTracked(db, userId, project, body));
     }
     if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
     if (id && !sub && req.method === 'DELETE') {
