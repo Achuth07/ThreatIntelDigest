@@ -9,6 +9,7 @@ import { setAuthToken } from '@/lib/auth';
 import logoImage from '@/assets/logo/android-chrome-512x512.png';
 import { SEO } from '@/components/seo';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { MfaCodeField, codeReady } from '@/components/mfa-code-field';
 import { takePendingInvite } from '@/lib/organizations';
 
 export default function LoginPage() {
@@ -20,6 +21,11 @@ export default function LoginPage() {
     email: '',
     password: '',
   });
+
+  // Set once the password is right and the account has two-step sign-in on (WHA-86).
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
 
   // Check for verification or error messages in URL
   useEffect(() => {
@@ -86,7 +92,6 @@ export default function LoginPage() {
   // Check for user data from Google login
   useEffect(() => {
     console.log('Login page - checking for user data in URL');
-    console.log('Login page - Current URL:', window.location.href);
     const params = new URLSearchParams(window.location.search);
     const userStr = params.get('user');
     console.log('Login page - User param:', userStr ? 'Found' : 'Not found');
@@ -94,7 +99,6 @@ export default function LoginPage() {
     if (userStr) {
       try {
         const userData = JSON.parse(decodeURIComponent(userStr));
-        console.log('Login page - Parsed user data:', userData);
         if (userData.token) {
           setAuthToken(userData.token);
           toast({
@@ -129,6 +133,48 @@ export default function LoginPage() {
     navigate('/threatfeed');
   };
 
+  const finishLogin = (data: { token?: string; user: { hasOnboarded: boolean } }) => {
+    if (!data.token) throw new Error('No token received');
+    setAuthToken(data.token);
+    toast({
+      title: 'Login Successful',
+      description: 'Welcome back!',
+    });
+    // Redirect based on onboarding status
+    navigate(data.user.hasOnboarded ? takePendingInvite() ?? '/threatfeed' : '/onboarding');
+  };
+
+  const backToPassword = () => {
+    setChallenge(null);
+    setFormData(current => ({ ...current, password: '' }));
+  };
+
+  const handleCode = async (typed = code) => {
+    if (isLoading || !codeReady(typed)) return;
+    setIsLoading(true);
+    setCodeError('');
+    try {
+      const response = await fetch('/api/auth/email/login/mfa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challenge, code: typed }),
+      });
+      const data = await response.json();
+      if (response.ok) return finishLogin(data);
+      setCode('');
+      if (data.code === 'challenge_expired') {
+        backToPassword();
+        toast({ title: 'Sign in again', description: data.message, variant: 'destructive' });
+      } else {
+        setCodeError(data.message || 'That did not work. Please try again.');
+      }
+    } catch {
+      setCodeError('Could not reach WhatCyber. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -158,25 +204,12 @@ export default function LoginPage() {
         throw new Error(data.message || data.error || 'Login failed');
       }
 
-      // Store the auth token
-      if (data.token) {
-        setAuthToken(data.token);
-
-        toast({
-          title: 'Login Successful',
-          description: 'Welcome back!',
-        });
-
-        // Redirect based on onboarding status
-        if (data.user.hasOnboarded) {
-          navigate(takePendingInvite() ?? '/threatfeed');
-        } else {
-          navigate('/onboarding');
-        }
-        // We don't reload here to preserve state, but we might need to if auth state isn't reactive
-        // window.location.reload(); 
+      if (data.mfaRequired) {
+        setCode('');
+        setCodeError('');
+        setChallenge(data.challenge);
       } else {
-        throw new Error('No token received');
+        finishLogin(data);
       }
     } catch (error) {
       toast({
@@ -216,10 +249,24 @@ export default function LoginPage() {
           </div>
           <CardTitle className="text-2xl font-bold text-slate-100">Sign in to WhatCyber</CardTitle>
           <CardDescription className="text-slate-400">
-            Choose your preferred sign-in method
+            {challenge ? 'Enter the code from your authenticator app to finish' : 'Choose your preferred sign-in method'}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
+        {challenge && (
+          <CardContent>
+            <form onSubmit={e => { e.preventDefault(); handleCode(); }} className="space-y-4">
+              <MfaCodeField id="login-code" value={code} onChange={setCode} onComplete={handleCode} disabled={isLoading} autoFocus />
+              {codeError && <p role="alert" className="text-sm text-red-400">{codeError}</p>}
+              <Button type="submit" className="w-full bg-whatcyber-teal hover:bg-whatcyber-teal/80 text-white" disabled={isLoading || !codeReady(code)}>
+                {isLoading ? 'Signing in...' : 'Sign In'}
+              </Button>
+              <Button type="button" variant="link" className="w-full text-slate-400" disabled={isLoading} onClick={backToPassword}>
+                Use a different account
+              </Button>
+            </form>
+          </CardContent>
+        )}
+        {!challenge && <CardContent className="space-y-6">
           {/* Google Sign In */}
           <Button
             onClick={handleGoogleLogin}
@@ -325,7 +372,7 @@ export default function LoginPage() {
           >
             Continue as Guest
           </Button>
-        </CardContent>
+        </CardContent>}
         <CardFooter className="flex flex-col space-y-2">
           <div className="text-center text-sm text-slate-400">
             New to WhatCyber?{' '}

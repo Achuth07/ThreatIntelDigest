@@ -212,7 +212,6 @@ function App() {
       try {
         // Decode and parse user data
         const userData = JSON.parse(decodeURIComponent(userParam));
-        console.log('App.tsx - OAuth callback - User data:', userData);
 
         // Store user data in localStorage
         updateAuthToken(userData);

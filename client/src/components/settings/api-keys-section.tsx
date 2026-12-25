@@ -18,6 +18,7 @@ import { ApiUsageSection, fetchApiUsage, type ApiUsage } from './api-usage-secti
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useOrganizations } from '@/lib/organizations';
 import { can } from '@shared/organizations';
+import { MfaCodeField, codeReady } from '@/components/mfa-code-field';
 
 // API keys in Settings (WHA-72), backed by /api/v1/account/keys. Admin-only while the API is private.
 // A newly created key is held only in this component's state while its dialog is open: it is not put
@@ -85,6 +86,10 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
   const [termsUrl, setTermsUrl] = useState('/docs/terms');
   const [acceptTerms, setAcceptTerms] = useState(false);
 
+  // WHA-86: with two-step sign-in on, a new key needs a fresh code.
+  const [codeRequired, setCodeRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
@@ -100,10 +105,11 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null; terms_accepted?: boolean; terms_url?: string }>('GET', owner ? `?organization_id=${owner}` : '');
+      const data = await callKeysApi<{ keys: ApiKey[]; max_active_keys: number; can_create_keys?: boolean; create_blocked_reason?: string | null; terms_accepted?: boolean; terms_url?: string; mfa_code_required?: boolean }>('GET', owner ? `?organization_id=${owner}` : '');
       setKeys(data?.keys ?? []);
       setMaxKeys(data?.max_active_keys ?? 5);
       setTermsAccepted(data?.terms_accepted !== false);
+      setCodeRequired(data?.mfa_code_required === true);
       if (data?.terms_url) setTermsUrl(new URL(data.terms_url).pathname);
       setBlockedReason(data?.can_create_keys === false ? data.create_blocked_reason ?? 'This account cannot create API keys yet.' : null);
     } catch (error) {
@@ -142,15 +148,16 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
     setExpiry('');
     setCreateError('');
     setAcceptTerms(false);
+    setMfaCode('');
     setCreateOpen(true);
   };
 
   const create = async () => {
-    if (!name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms)) return;
+    if (!name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms) || (codeRequired && !codeReady(mfaCode))) return;
     setCreating(true);
     setCreateError('');
     try {
-      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null, ...(termsAccepted ? {} : { accept_terms: true }), ...(owner ? { organization_id: owner } : {}) });
+      const data = await callKeysApi<{ key: string; api_key: ApiKey }>('POST', '', { name: name.trim(), scopes, expires_in_days: expiry ? Number(expiry) : null, ...(termsAccepted ? {} : { accept_terms: true }), ...(owner ? { organization_id: owner } : {}), ...(codeRequired ? { mfa_code: mfaCode } : {}) });
       setCreateOpen(false);
       setTermsAccepted(true);
       setCopied(false);
@@ -158,6 +165,7 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
       setKeys(current => [data!.api_key, ...current]);
       loadUsage();
     } catch (error) {
+      setMfaCode('');
       setCreateError(error instanceof Error ? error.message : 'Could not create the key.');
     } finally {
       setCreating(false);
@@ -361,11 +369,12 @@ export function ApiKeysSection({ isAdmin }: { isAdmin: boolean }) {
                 </span>
               </label>
             )}
+            {codeRequired && <MfaCodeField id="key-mfa-code" value={mfaCode} onChange={setMfaCode} disabled={creating} />}
             {createError && <p className="text-sm text-red-400">{createError}</p>}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creating} className="text-slate-300">Cancel</Button>
-            <Button onClick={create} disabled={creating || !name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms)} className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-600">
+            <Button onClick={create} disabled={creating || !name.trim() || scopes.length === 0 || (!termsAccepted && !acceptTerms) || (codeRequired && !codeReady(mfaCode))} className="bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-600">
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
               Create key
             </Button>

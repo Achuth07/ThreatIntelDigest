@@ -1,3 +1,4 @@
+import { getAuthenticatedUser } from '@/lib/auth';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,7 @@ export default function SetPasswordPage() {
   useState(() => {
     const checkUserStatus = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = getAuthenticatedUser()?.token;
         if (!token) {
           navigate('/login/');
           return;
@@ -119,7 +120,7 @@ export default function SetPasswordPage() {
     setIsLoading(true);
 
     try {
-      const token = localStorage.getItem('token');
+      const token = getAuthenticatedUser()?.token;
       if (!token) {
         navigate('/login/');
         return;

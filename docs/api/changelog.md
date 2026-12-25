@@ -25,6 +25,13 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
+## 2026-12-24
+
+- Two-step sign-in: when it is on for an account, `POST /account/keys` needs `mfa_code` and answers
+  `403 mfa_required`, `mfa_invalid` or `mfa_reused`, or `429 mfa_rate_limited`, without a good one.
+  `GET /account/keys` reports `mfa_code_required`. API keys cannot call these routes, so
+  integrations are unaffected.
+
 ## 2026-12-23
 
 - `GET /news` and `GET /news/{id}` no longer return article text: `summary` is now always `null`.
