@@ -46,7 +46,8 @@ export function MfaSection() {
   const queryClient = useQueryClient();
   const user = getAuthenticatedUser();
   const queryKey = ['account-mfa', user?.id];
-  const { data: status, isLoading, error: loadError, refetch } = useQuery({ queryKey, queryFn: () => callMfa<MfaStatus>(), enabled: !!user && !user.isGuest });
+  // Always asked again: signing in elsewhere with a recovery code changes the count.
+  const { data: status, isLoading, error: loadError, refetch } = useQuery({ queryKey, queryFn: () => callMfa<MfaStatus>(), enabled: !!user && !user.isGuest, staleTime: 0 });
 
   const [step, setStep] = useState<Step | null>(null);
   const [password, setPassword] = useState('');
@@ -140,9 +141,9 @@ export function MfaSection() {
         </div>
       )}
 
-      {/* The recovery codes are shown once, so that step closes only with its button. */}
+      {/* The recovery codes are shown once, so that step has no X and closes only with its button. */}
       <Dialog open={step !== null} onOpenChange={next => { if (!next && !busy && step !== 'codes') open(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-800 bg-slate-900 text-slate-100 sm:max-w-md">
+        <DialogContent className={`max-h-[90vh] overflow-y-auto border-slate-800 bg-slate-900 text-slate-100 sm:max-w-md ${step === 'codes' ? '[&>button]:hidden' : ''}`}>
           <DialogHeader>
             <DialogTitle>{step && TITLES[step][0]}</DialogTitle>
             <DialogDescription className="text-slate-400">{step && TITLES[step][1]}</DialogDescription>

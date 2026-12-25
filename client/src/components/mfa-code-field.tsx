@@ -39,7 +39,8 @@ export function MfaCodeField({ id, value, onChange, onComplete, disabled, autoFo
           className="max-w-56 border-slate-800 bg-slate-950 font-mono text-slate-100"
         />
       ) : (
-        <InputOTP id={id} maxLength={6} pattern="^\d+$" inputMode="numeric" autoComplete="one-time-code" value={value} onChange={onChange} onComplete={onComplete} disabled={disabled} autoFocus={autoFocus}>
+        // 'none': room for a password manager's badge would make a dialog scroll sideways.
+        <InputOTP pushPasswordManagerStrategy="none" id={id} maxLength={6} pattern="^\d+$" inputMode="numeric" autoComplete="one-time-code" value={value} onChange={onChange} onComplete={onComplete} disabled={disabled} autoFocus={autoFocus}>
           <InputOTPGroup>
             {[0, 1, 2, 3, 4, 5].map(i => <InputOTPSlot key={i} index={i} className="border-slate-700 bg-slate-950 font-mono text-base text-slate-100" />)}
           </InputOTPGroup>
