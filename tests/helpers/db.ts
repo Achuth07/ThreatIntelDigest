@@ -14,7 +14,7 @@ const SCHEMA_SQL = readFileSync(path.resolve(__dirname, '../fixtures/schema.sql'
 
 // Migrations not yet in the production dump. They use IF NOT EXISTS, so they are harmless once
 // npm run test:schema has picked them up; remove them from this list then.
-const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql', '024_projects.sql', '025_projects_finalize.sql', '026_alert_engine.sql', '027_organizations.sql', '028_organizations_finalize.sql', '029_api_terms.sql', '030_reports.sql']
+const PENDING_MIGRATIONS = ['018_change_event_recorded_at.sql', '019_api_usage.sql', '020_dataset_status.sql', '021_notification_channels.sql', '022_cwe_catalog.sql', '023_subscriptions.sql', '024_projects.sql', '025_projects_finalize.sql', '026_alert_engine.sql', '027_organizations.sql', '028_organizations_finalize.sql', '029_api_terms.sql', '030_reports.sql', '031_automations.sql']
   .map(name => readFileSync(path.resolve(__dirname, '../../migrations', name), 'utf8'));
 
 export async function createTestDb() {
@@ -38,7 +38,7 @@ export function useTestDb() {
   const handle = {} as Awaited<ReturnType<typeof createTestDb>>;
   beforeAll(async () => { Object.assign(handle, await createTestDb()); });
   beforeEach(async () => {
-    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions, project_memberships, reports, report_schedules, projects, invitations, memberships, alert_state, alert_sent, alert_settings, watchlist_items, user_preferences');
+    await handle.pg.exec('TRUNCATE api_rate_limits, api_usage_daily, dataset_status, notification_deliveries, notification_channels, subscriptions, project_memberships, reports, report_schedules, automation_results, automation_executions, automations, automation_state, projects, invitations, memberships, alert_state, alert_sent, alert_settings, watchlist_items, user_preferences');
     // api_keys refers to organizations, and keys made in beforeAll must survive: delete rather than truncate.
     await handle.pg.exec('DELETE FROM organizations');
     r2.reset();

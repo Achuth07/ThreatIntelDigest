@@ -23,6 +23,8 @@ import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 import { getReport, getReportSettings, listReports, saveReportSettings } from '../server/reports/store.js';
+import { previewAutomation } from '../server/automations/engine.js';
+import { createAutomation, deleteAutomation, listAutomations, listExecutions, updateAutomation, validateDefinition } from '../server/automations/store.js';
 import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
 import {
   OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
@@ -5863,6 +5865,12 @@ async function handleFollowEndpoints(req: VercelRequest, res: VercelResponse, pa
 // GET /api/projects/:id/reports/:reportId returns one, PUT /api/projects/:id/reports
 // ({ daily, weekly, timezone }) changes the settings. scripts/run_reports.ts makes the reports.
 //
+// Automations of a project (WHA-95), when-if-then rules that notify a channel: GET lists them with the
+// plan limits, POST creates one ({ name, definition }), PATCH /:automationId changes it ({ name, enabled,
+// definition }), DELETE removes it, POST /preview ({ definition }) is the dry-run over the last 7 days,
+// GET /history lists what they did (?automation= for one). Viewing needs project:view; changing needs
+// project:manage. scripts/run_automations.ts runs them.
+//
 // Projects (WHA-83): GET /api/projects lists them, POST creates one ({ name, description, organization }),
 // PATCH /api/projects/:id renames, describes or pauses one, DELETE /api/projects/:id deletes one
 // with its follows and channels, GET /api/projects/:id/overview counts. Who works in a project
@@ -5876,6 +5884,36 @@ async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, p
   const [id, sub, memberId] = pathname.replace(/^\/api\/projects\/?/, '').replace(/\/$/, '').split('/');
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   try {
+    if (id && sub === 'automations') {
+      const plan = planFor(userId);
+      const manage = req.method !== 'GET' && !(req.method === 'POST' && memberId === 'preview');
+      const project = await resolveProject(db, userId, id, manage ? 'project:manage' : 'project:view');
+      if (!memberId && req.method === 'GET') {
+        const { rows: channels } = await db.execute(sql`
+          SELECT id, name, type, enabled, confirmed_at IS NOT NULL AS confirmed FROM notification_channels WHERE project_id = ${project.id}::uuid ORDER BY created_at`);
+        // Vendors and products the project follows: what a "vendor is" or "product is" condition can name.
+        const technology = (await listFollows(db, project.id)).filter(f => f.type === 'product' || f.type === 'vendor')
+          .map(f => ({ type: f.type, label: f.label, ...(f.type === 'vendor' ? { vendor: f.vendor } : { productId: Number(f.target) }) }));
+        return res.status(200).json({
+          automations: await listAutomations(db, project.id), channels, technology,
+          limits: { automations: FOLLOW_PLANS[plan].automations, groups: FOLLOW_PLANS[plan].automationGroups },
+        });
+      }
+      if (!memberId && req.method === 'POST') return res.status(201).json({ automation: await createAutomation(db, userId, project.id, body, plan) });
+      if (memberId === 'preview' && req.method === 'POST') {
+        return res.status(200).json({ preview: await previewAutomation(db, project.id, await validateDefinition(db, project.id, body.definition, plan)) });
+      }
+      if (memberId === 'history' && req.method === 'GET') {
+        const automation = typeof req.query?.automation === 'string' ? req.query.automation : undefined;
+        return res.status(200).json({ executions: await listExecutions(db, project.id, automation) });
+      }
+      if (memberId && req.method === 'PATCH') return res.status(200).json({ automation: await updateAutomation(db, project.id, memberId, body, plan) });
+      if (memberId && req.method === 'DELETE') {
+        await deleteAutomation(db, project.id, memberId);
+        return res.status(204).end();
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
     if (!id && req.method === 'GET') {
       return res.status(200).json({ projects: await listProjects(db, userId), max: FOLLOW_PLANS[planFor(userId)].projects });
     }

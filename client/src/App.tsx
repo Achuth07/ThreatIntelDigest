@@ -65,6 +65,7 @@ const BlogPost = lazy(() => import("@/pages/blog-post"));
 const WatchlistPage = lazy(() => import("@/pages/watchlist"));
 const ProjectsPage = lazy(() => import("@/pages/projects"));
 const ProjectReportsPage = lazy(() => import("@/pages/project-reports"));
+const ProjectAutomationsPage = lazy(() => import("@/pages/project-automations"));
 const OrganizationsPage = lazy(() => import("@/pages/organizations"));
 const InvitePage = lazy(() => import("@/pages/invite"));
 const DocsPage = lazy(() => import("@/pages/docs"));
@@ -109,6 +110,7 @@ function Router() {
         <Route path="/watchlist" component={WatchlistPage} />
         <Route path="/projects" component={ProjectsPage} />
         <Route path="/projects/:projectId/reports" component={ProjectReportsPage} />
+        <Route path="/projects/:projectId/automations" component={ProjectAutomationsPage} />
         <Route path="/organizations" component={OrganizationsPage} />
         <Route path="/invite/:token" component={InvitePage} />
         <Route path="/login" component={LoginPage} />

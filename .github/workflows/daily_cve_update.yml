@@ -94,6 +94,16 @@ jobs:
         GROQ_API: ${{ secrets.GROQ_API }}
       run: npx tsx scripts/run_reports.ts
 
+    # When-if-then automations (WHA-95). Matches what is new against each project's rules and queues
+    # the messages; the alerts step below sends those.
+    - name: Run automations
+      if: ${{ !cancelled() && github.event.inputs.history_only != 'true' }}
+      continue-on-error: true
+      timeout-minutes: 10
+      env:
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      run: npx tsx scripts/run_automations.ts
+
     # Alerts for what changed since the last run, and retries of failed deliveries (WHA-82, WHA-81).
     # Not after a history backfill, which would alert about old changes.
     - name: Send alerts

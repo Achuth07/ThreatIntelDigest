@@ -36,8 +36,8 @@ export interface AlertRun {
   alerts: number;
 }
 
-interface CveFacts { cveId: string; score: number | null; epss: number | null; isKev: boolean; ransomware: boolean; name: string | null; productIds: number[]; vendors: string[] }
-interface CveEvent extends CveFacts { key: string; at: number; changes: AlertChangeType[] }
+export interface CveFacts { cveId: string; published: number | null; score: number | null; epss: number | null; isKev: boolean; ransomware: boolean; name: string | null; productIds: number[]; vendors: string[] }
+export interface CveEvent extends CveFacts { key: string; at: number; changes: AlertChangeType[] }
 interface NewsItem { key: string; at: number; title: string; url: string; source: string; text: string; industries: string[]; actors: string[]; keywordIds: string[] }
 interface Events { changes: CveEvent[]; kevs: CveEvent[]; news: NewsItem[] }
 
@@ -54,12 +54,14 @@ export interface Alert {
 
 const list = (values: unknown[]) => sql.join(values.map(value => sql`${value}`), sql`, `);
 
-const CVE_FACTS = sql`
+export const CVE_FACTS = sql`
+  extract(epoch FROM v.published_date) * 1000 AS published_ms,
   coalesce(v.cvss_v3_score::numeric, sc.cvss3_score, sc.cvss4_score, v.cvss_v2_score::numeric) AS score, v.epss_score, v.vendors, cp.product_ids,
   k.cve_id IS NOT NULL AS is_kev, k.known_ransomware_campaign_use = 'Known' AS ransomware, k.vulnerability_name`;
 
-const facts = (row: any): CveFacts => ({
+export const facts = (row: any): CveFacts => ({
   cveId: row.cve_id,
+  published: row.published_ms == null ? null : Number(row.published_ms),
   score: row.score == null ? null : Number(row.score),
   epss: row.epss_score == null ? null : Number(row.epss_score),
   isKev: row.is_kev === true,
@@ -69,7 +71,8 @@ const facts = (row: any): CveFacts => ({
   vendors: Array.isArray(row.vendors) ? row.vendors : [],
 });
 
-export async function loadEvents(db: Executor, from: string, until: string, userIds: number[]): Promise<Events> {
+/** CVE changes and KEV additions recorded in the window, with the facts about each CVE. Shared with automations (WHA-95). */
+export async function loadCveEvents(db: Executor, from: string, until: string): Promise<{ changes: CveEvent[]; kevs: CveEvent[] }> {
   const changes = await db.execute(sql`
     SELECT e.id, e.cve_id, e.change_types, extract(epoch FROM e.recorded_at) * 1000 AS at, ${CVE_FACTS}
     FROM cve_change_events e
@@ -88,6 +91,18 @@ export async function loadEvents(db: Executor, from: string, until: string, user
     LEFT JOIN cve_products cp ON cp.cve_id = k.cve_id
     WHERE k.created_at AT TIME ZONE 'UTC' > ${from}::timestamptz AND k.created_at AT TIME ZONE 'UTC' <= ${until}::timestamptz
     ORDER BY k.created_at, k.cve_id`);
+  return {
+    // NVD reports a KEV addition too, often a day after CISA. Both get the same key, so it alerts once.
+    changes: changes.rows.map(row => ({
+      ...facts(row), at: Number(row.at), changes: row.change_types ?? [],
+      key: (row.change_types ?? []).includes('kev_added') ? `kev:${row.cve_id}` : `change:${row.id}`,
+    })),
+    kevs: kevs.rows.map(row => ({ ...facts(row), at: Number(row.at), key: `kev:${row.cve_id}`, changes: ['kev_added'] as AlertChangeType[] })),
+  };
+}
+
+export async function loadEvents(db: Executor, from: string, until: string, userIds: number[]): Promise<Events> {
+  const { changes, kevs } = await loadCveEvents(db, from, until);
   // Keywords use the same full-text search as the watchlist page, so an alert is never about a story
   // the page would not show. A newly added feed can bring old stories; those are not news.
   const news = await db.execute(sql`
@@ -102,12 +117,7 @@ export async function loadEvents(db: Executor, from: string, until: string, user
     ORDER BY a.published_at DESC, a.id`);
 
   return {
-    // NVD reports a KEV addition too, often a day after CISA. Both get the same key, so it alerts once.
-    changes: changes.rows.map(row => ({
-      ...facts(row), at: Number(row.at), changes: row.change_types ?? [],
-      key: (row.change_types ?? []).includes('kev_added') ? `kev:${row.cve_id}` : `change:${row.id}`,
-    })),
-    kevs: kevs.rows.map(row => ({ ...facts(row), at: Number(row.at), key: `kev:${row.cve_id}`, changes: ['kev_added'] })),
+    changes, kevs,
     news: news.rows.map(row => ({
       key: `article:${row.id}`, at: Number(row.at), title: plainText(row.title), url: row.url, source: row.source,
       text: `${row.title} ${row.summary ?? ''} ${(row.tags ?? []).join(' ')}`,

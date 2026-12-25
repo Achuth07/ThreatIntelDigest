@@ -10,6 +10,7 @@ dotenv.config();
 //   npx tsx scripts/run-projects-migration.ts 027   before deploying the organizations code
 //   npx tsx scripts/run-projects-migration.ts 028   once that code is live
 //   npx tsx scripts/run-projects-migration.ts 030   before deploying project reports (WHA-90)
+//   npx tsx scripts/run-projects-migration.ts 031   before deploying automations (WHA-95)
 // The whole file runs in one transaction, so it applies completely or not at all. Both files are
 // safe to rerun. The tables involved are small (follows and channels), so locks are brief;
 // lock_timeout stops it rather than queue behind a long query.
@@ -19,6 +20,7 @@ const FILES: Record<string, string> = {
   '027': 'migrations/027_organizations.sql',
   '028': 'migrations/028_organizations_finalize.sql',
   '030': 'migrations/030_reports.sql',
+  '031': 'migrations/031_automations.sql',
 };
 
 async function main() {

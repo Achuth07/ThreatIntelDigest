@@ -16,7 +16,7 @@ export const isTech = (type: FollowType) => (TECH_TYPES as readonly string[]).in
  * sells extra subscriptions, and bigger teams the way it sells organization seats.
  */
 export const FOLLOW_PLANS = {
-  free: { total: 100, technology: 50, projects: 5, organizations: 3, members: 10 },
+  free: { total: 100, technology: 50, projects: 5, organizations: 3, members: 10, automations: 10, automationGroups: 3 },
 } as const;
 export type FollowPlan = keyof typeof FOLLOW_PLANS;
 export const DEFAULT_PLAN: FollowPlan = 'free';

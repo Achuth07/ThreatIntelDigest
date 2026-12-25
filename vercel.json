@@ -159,6 +159,10 @@
       "destination": "/api/page"
     },
     {
+      "source": "/projects/:projectId/automations",
+      "destination": "/api/page"
+    },
+    {
       "source": "/tools/:tool/:variant",
       "destination": "/api/page"
     },
