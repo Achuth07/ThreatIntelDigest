@@ -10,6 +10,7 @@ dotenv.config();
 //   npx tsx scripts/run-projects-migration.ts 027   before deploying the organizations code
 //   npx tsx scripts/run-projects-migration.ts 028   once that code is live
 //   npx tsx scripts/run-projects-migration.ts 030   before deploying project reports (WHA-90)
+//   npx tsx scripts/run-projects-migration.ts 032   before deploying the CVE tracker (WHA-88)
 // The whole file runs in one transaction, so it applies completely or not at all. Both files are
 // safe to rerun. The tables involved are small (follows and channels), so locks are brief;
 // lock_timeout stops it rather than queue behind a long query.
@@ -19,6 +20,7 @@ const FILES: Record<string, string> = {
   '027': 'migrations/027_organizations.sql',
   '028': 'migrations/028_organizations_finalize.sql',
   '030': 'migrations/030_reports.sql',
+  '032': 'migrations/032_cve_trackers.sql',
 };
 
 async function main() {
@@ -48,7 +50,9 @@ async function main() {
              (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'subscriptions' AND column_name = 'project_id') AS project_id_nullable,
              to_regclass('public.idx_subscriptions_user_target') IS NOT NULL AS old_unique_index,
              to_regclass('public.organizations') IS NOT NULL AS organizations_table,
-             to_regclass('public.reports') IS NOT NULL AS reports_table`);
+             to_regclass('public.reports') IS NOT NULL AS reports_table,
+             to_regclass('public.cve_trackers') IS NOT NULL AS trackers_table,
+             to_regclass('public.cve_tracker_events') IS NOT NULL AS tracker_events_table`);
     if (rows[0].organizations_table) {
       const { rows: orgs } = await client.query(`
         SELECT (SELECT count(*) FROM organizations)::int AS organizations,
