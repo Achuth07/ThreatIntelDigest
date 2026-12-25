@@ -127,8 +127,8 @@ async function ownerCount(db: Executor, orgId: string): Promise<number> {
 }
 
 /**
- * Removes what a user may no longer have after a change in an organization: their alert channels in
- * its projects they cannot see any more, and project assignments once they have left or became an
+ * Removes what a user may no longer have after a change in an organization: their alert channels and
+ * assigned CVEs in its projects they cannot see any more, and project assignments once they have left or became an
  * admin (who has every project anyway).
  */
 export async function pruneAccess(db: Executor, orgId: string, userId: number): Promise<void> {
@@ -139,6 +139,11 @@ export async function pruneAccess(db: Executor, orgId: string, userId: number): 
       WHERE pm.project_id = p.id AND p.organization_id = ${orgId}::uuid AND pm.user_id = ${userId}`);
   }
   if (role === 'owner' || role === 'admin') return;
+  // CVEs assigned to them in projects they can no longer see (WHA-88) go back to unassigned.
+  await db.execute(sql`
+    UPDATE cve_trackers t SET assignee_id = NULL FROM projects p
+    WHERE t.project_id = p.id AND p.organization_id = ${orgId}::uuid AND t.assignee_id = ${userId}
+      AND NOT EXISTS (SELECT 1 FROM project_memberships pm WHERE pm.project_id = p.id AND pm.user_id = ${userId})`);
   await db.execute(sql`
     DELETE FROM notification_channels c USING projects p
     WHERE c.project_id = p.id AND p.organization_id = ${orgId}::uuid AND c.user_id = ${userId}

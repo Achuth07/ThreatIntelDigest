@@ -76,7 +76,7 @@ export async function resolveProject(db: Executor, userId: number, projectId: un
   if (!row) throw new ProjectError(404, 'No such project.');
   if (!can({ org: row.org_role, project: row.assigned_role, personal: row.personal }, action)) {
     throw new ProjectError(403, action === 'project:edit'
-      ? 'You can view this project but not change what it follows. Ask a project admin for the contributor role.'
+      ? 'You can view this project but not change it. Ask a project admin for the contributor role.'
       : 'Your role in this project does not allow that.');
   }
   return toProject(row);

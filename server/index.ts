@@ -225,11 +225,11 @@ app.use((req, res, next) => {
     await consolidatedApiHandler(mockReq as any, mockRes as any);
   });
 
-  app.post('/api/auth/email/login', async (req, res) => {
+  app.post(['/api/auth/email/login', '/api/auth/email/login/mfa'], async (req, res) => {
     const { default: consolidatedApiHandler } = await import('../api/index');
     const mockReq = {
       method: 'POST',
-      url: '/api/auth/email/login',
+      url: req.path,
       headers: req.headers,
       query: req.query,
       body: req.body,

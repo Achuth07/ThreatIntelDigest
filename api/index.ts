@@ -19,12 +19,14 @@ import { loadActorDetail } from '../server/services/actor-detail.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
 import { applyImport, previewImport } from '../server/tech-import/index.js';
+import { getTracked, listTracked, updateTracked } from '../server/tracker.js';
 import { can } from '../shared/organizations.js';
 import { alertsAvailable } from '../server/notifications/alert-settings.js';
 import { ChannelLimitError, syncAccountEmail } from '../server/notifications/service.js';
 import { getReport, getReportSettings, listReports, saveReportSettings } from '../server/reports/store.js';
 import { previewAutomation } from '../server/automations/engine.js';
 import { checkPreviewDefinition, createAutomation, deleteAutomation, listAutomations, listExecutions, updateAutomation } from '../server/automations/store.js';
+import { MfaError, completeChallenge, disableMfa, enableMfa, mfaEnabled, mfaStatus, newChallenge, replaceRecoveryCodes, startSetup } from '../server/auth/mfa.js';
 import { ProjectError, createProject, deleteProject, listProjectMembers, listProjects, projectOverview, removeProjectMember, resolveProject, setProjectMember, updateProject } from '../server/projects.js';
 import {
   OrgError, acceptInvitation, createInvitation, createOrganization, deleteOrganization, listInvitations, listMembers, listOrganizations,
@@ -142,6 +144,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Auth endpoints - handle email auth separately from Google OAuth
     if (pathname.startsWith('/api/auth/email')) {
       return handleEmailAuthEndpoints(req, res);
+    }
+
+    // Two-step sign-in settings (WHA-86)
+    if (pathname === '/api/account/mfa' || pathname.startsWith('/api/account/mfa/')) {
+      return handleMfaEndpoints(req, res, pathname);
     }
 
     if (pathname.startsWith('/api/auth')) {
@@ -1037,9 +1044,7 @@ async function handleGoogleCallback(req: VercelRequest, res: VercelResponse) {
     // Redirect to frontend with user data (URL encoded)
     const userDataString = encodeURIComponent(JSON.stringify(userData));
     const redirectUrl = `${frontendUrl}?user=${userDataString}`;
-    console.log('Google Callback - Redirecting with user data');
-    console.log('Google Callback - Redirect URL:', redirectUrl);
-    console.log('Google Callback - User data:', JSON.stringify(userData));
+    // Never log this address: it holds the login token.
     res.redirect(redirectUrl);
   } catch (error) {
     console.error('Authentication error:', error);
@@ -1092,6 +1097,34 @@ async function handleLogout(req: VercelRequest, res: VercelResponse) {
   });
 }
 
+// Two-step sign-in for the signed-in user (WHA-86): GET /api/account/mfa says whether it is on;
+// POST /setup ({ password }) returns a new secret, /enable ({ code }) turns it on and returns the
+// recovery codes, /disable and /recovery-codes ({ code }) need a fresh code. See server/auth/mfa.ts.
+async function handleMfaEndpoints(req: VercelRequest, res: VercelResponse, pathname: string) {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Sign in first.' });
+  res.setHeader('Cache-Control', 'no-store');
+  const db = getSharedDb() as any;
+  const action = pathname.replace(/^\/api\/account\/mfa\/?/, '').replace(/\/$/, '');
+  try {
+    if (!action && req.method === 'GET') return res.status(200).json(await mfaStatus(db, userId));
+    if (req.method === 'POST') {
+      if (action === 'setup') return res.status(200).json(await startSetup(db, userId, req.body?.password));
+      if (action === 'enable') return res.status(200).json({ recoveryCodes: await enableMfa(db, userId, req.body?.code) });
+      if (action === 'recovery-codes') return res.status(200).json({ recoveryCodes: await replaceRecoveryCodes(db, userId, req.body?.code) });
+      if (action === 'disable') {
+        await disableMfa(db, userId, req.body?.code);
+        return res.status(200).json(await mfaStatus(db, userId));
+      }
+    }
+    return res.status(404).json({ message: 'Not found' });
+  } catch (error) {
+    if (error instanceof MfaError) return res.status(error.status).json({ code: error.code, message: error.message });
+    console.error('Error handling two-step sign-in:', error);
+    return res.status(500).json({ message: 'Could not update two-step sign-in. Please try again.' });
+  }
+}
+
 async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse) {
   const { pathname } = new URL(req.url!, `https://${req.headers.host}`);
 
@@ -1128,6 +1161,33 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
   const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
   const baseUrl = isProduction ? 'https://www.whatcyber.com/threatfeed' : 'http://localhost:5173';
 
+  // The end of a password sign-in: records it and answers with the login token.
+  const finishLogin = async (user: { id: number; name: string; email: string; avatar: string | null; hasOnboarded: boolean | null }) => {
+    await db.update(usersTable)
+      .set({ lastLoginAt: new Date() })
+      .where(eq(usersTable.id, user.id));
+    const isAdmin = isAdminEmail(user.email);
+    const token = generateToken({ userId: user.id, email: user.email, name: user.name, isAdmin });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      token,
+      user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, isAdmin, hasOnboarded: user.hasOnboarded || false },
+    });
+  };
+
+  // POST /api/auth/email/login/mfa ({ challenge, code }) - The second step (WHA-86)
+  if ((pathname === '/api/auth/email/login/mfa' || pathname === '/api/auth/email/login/mfa/') && req.method === 'POST') {
+    try {
+      const userId = await completeChallenge(db, req.body?.challenge, req.body?.code);
+      const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      return await finishLogin(user);
+    } catch (error) {
+      if (error instanceof MfaError) return res.status(error.status).json({ code: error.code, message: error.message });
+      console.error('MFA login error:', error);
+      return res.status(500).json({ message: 'Could not sign you in. Please try again.' });
+    }
+  }
+
   // POST /api/auth/email/login - Login with email/password
   if ((pathname === '/api/auth/email/login' || pathname === '/api/auth/email/login/') && req.method === 'POST') {
     try {
@@ -1159,31 +1219,14 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
       //   });
       // }
 
-      // Update last login
-      await db.update(usersTable)
-        .set({ lastLoginAt: new Date() })
-        .where(eq(usersTable.id, user.id));
+      // With two-step sign-in on, the password earns a challenge for the next step, not a token.
+      // An error reading the setting fails the sign-in: it must not skip the second step.
+      if (await mfaEnabled(db, user.id)) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json({ mfaRequired: true, challenge: newChallenge(user.id, user.passwordHash) });
+      }
 
-      // Generate JWT token
-      const tokenPayload = {
-        userId: user.id,
-        email: user.email,
-        name: user.name,
-        isAdmin: isAdminEmail(user.email),
-      };
-      const token = generateToken(tokenPayload);
-
-      return res.status(200).json({
-        token,
-        user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          avatar: user.avatar,
-          isAdmin: isAdminEmail(user.email),
-          hasOnboarded: user.hasOnboarded || false,
-        }
-      });
+      return await finishLogin(user);
 
     } catch (error) {
       console.error('Email Login Error:', error);
@@ -1200,11 +1243,9 @@ async function handleEmailAuthEndpoints(req: VercelRequest, res: VercelResponse)
         return res.status(400).json({ error: 'All fields are required' });
       }
 
-      if (!validatePasswordStrength(password)) {
-        return res.status(400).json({
-          error: 'Password too weak',
-          message: 'Password must be at least 8 characters long, and contain uppercase letters, numbers and symbols'
-        });
+      const strength = validatePasswordStrength(password);
+      if (!strength.valid) {
+        return res.status(400).json({ error: 'Password too weak', message: strength.message });
       }
 
       const existingUser = await storage.getUserByEmail(email);
@@ -5946,6 +5987,16 @@ async function handleProjectEndpoints(req: VercelRequest, res: VercelResponse, p
     if (id && sub === 'reports' && !memberId && req.method === 'PUT') {
       const project = await resolveProject(db, userId, id, 'project:manage');
       return res.status(200).json({ settings: await saveReportSettings(db, project.id, body) });
+    }
+    // The CVE tracker (WHA-88): GET /api/projects/:id/cves?view= lists, GET .../cves/:cveId gives one with
+    // its history, PATCH .../cves ({ cveIds, status, assigneeId, note, reviewed }) changes one or many.
+    if (id && sub === 'cves' && req.method === 'GET') {
+      const project = await resolveProject(db, userId, id);
+      return res.status(200).json(memberId ? await getTracked(db, project, memberId) : await listTracked(db, userId, project, req.query));
+    }
+    if (id && sub === 'cves' && !memberId && req.method === 'PATCH') {
+      const project = await resolveProject(db, userId, id, 'project:edit');
+      return res.status(200).json(await updateTracked(db, userId, project, body));
     }
     if (id && !sub && req.method === 'PATCH') return res.status(200).json({ project: await updateProject(db, userId, id, body) });
     if (id && !sub && req.method === 'DELETE') {

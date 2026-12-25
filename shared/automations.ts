@@ -2,7 +2,7 @@ import { ALERT_CHANGE_TYPES } from './alerts.js';
 
 // When-if-then automations (WHA-95), shared by the engine, the API and the editor. An automation is
 // one JSON document: WHEN something happens to a CVE that affects the project, IF it meets the
-// conditions, THEN do the actions. Stored in `automations.definition` (migrations/031_automations.sql).
+// conditions, THEN do the actions. Stored in `automations.definition` (migrations/033_automations.sql).
 
 /**
  * What can start an automation. Most are kinds of CVE change from cve_change_events, which does
