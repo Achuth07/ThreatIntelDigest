@@ -7,7 +7,7 @@ import { ADMIN_LIMITS } from './rate-limit.js';
 
 interface Executor { execute(query: SQL): Promise<{ rows: any[] }> }
 
-export const ROUTE_GROUPS = ['cves', 'kev', 'vendors', 'weaknesses', 'stats', 'malware', 'threat-actors', 'news', 'changes', 'sources', 'account', 'ping'] as const;
+export const ROUTE_GROUPS = ['cves', 'kev', 'vendors', 'weaknesses', 'stats', 'malware', 'threat-actors', 'news', 'changes', 'sources', 'account', 'ping', 'mcp'] as const;
 export type RouteGroup = (typeof ROUTE_GROUPS)[number] | 'other';
 export const STATUS_GROUPS = ['2xx', '3xx', '4xx', '429', '5xx'] as const;
 export type StatusGroup = (typeof STATUS_GROUPS)[number];
@@ -17,6 +17,7 @@ export const RETENTION_MONTHS = 13;
 
 // The first path segment after /v1, from a fixed list, so arbitrary paths never reach the table.
 export function routeGroup(path: string): RouteGroup {
+  if (/^\/mcp\/?$/.test(path)) return 'mcp';
   const segment = path.match(/^\/(?:api\/)?v1\/([^/?#]+)/)?.[1];
   return (ROUTE_GROUPS as readonly string[]).includes(segment ?? '') ? (segment as RouteGroup) : 'other';
 }

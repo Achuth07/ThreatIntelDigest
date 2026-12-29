@@ -23,6 +23,7 @@ import { registerAccountUsageRoutes } from './routes/account-usage.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { requestLog } from './request-log.js';
+import { MCP_PATH, mcpPrecheck, registerMcp } from './mcp/server.js';
 import { registerAccountChannelRoutes, registerNotificationLinkRoutes } from './routes/account-channels.js';
 
 // Vercel sets x-real-ip and x-forwarded-for itself, so clients cannot choose their own address.
@@ -104,7 +105,7 @@ export function createApp() {
   app.use('*', cors({
     origin: '*',
     allowMethods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Authorization', 'X-API-Key', 'If-None-Match', 'Content-Type'],
+    allowHeaders: ['Authorization', 'X-API-Key', 'If-None-Match', 'Content-Type', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'],
     exposeHeaders: ['RateLimit', 'RateLimit-Policy', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After', 'ETag', 'X-Request-Id', 'Server-Timing'],
     maxAge: 86400,
   }));
@@ -122,6 +123,12 @@ export function createApp() {
   // OpenAPI document is public and static, so it skips both and never touches the database.
   app.use('*', async (c, next) => {
     if (PUBLIC_SPEC_PATH.test(c.req.path)) return next();
+    // MCP clients look here for a sign-in server when a key is refused. There is none.
+    if (c.req.path.startsWith('/.well-known/')) return c.json(errorBody(c, 'not_found', 'Not found.'), 404);
+    if (MCP_PATH.test(c.req.path)) {
+      const refused = mcpPrecheck(c);
+      if (refused) return refused;
+    }
     const db = getDb();
     const send = (headers: Record<string, string>) => { for (const [key, value] of Object.entries(headers)) c.header(key, value); };
     try {
@@ -159,6 +166,7 @@ export function createApp() {
 
   // api.whatcyber.com/v1/... in production; /api/v1/... on the main domain and in previews.
   const v1 = createV1();
+  registerMcp(app, v1); // Before /api/v1, which has a not-found answer of its own.
   app.route('/v1', v1);
   app.route('/api/v1', v1);
 

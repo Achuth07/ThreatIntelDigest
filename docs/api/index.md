@@ -105,6 +105,7 @@ for (const cve of page.results) console.log(cve.cve_id, cve.title);
 - [Rate limits](/docs/rate-limits): the limits and how to stay inside them.
 - [Pagination](/docs/pagination): pages, and cursors for whole lists.
 - [Sync](/docs/sync): keep a local copy up to date with `/changes`.
+- [MCP server](/docs/mcp): connect an AI agent such as Claude Code or Cursor.
 - [Errors](/docs/errors): every error code and what to do about it.
 - [Data sources](/docs/data-sources): where the data comes from and how fresh it is.
 - [API reference](/docs/reference): every endpoint, parameter and field, with examples. The OpenAPI 3.1 document is at `https://api.whatcyber.com/v1/openapi.json` for Postman and code generators.
