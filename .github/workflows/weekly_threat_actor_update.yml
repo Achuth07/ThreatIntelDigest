@@ -34,7 +34,7 @@ jobs:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}
       run: npx tsx scripts/ingest-threat-actors.ts
 
-    # Article-actor links, then low-confidence actor-CVE links from news
+    # Article-actor links, low-confidence actor-CVE links from news, then the reviewed CISA advisory links
     - name: Link Threat Actors to Articles
       env:
         DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -1143,15 +1143,18 @@
                       "type": "string",
                       "enum": [
                         "attack",
+                        "advisory",
                         "news"
-                      ]
+                      ],
+                      "description": "attack: MITRE ATT&CK names the CVE for this group. advisory: a government advisory on cisa.gov says the group exploited it. news: they appear together in an article."
                     },
                     "confidence": {
                       "type": "string",
                       "enum": [
                         "high",
                         "low"
-                      ]
+                      ],
+                      "description": "high: the source says the group used the CVE. low: news only names both, or the advisory itself is unsure."
                     },
                     "evidence": {
                       "type": [
@@ -1447,15 +1450,18 @@
                       "type": "string",
                       "enum": [
                         "attack",
+                        "advisory",
                         "news"
-                      ]
+                      ],
+                      "description": "attack: MITRE ATT&CK names the CVE for this group. advisory: a government advisory on cisa.gov says the group exploited it. news: they appear together in an article."
                     },
                     "confidence": {
                       "type": "string",
                       "enum": [
                         "high",
                         "low"
-                      ]
+                      ],
+                      "description": "high: the source says the group used the CVE. low: news only names both, or the advisory itself is unsure."
                     },
                     "evidence": {
                       "type": [
@@ -1937,7 +1943,7 @@
               "high",
               "low"
             ],
-            "description": "high: ATT&CK names the CVE for this group. low: they appear together in news."
+            "description": "high: ATT&CK or a government advisory says the group used the CVE. low: news only names both, or the advisory itself is unsure."
           },
           "sources": {
             "type": "array",
@@ -1945,9 +1951,11 @@
               "type": "string",
               "enum": [
                 "attack",
+                "advisory",
                 "news"
               ]
-            }
+            },
+            "description": "Every source that links them. evidence comes from the strongest."
           },
           "evidence": {
             "type": [

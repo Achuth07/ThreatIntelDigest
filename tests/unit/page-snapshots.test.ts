@@ -50,7 +50,7 @@ describe('pages from R2', () => {
     const actor = (await readActor('test-panda'))!;
     expect(actor.lastUpdated).toBe('2026-05-01T00:00:00.000Z');
     expect(actor.recentArticles.find((a) => a.id === ARTICLE_ID)?.publishedAt).toBe('2024-03-04T08:00:00.000Z');
-    expect(actorBody(actor).cves).toContainEqual({ cveId: 'CVE-2024-0001', confidence: 'high', inKev: true, cvssScore: 10 });
+    expect(actorBody(actor).cves).toContainEqual({ cveId: 'CVE-2024-0001', source: 'attack', confidence: 'high', inKev: true, cvssScore: 10 });
   });
 
   it('serve the lists the jobs write', async () => {
