@@ -403,7 +403,8 @@ export const actorSoftware = pgTable("actor_software", {
   description: text("description"),
 }, (table) => [primaryKey({ columns: [table.threatGroupId, table.softwareStixId] })]);
 
-// source 'attack' (MITRE says so, confidence 'high') or 'news' (an article names both, 'low').
+// source 'attack' (MITRE says so, confidence 'high'), 'advisory' (a CISA advisory says so, 'high', or
+// 'low' when it is unsure; see server/services/advisory-links.ts) or 'news' (an article names both, 'low').
 export const actorCves = pgTable("actor_cves", {
   threatGroupId: uuid("threat_group_id").notNull().references(() => threatGroups.id, { onDelete: 'cascade' }),
   cveId: varchar("cve_id", { length: 32 }).notNull(),

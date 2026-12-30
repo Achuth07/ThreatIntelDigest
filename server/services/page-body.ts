@@ -266,7 +266,7 @@ export interface ActorBodyData {
   attackId?: string | null;
   techniques?: { attackId: string; name: string; tactics: string[]; isSubtechnique: boolean }[];
   software?: { name: string; type: string }[];
-  cves?: { cveId: string; confidence: string; inKev: boolean; cvssScore: number | null }[];
+  cves?: { cveId: string; source: string; confidence: string; inKev: boolean; cvssScore: number | null }[];
   articles?: { title: string; source: string; publishedAt: unknown }[];
   /** The reviewed written profile, when there is one. */
   profile?: (ActorProfile & { draft?: boolean }) | null;
@@ -306,7 +306,7 @@ ${cves.length ? `<h2>Exploited vulnerabilities (${cves.length})</h2>
     .slice(0, 15)
     .map(
       (c) =>
-        `<li><a href="${esc(cveUrl(c.cveId))}">${esc(c.cveId)}</a>${c.inKev ? ' <span class="tag warn">CISA KEV</span>' : ''}${c.cvssScore != null ? ` CVSS ${c.cvssScore.toFixed(1)}` : ''} (${c.confidence === 'high' ? 'reported by MITRE ATT&amp;CK' : 'named alongside the actor in news'})</li>`,
+        `<li><a href="${esc(cveUrl(c.cveId))}">${esc(c.cveId)}</a>${c.inKev ? ' <span class="tag warn">CISA KEV</span>' : ''}${c.cvssScore != null ? ` CVSS ${c.cvssScore.toFixed(1)}` : ''} (${c.source === 'attack' ? 'reported by MITRE ATT&amp;CK' : c.source === 'advisory' ? `${c.confidence === 'high' ? 'reported' : 'possible link reported'} in a CISA advisory` : 'named alongside the actor in news'})</li>`,
     )
     .join('')}</ul>` : ''}
 ${tacticSections.length ? `<h2>Techniques (${techniques.length})</h2>

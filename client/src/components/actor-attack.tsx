@@ -11,7 +11,7 @@ export interface ActorTechnique { attackId: string; name: string; tactics: strin
 export interface ActorSoftwareItem { attackId: string; name: string; type: "malware" | "tool"; aliases: string[]; procedure: string }
 export interface ActorCve {
     cveId: string;
-    source: "attack" | "news";
+    source: "attack" | "advisory" | "news";
     confidence: "high" | "low";
     evidence: string;
     evidenceUrl: string | null;
@@ -30,6 +30,8 @@ const SEVERITY_STYLE: Record<string, string> = {
     LOW: "border-green-500/40 text-green-400",
 };
 
+const LINK_SOURCE: Record<ActorCve["source"], string> = { attack: "MITRE ATT&CK", advisory: "CISA advisory", news: "Named in news" };
+
 export function ActorCves({ cves, actorName }: { cves: ActorCve[]; actorName: string }) {
     const [showAll, setShowAll] = useState(false);
     if (cves.length === 0) return null;
@@ -44,8 +46,8 @@ export function ActorCves({ cves, actorName }: { cves: ActorCve[]; actorName: st
                 <span className="text-sm font-normal text-slate-500">({cves.length})</span>
             </h2>
             <p className="text-sm text-slate-400">
-                {confirmed > 0 && <>{confirmed} reported by MITRE ATT&CK. </>}
-                {cves.length > confirmed && <>Others are named alongside {actorName} in news, which is not a confirmed attribution.</>}
+                {confirmed > 0 && <>{confirmed} reported by MITRE ATT&CK or a CISA advisory. </>}
+                {cves.length > confirmed && <>{confirmed > 0 ? "The others are" : "These are"} weaker links, not confirmed attributions: news that names {actorName} alongside the CVE, or an advisory that is itself unsure.</>}
             </p>
             <div className="space-y-3">
                 {visible.map(cve => (
@@ -63,18 +65,18 @@ export function ActorCves({ cves, actorName }: { cves: ActorCve[]; actorName: st
                                 </Badge>
                             )}
                             <span className={`ml-auto rounded px-1.5 py-0.5 text-[11px] font-medium ${cve.confidence === "high" ? "bg-whatcyber-teal/10 text-whatcyber-teal" : "bg-slate-700/60 text-slate-300"}`}>
-                                {cve.confidence === "high" ? "MITRE ATT&CK" : "Named in news"}
+                                {LINK_SOURCE[cve.source] ?? cve.source}{cve.source === "advisory" && cve.confidence === "low" ? " (unsure)" : ""}
                             </span>
                         </div>
                         {cve.evidence && (
                             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                {cve.confidence === "high" ? <>&ldquo;{cve.evidence}&rdquo;</> : cve.evidence}
+                                {cve.source !== "news" ? <>&ldquo;{cve.evidence}&rdquo;</> : cve.evidence}
                                 {cve.evidenceUrl && (
                                     <a href={cve.evidenceUrl} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center text-slate-500 hover:text-slate-300" aria-label="Source">
                                         <ExternalLink className="h-3 w-3" />
                                     </a>
                                 )}
-                                {cve.confidence === "low" && cve.evidenceCount > 1 && <span className="text-slate-500"> (+{cve.evidenceCount - 1} more articles)</span>}
+                                {cve.source === "news" && cve.evidenceCount > 1 && <span className="text-slate-500"> (+{cve.evidenceCount - 1} more articles)</span>}
                             </p>
                         )}
                     </div>

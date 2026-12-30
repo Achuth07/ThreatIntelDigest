@@ -98,7 +98,7 @@ export async function loadActorDetail(query: Sql, idOrSlug: string): Promise<Act
           LEFT JOIN known_exploited_vulnerabilities k ON k.cve_id = c.cve_id
           LEFT JOIN vulnerabilities v ON v.id = c.cve_id
           WHERE c.threat_group_id = ${actor.id}
-          ORDER BY c.cve_id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END`,
+          ORDER BY c.cve_id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END, c.source`,
   ]);
 
   return {
@@ -122,7 +122,7 @@ export function actorBody(actor: ActorDetail): ActorBodyData {
     id: actor.id, slug: actor.slug, name: actor.name, aliases: actor.aliases, description: actor.description, attackId: actor.attackId,
     techniques: actor.techniques,
     software: actor.software,
-    cves: actor.cves.map((c) => ({ cveId: c.cveId, confidence: c.confidence, inKev: c.inKev, cvssScore: c.cvssV3Score })),
+    cves: actor.cves.map((c) => ({ cveId: c.cveId, source: c.source, confidence: c.confidence, inKev: c.inKev, cvssScore: c.cvssV3Score })),
     articles: actor.recentArticles.slice(0, 5),
   };
 }

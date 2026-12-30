@@ -16,9 +16,12 @@ export const Cvss = z.object({
 
 // News coverage and threat actors linked to a CVE, shared by /cves/{id} and /kev/{cve_id}.
 export const LinkedArticleSchema = z.object({ title: z.string(), url: z.string(), source: z.string(), published_at: z.string().datetime(), whatcyber_url: z.string().nullable() });
+export const ActorLinkSource = z.enum(['attack', 'advisory', 'news']);
 export const LinkedActorSchema = z.object({
   name: z.string(), attack_id: z.string().nullable(), whatcyber_url: z.string().nullable(),
-  source: z.enum(['attack', 'news']), confidence: z.enum(['high', 'low']), evidence: z.string().nullable(), evidence_url: z.string().nullable(),
+  source: ActorLinkSource.openapi({ description: 'attack: MITRE ATT&CK names the CVE for this group. advisory: a government advisory on cisa.gov says the group exploited it. news: they appear together in an article.' }),
+  confidence: z.enum(['high', 'low']).openapi({ description: 'high: the source says the group used the CVE. low: news only names both, or the advisory itself is unsure.' }),
+  evidence: z.string().nullable(), evidence_url: z.string().nullable(),
 });
 
 export const serializeLinkedArticle = (a: any) => ({ title: a.title, url: a.article_url, source: a.source, published_at: toIso(a.published_at)!, whatcyber_url: a.article_id ? `${SITE}/article/${a.article_id}` : null });

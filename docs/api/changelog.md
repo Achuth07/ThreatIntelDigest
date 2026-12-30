@@ -25,6 +25,14 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
+## 2026-12-30
+
+- Threat actor and CVE links have a new source, `advisory`: a government advisory on cisa.gov says the
+  actor exploited the CVE. It appears in `source` on `GET /cves/{id}` and `GET /kev/{cve_id}`, and in
+  `sources` on `GET /threat-actors/{id}/cves`, with a quote in `evidence` and the advisory in `evidence_url`.
+  Confidence is `high`, or `low` when the advisory itself is unsure. See
+  [Actor and CVE links](/docs/data-sources#actor-and-cve-links).
+
 ## 2026-12-29
 
 - New [MCP server](/docs/mcp) for AI agents at `https://api.whatcyber.com/mcp`, with the same keys and

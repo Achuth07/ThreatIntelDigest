@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { cleanAttackText } from '../../services/attack-import.js';
 import { toIso, toNumber } from '../lib/responses.js';
 import { shortSummary } from '../lib/text.js';
-import { Cvss, SITE, bestCvss } from './cve.js';
+import { ActorLinkSource, Cvss, SITE, bestCvss } from './cve.js';
 
 // Threat actor serialisers for v1 (WHA-62). Actors are identified by their ATT&CK id (G0016),
 // never by WhatCyber's internal UUID.
@@ -71,8 +71,8 @@ export function serializeActorTechnique(row: any): z.infer<typeof ActorTechnique
 
 export const ActorCveSchema = z.object({
   cve_id: z.string(),
-  confidence: z.enum(['high', 'low']).openapi({ description: 'high: ATT&CK names the CVE for this group. low: they appear together in news.' }),
-  sources: z.array(z.enum(['attack', 'news'])),
+  confidence: z.enum(['high', 'low']).openapi({ description: 'high: ATT&CK or a government advisory says the group used the CVE. low: news only names both, or the advisory itself is unsure.' }),
+  sources: z.array(ActorLinkSource).openapi({ description: 'Every source that links them. evidence comes from the strongest.' }),
   evidence: z.string().nullable(),
   evidence_url: z.string().nullable(),
   published_at: z.string().datetime().nullable(),
@@ -88,7 +88,7 @@ export function serializeActorCve(row: any): z.infer<typeof ActorCveSchema> {
   return {
     cve_id: row.cve_id,
     confidence: row.confidence,
-    sources: [...new Set<'attack' | 'news'>(row.sources ?? [])].sort(),
+    sources: [...new Set<z.infer<typeof ActorLinkSource>>(row.sources ?? [])].sort(),
     evidence: cleanAttackText(row.evidence) || null,
     evidence_url: row.evidence_url ?? null,
     published_at: toIso(row.published_date),

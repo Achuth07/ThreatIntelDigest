@@ -72,7 +72,7 @@ export function factsSummary(facts: ActorFacts): string {
     const kev = facts.cves.filter((c) => c.inKev).length;
     const confirmed = facts.cves.filter((c) => c.confidence === 'high').length;
     const tail = kev === facts.cves.length ? `all in the CISA KEV catalog` : kev > 0 ? `${kev} of them in the CISA KEV catalog` : 'none of them in the CISA KEV catalog';
-    parts.push(`${plural(facts.cves.length, 'vulnerability', 'vulnerabilities')} ${facts.cves.length === 1 ? 'is' : 'are'} tied to it (${confirmed} reported by MITRE), ${tail}.`);
+    parts.push(`${plural(facts.cves.length, 'vulnerability', 'vulnerabilities')} ${facts.cves.length === 1 ? 'is' : 'are'} tied to it (${confirmed} reported by MITRE or CISA), ${tail}.`);
   }
   return parts.join(' ');
 }

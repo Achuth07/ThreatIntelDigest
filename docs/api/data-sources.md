@@ -13,7 +13,7 @@ description: Where WhatCyber API data comes from (NVD, the CVE List, CISA KEV, F
 | Known exploited vulnerabilities | [CISA KEV catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Daily |
 | Exploit prediction scores | [FIRST EPSS](https://www.first.org/epss/) | Daily, after FIRST publishes |
 | Threat actors, techniques, software | [MITRE ATT&CK](https://attack.mitre.org/) | Weekly |
-| Actor and CVE links | ATT&CK plus our own matching, each link with its source and confidence | Weekly |
+| Actor and CVE links | ATT&CK, [CISA joint advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) that we read and add by hand, and our own news matching. Each link has its source and confidence | Weekly; advisories a few times a year |
 | News | The curated sources listed by `GET /sources` | At least daily |
 | Malware families and daily sample counts | [MalwareBazaar](https://bazaar.abuse.ch/) by abuse.ch | Daily |
 
@@ -40,6 +40,16 @@ curl https://api.whatcyber.com/v1/status
 - **Change history:** `/changes` keeps 90 days.
 - **News:** the API gives each article's headline, source, date and links to CVEs and threat actors, with a link to the original. It gives no article text: the publishers own it.
 
+## Actor and CVE links
+
+Each link names its source:
+
+- `attack`: MITRE ATT&CK names the CVE for the group. Confidence is `high`.
+- `advisory`: a government advisory on cisa.gov says the group exploited the CVE. `evidence` quotes it and `evidence_url` opens it. Confidence is `high`, or `low` when the advisory itself is unsure, for example "likely" or "partially overlaps".
+- `news`: an article names both, which is not an attribution. Confidence is `low`.
+
+Most CVEs have no linked actor. That means none is recorded here, not that nobody uses the CVE.
+
 ## Which score is which
 
 - `cvss` on a CVE is one headline score, chosen in this order: NVD's CVSS 3.x, then a CVSS 3.x score from the CNA or CISA, then CVSS 4.0, then CVSS 2.0. Its `source` says who published it. Sorting and the `cvss_gte` and `cvss_lte` filters use the same score. `metrics` lists every score we have.
@@ -56,6 +66,7 @@ Each source has its own terms. They apply to you when you use or republish its d
 | [CVE List](https://www.cve.org/Legal/TermsOfUse) | CVE records, CNA scores | Royalty-free licence from MITRE | Keep MITRE's copyright notice and the CVE terms of use with your copy. |
 | [CISA Vulnrichment](https://github.com/cisagov/vulnrichment) | CVSS 4.0, SSVC, CISA scores | CC0 1.0 | Nothing. Don't suggest CISA endorses you. |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Known exploited vulnerabilities | CC0 1.0 | Nothing. Don't use the CISA logo or DHS seal, or suggest endorsement. |
+| [CISA joint advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) | Some actor and CVE links | None stated. US government works are not under US copyright; partner agencies may hold rights in theirs | Link to the advisory. We give only a short quote. Don't use the CISA logo or DHS seal, or suggest endorsement. |
 | [FIRST EPSS](https://www.first.org/epss/) | Exploit prediction scores | Free to use | FIRST asks for credit when EPSS is used in publications or products. |
 | [MITRE ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/) | Threat actors, techniques, software | Royalty-free licence, commercial use allowed | Show: "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation." |
 | [MITRE CWE](https://cwe.mitre.org/about/termsofuse.html) | Weakness names and descriptions | Royalty-free licence, commercial use allowed | Keep MITRE's copyright notice and the CWE terms of use with your copy. |

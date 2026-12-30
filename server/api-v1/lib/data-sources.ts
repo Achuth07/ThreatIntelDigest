@@ -34,6 +34,10 @@ export const DATA_SOURCES: DataSource[] = [
     licence: 'CC0 1.0', terms_url: 'https://www.cisa.gov/sites/default/files/licenses/kev/license.txt', notice: null,
   },
   {
+    id: 'cisa_advisories', name: 'Joint cybersecurity advisories', publisher: 'CISA and partner agencies', datasets: ['threat_actors'],
+    licence: 'No licence stated. US government works are not under US copyright; partner agencies may hold rights in theirs. The API gives only a short quote and a link.', terms_url: 'https://www.cisa.gov/news-events/cybersecurity-advisories', notice: null,
+  },
+  {
     id: 'epss', name: 'Exploit Prediction Scoring System', publisher: 'FIRST', datasets: ['epss'],
     licence: 'Free to use; attribution requested', terms_url: 'https://www.first.org/epss/faq',
     notice: 'EPSS scores from FIRST, https://www.first.org/epss',

@@ -52,8 +52,9 @@ const newsItem = (a: any) => compact({
   cves: a.cves?.slice(0, 10), threat_actors: a.threat_actors?.slice(0, 10).map((t: any) => t.name),
 });
 const news = (articles: any[]) => (articles.length ? { warning: UNTRUSTED, articles: articles.map(newsItem) } : null);
-/** "attack" links are named by MITRE ATT&CK; "news" ones only appear together in an article. */
-const actorLink = (a: any) => compact({ name: a.name, attack_id: a.attack_id, confidence: a.confidence, source: a.source === 'attack' ? 'MITRE ATT&CK' : 'news co-mention' });
+/** "attack" and "advisory" links are statements by MITRE or CISA; "news" ones only appear together in an article. */
+const LINK_SOURCE: Record<string, string> = { attack: 'MITRE ATT&CK', advisory: 'CISA advisory', news: 'news co-mention' };
+const actorLink = (a: any) => compact({ name: a.name, attack_id: a.attack_id, confidence: a.confidence, source: LINK_SOURCE[a.source] ?? a.source });
 
 async function actorsFor(db: Executor, ids: string[]): Promise<Map<string, any[]>> {
   const found = new Map<string, any[]>();
@@ -62,7 +63,7 @@ async function actorsFor(db: Executor, ids: string[]): Promise<Map<string, any[]
     SELECT DISTINCT ON (c.cve_id, t.id) c.cve_id, t.name, t.attack_id, c.source, c.confidence
     FROM actor_cves c JOIN threat_groups t ON t.id = c.threat_group_id
     WHERE c.cve_id IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})
-    ORDER BY c.cve_id, t.id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END`);
+    ORDER BY c.cve_id, t.id, CASE c.confidence WHEN 'high' THEN 0 ELSE 1 END, c.source`);
   for (const row of rows) found.set(row.cve_id, [...(found.get(row.cve_id) ?? []), row]);
   for (const list of found.values()) list.sort((a, b) => a.confidence.localeCompare(b.confidence) || a.name.localeCompare(b.name));
   return found;
@@ -182,7 +183,7 @@ const getThreatActor: Tool = {
       software: actor.software.slice(0, 40).map((s: any) => s.name),
       cves: cves.results.map((c: any) => compact({ cve_id: c.cve_id, confidence: c.confidence, severity: c.severity, cvss: c.cvss?.score, epss: c.epss?.score, in_kev: c.is_kev })),
       news: news(articles.results), url: actor.links.whatcyber,
-      note: 'CVE links with high confidence are named by MITRE ATT&CK; low confidence means they appear together in news.',
+      note: 'CVE links with high confidence are stated by MITRE ATT&CK or a CISA advisory; low confidence means news only names both, or the advisory itself is unsure.',
     });
   },
 };
