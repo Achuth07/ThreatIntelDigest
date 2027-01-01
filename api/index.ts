@@ -16,6 +16,7 @@ import { cvePageApiResponse, publishCveNews, publishHubs, publishSafely } from '
 import { publishFeedLists, publishPages, snapshotApiResponse } from '../server/services/page-snapshots.js';
 import { getDashboardOverview, publishDashboard } from '../server/services/dashboard.js';
 import { loadActorDetail } from '../server/services/actor-detail.js';
+import { loadActorsByCve } from '../server/services/cve-actors.js';
 import { FollowError, addFollow, combineFeeds, convertKeyword, followFeed, keywordVendorMatches, listFollows, planFor, removeFollow, searchCatalog } from '../server/follows.js';
 import { FOLLOW_PLANS } from '../shared/follows.js';
 import { applyImport, previewImport } from '../server/tech-import/index.js';
@@ -5530,34 +5531,15 @@ async function handleKevEndpoints(req: VercelRequest, res: VercelResponse, actio
   }
 
   // GET /api/kev/:cveId/actors
-  // Threat actors named in the news articles that name this CVE. It is an inference from shared
-  // articles, not a confirmed attribution, and the page says so.
+  // Threat actors linked to this CVE (server/services/cve-actors.ts). Normally answered from R2.
   const cveActorsMatch = pathname.match(/^\/api\/kev\/([\w-]+(?:-[\w-]+)*)\/actors\/?$/);
   if (cveActorsMatch && cveActorsMatch[1] && method === 'GET') {
     try {
       const cveId = cveActorsMatch[1].toUpperCase();
-      const db = await getDb();
-      const { threatGroups, articleThreatGroups, articleCves } = await import('../shared/schema.js');
-      const { eq, desc, sql } = await import('drizzle-orm');
-
-      const mentions = sql<number>`count(distinct ${articleCves.articleUrl})::int`;
-      const rows = await db
-        .select({
-          id: threatGroups.id,
-          slug: threatGroups.slug,
-          name: threatGroups.name,
-          mentions,
-        })
-        .from(articleCves)
-        .innerJoin(articleThreatGroups, eq(articleThreatGroups.articleId, articleCves.articleId))
-        .innerJoin(threatGroups, eq(threatGroups.id, articleThreatGroups.threatGroupId))
-        .where(eq(articleCves.cveId, cveId))
-        .groupBy(threatGroups.id, threatGroups.slug, threatGroups.name)
-        .orderBy(desc(mentions), threatGroups.name)
-        .limit(8);
+      const actors = await loadActorsByCve(getSharedDb() as any, cveId);
 
       res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
-      return res.json(rows);
+      return res.json(actors[cveId] ?? []);
     } catch (error) {
       console.error('Error fetching actors for CVE:', error);
       return res.status(500).json({ error: 'Failed to fetch actors' });
