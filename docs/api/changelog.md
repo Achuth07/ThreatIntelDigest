@@ -25,6 +25,10 @@ Changes to the v1 API at `https://api.whatcyber.com/v1`, newest first. The OpenA
 - **Every change is dated here.** Pull requests that change the spec in a breaking way fail CI
   unless they add an entry below marked **Breaking** (the source is `docs/api/changelog.md`).
 
+## 2027-01-01
+
+- `/kev` and `is_kev` now drop entries that CISA has withdrawn from its catalog. Before, they stayed listed.
+
 ## 2026-12-30
 
 - Threat actor and CVE links have a new source, `advisory`: a government advisory on cisa.gov says the
