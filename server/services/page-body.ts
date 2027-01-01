@@ -48,6 +48,7 @@ import { EXAMPLES, METRICS, SEVERITY_RANGES, calculate, parseVector } from '../.
 import { HUB_ANSWERS, cveSources, isoDay, sourcesFor, type HubKind } from '../../client/src/lib/provenance.js';
 import { pageList } from '../../client/src/lib/page-list.js';
 import { factsSummary, tacticName, tacticRank, type ActorFacts } from '../../client/src/lib/actor-profile.js';
+import type { CveActor } from './cve-actors.js';
 import type { ActorProfile } from '../../client/src/lib/actor-profiles.js';
 import { FEEDS_ANSWER, FEEDS_FAQ, FEEDS_RULES, FEED_DOCS, FEED_EXAMPLE_JSON, feedUrl } from '../../client/src/lib/public-feeds-docs.js';
 import { ABOUT, CONTACT_INTRO, PRIVACY_BLOCKS, SOURCES_INTRO, TERMS_BLOCKS, type ContentBlock } from '../../client/src/lib/static-page-content.js';
@@ -151,8 +152,8 @@ function shell(title: string, inner: string): string {
 
 export interface CveBodyData {
   id: string;
-  /** Threat actors named in news about this CVE. */
-  actors?: { id: string; slug: string | null; name: string }[];
+  /** Threat actors linked to this CVE: reported by ATT&CK or a CISA advisory, or only named in news about it. */
+  actors?: Pick<CveActor, 'id' | 'slug' | 'name' | 'source' | 'confidence' | 'evidence' | 'evidenceUrl'>[];
   /** Vendor hubs that exist for this CVE's vendors, and CWE ids that have a hub (WHA-24). */
   vendorHubs?: { slug: string; name: string }[];
   cweHubIds?: string[];
@@ -185,6 +186,24 @@ export interface CveBodyData {
     affectedProducts: { vendor?: string; product?: string; versions?: string[] }[];
     references: { url?: string; source?: string }[];
   } | null;
+}
+
+/** Reported links with the source's words, then actors that only appear in news, which is not attribution. */
+function cveActorSections(cveId: string, actors: NonNullable<CveBodyData['actors']>): string {
+  const reported = actors.filter((a) => a.source !== 'news');
+  const inNews = actors.filter((a) => a.source === 'news');
+  const link = (a: (typeof actors)[number]) => `<a href="${esc(actorUrl(a))}">${esc(a.name)}</a>`;
+  const label = (a: (typeof actors)[number]) => (a.source === 'attack' ? 'MITRE ATT&amp;CK' : 'CISA advisory');
+  return [
+    reported.length
+      ? `<h2>Threat actors reported to use this CVE</h2><ul>${reported
+          .map((a) => `<li>${link(a)} (${a.evidenceUrl ? `<a href="${esc(safeUrl(a.evidenceUrl))}" rel="nofollow noopener">${label(a)}</a>` : label(a)}${a.confidence === 'low' ? ', which is unsure' : ''})${a.evidence ? `: &ldquo;${esc(a.evidence)}&rdquo;` : ''}</li>`)
+          .join('')}</ul>`
+      : '',
+    inNews.length
+      ? `<h2>Threat actors named in news about this CVE</h2><p>Groups mentioned in news articles that also name ${esc(cveId)}. This is not a confirmed attribution.</p><ul>${inNews.map((a) => `<li>${link(a)}</li>`).join('')}</ul>`
+      : '',
+  ].join('\n');
 }
 
 export function renderCveBody(data: CveBodyData): string {
@@ -242,7 +261,7 @@ ${kev?.notes ? `<p>${esc(plain(kev.notes))}</p>` : ''}
 ${timeline.length ? `<h2>Timeline</h2><ul>${timeline.map((e) => `<li>${esc(e.date)}: ${esc(e.label)}${e.note ? ` (${esc(e.note)})` : ''}</li>`).join('')}</ul>` : ''}
 ${nvd?.weaknesses?.length ? `<h2>Weaknesses (CWE)</h2><ul>${nvd.weaknesses.map((w) => `<li>${data.cweHubIds?.includes(String(w).toUpperCase()) ? `<a href="${esc(cweUrl(String(w)))}">${esc(w)}</a>` : esc(w)}</li>`).join('')}</ul>` : ''}
 ${products.length ? `<h2>Affected products</h2><ul>${products.map((p) => { const versions = (p.versions ?? []).filter((v) => v && v !== '-' && v !== '*').slice(0, 12); return `<li>${esc([p.vendor, p.product].filter(Boolean).join(' '))}${versions.length ? ` (versions: ${esc(versions.join(', '))})` : ''}</li>`; }).join('')}${moreProducts > 0 ? `<li>and ${moreProducts} more</li>` : ''}</ul>` : nvd?.vendors?.length ? `<h2>Affected vendors</h2><p>${esc(nvd.vendors.join(', '))}</p>` : ''}
-${data.actors?.length ? `<h2>Threat actors named in news about this CVE</h2><p>Groups mentioned in news articles that also name ${esc(id)}. This is not a confirmed attribution.</p><ul>${data.actors.map((a) => `<li><a href="${esc(actorUrl(a))}">${esc(a.name)}</a></li>`).join('')}</ul>` : ''}
+${cveActorSections(id, data.actors ?? [])}
 ${references.length ? `<h2>References</h2><ul>${references.map((r) => `<li><a href="${esc(safeUrl(r.url))}" rel="nofollow noopener">${esc(r.url)}</a></li>`).join('')}</ul>` : ''}
 <h2>Primary sources</h2>
 <ul>${cveSources(id, Boolean(kev)).map((src) => `<li><a href="${esc(src.url)}" rel="noopener">${esc(src.name)}</a></li>`).join('')}</ul>

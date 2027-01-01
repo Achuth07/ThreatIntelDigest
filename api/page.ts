@@ -13,6 +13,8 @@ import { getCweHub, getCweIndex, getProductHub, getHubCweIds, getHubVendorSlugs,
 import { injectBody, stripBody } from '../server/services/page-body.js';
 import { resolvePageHead, type PageData } from '../server/services/page-head.js';
 import { getCvePageBody, loadHubs } from '../server/services/cve-page-data.js';
+import { loadActorsByCve } from '../server/services/cve-actors.js';
+import { getDb } from '../server/db.js';
 import * as snapshots from '../server/services/page-snapshots.js';
 import { actorBody, actorsPage, loadActorDetail, loadActorList } from '../server/services/actor-detail.js';
 
@@ -78,22 +80,14 @@ function createDataSource(): PageData {
         console.error(`Using the database for ${cveId}:`, error);
       }
       const query = sql();
-      const [kevRows, vulnRows, actorRows] = await Promise.all([
+      const [kevRows, vulnRows, actors] = await Promise.all([
         query`SELECT vendor_project, product, vulnerability_name, date_added, short_description, required_action, due_date,
                      known_ransomware_campaign_use, notes
               FROM known_exploited_vulnerabilities WHERE cve_id = ${cveId}`,
         query`SELECT published_date, last_modified_date, vuln_status, cvss_v3_score, cvss_v3_severity, cvss_v2_score,
                      cvss_v2_severity, cvss_vector, epss_score, weaknesses, vendors, has_r2_backing
               FROM vulnerabilities WHERE id = ${cveId}`,
-        // Threat actors named in the news articles that name this CVE (an inference, labelled as such).
-        query`SELECT tg.id, tg.slug, tg.name, count(DISTINCT ac.article_url)::int AS mentions
-              FROM article_cves ac
-              JOIN article_threat_groups atg ON atg.article_id = ac.article_id
-              JOIN threat_groups tg ON tg.id = atg.threat_group_id
-              WHERE ac.cve_id = ${cveId}
-              GROUP BY tg.id, tg.slug, tg.name
-              ORDER BY mentions DESC, tg.name
-              LIMIT 8`.catch(() => []),
+        loadActorsByCve(getDb() as any, cveId).catch(() => ({} as Record<string, never>)),
       ]);
       const k = kevRows[0] as any;
       const v = vulnRows[0] as any;
@@ -128,7 +122,7 @@ function createDataSource(): PageData {
         id: cveId,
         vendorHubs,
         cweHubIds,
-        actors: (actorRows as any[]).map((a) => ({ id: a.id, slug: a.slug ?? null, name: a.name })),
+        actors: actors[cveId] ?? [],
         kev: k
           ? {
               vendorProject: k.vendor_project,
