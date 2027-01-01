@@ -87,7 +87,7 @@ describe('GET /v1/status', () => {
 
   it('shows a failed latest run as degraded without leaking the error text', async () => {
     await recordDatasetSync(getDb() as any, 'kev');
-    await recordDatasetFailure(getDb() as any, 'kev', new Error('connect ECONNREFUSED 10.0.0.5:5432'));
+    await recordDatasetFailure(getDb() as any, 'kev', new Error('connect ECONNREFUSED 10.0.0.5:5432'), new Date(Date.now() + 1000)); // later than the sync, even on a fast machine
     const body = await (await call('/v1/status')).json();
     const kev = body.datasets.find((d: any) => d.id === 'kev');
     expect(kev.status).toBe('degraded');
