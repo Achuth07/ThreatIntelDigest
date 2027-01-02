@@ -4,10 +4,12 @@ import { InsertKnownExploitedVulnerability } from "@shared/schema";
 import { knownExploitedVulnerabilities } from "../../shared/schema.js";
 import { inArray, notInArray } from "drizzle-orm";
 import axios from "axios";
+import { neon } from "@neondatabase/serverless";
 import { getDb } from "../db.js";
 import { recordDatasetFailure, recordDatasetSync, safely } from "./dataset-status.js";
 import { publishKev, publishSafely } from "./cve-page-data.js";
 import { fillMissingCveRecords } from "./kev-records.js";
+import { publishFeeds } from "./public-feeds.js";
 
 const CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
 
@@ -126,6 +128,8 @@ export async function fetchCisaKevData(storage: IStorage) {
         console.log(`CISA KEV fetch complete. Processed: ${processedCount}, Removed: ${removed.length}, Errors: ${errorCount}`);
         // KEV entries for CVEs the NVD sync never stored would otherwise have CVE pages that use the database.
         await publishSafely("missing CVE records", () => fillMissingCveRecords(data.vulnerabilities.map(item => item.cveID)));
+        // After the save and the removals, which the feeds read back from the database.
+        await publishSafely("feeds", () => publishFeeds(neon(process.env.DATABASE_URL!) as any));
         // Freshness for GET /v1/status (WHA-65): a run with failed batches counts as a failure.
         const failure = errorCount > 0 ? `${errorCount} of ${allKevs.length} KEV entries failed to save` : removalError;
         await safely(failure

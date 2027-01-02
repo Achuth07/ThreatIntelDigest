@@ -9,7 +9,7 @@ export const FEEDS_ORIGIN = 'https://www.whatcyber.com';
 
 /** CDN cache time; a feed never changes faster than this for readers. */
 export const FEED_CACHE_MINUTES = 15;
-/** Limits per IP address on requests that reach our servers (the CDN answers most). */
+/** Limits per IP address on requests that need the database (the CDN and storage answer nearly all). */
 export const FEED_LIMIT_PER_MINUTE = 60;
 export const FEED_LIMIT_PER_HOUR = 600;
 export const FEED_SIZE = 50;
@@ -44,7 +44,7 @@ export const FEEDS_ANSWER = `WhatCyber publishes two public feeds, one of new CI
 
 export const FEEDS_RULES: string[] = [
   `Link back. If you republish or build on the data, show a visible link to ${FEEDS_ORIGIN}. The same line is in every feed as its copyright (RSS) or _whatcyber.attribution (JSON).`,
-  `Poll gently. Feeds are cached for ${FEED_CACHE_MINUTES} minutes, so asking more often returns the same data. Requests that reach our servers are limited to ${FEED_LIMIT_PER_MINUTE} a minute and ${FEED_LIMIT_PER_HOUR} an hour for each IP address. Going over returns 429 with a Retry-After header.`,
+  `Poll gently. Feeds are cached for ${FEED_CACHE_MINUTES} minutes, so asking more often returns the same data. We may limit or block an address that sends far more than that. If you get a 429, wait for the time in its Retry-After header.`,
   `Send conditional requests if your client supports them, and identify your tool in the User-Agent.`,
   `The data is provided as it is. Check the CVE page or the CISA catalog before you act on an entry, and do not use it as your only source for patching decisions.`,
 ];

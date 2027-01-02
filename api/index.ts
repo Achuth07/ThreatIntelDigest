@@ -54,7 +54,8 @@ async function handleSitemapRequest(name: string | undefined, res: VercelRespons
 }
 
 // Public RSS and JSON feeds of new KEV entries and critical CVEs (WHA-31). No account needed.
-// The CDN caches each feed, so the per-IP limit only counts requests that reach this function.
+// Answered from R2. Only the fallback uses Postgres, and only it is rate limited: the counters are in
+// Postgres too, and feed readers poll often enough to keep the database awake.
 async function handleFeedRequest(req: VercelRequest, res: VercelResponse, pathname: string) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
@@ -66,16 +67,19 @@ async function handleFeedRequest(req: VercelRequest, res: VercelResponse, pathna
   if (!parsed) return res.status(404).send('Not found');
 
   try {
-    const limited = await feeds.checkFeedRateLimit(() => getSharedDb() as any, clientIp(req.headers));
-    if (limited.blocked) {
-      res.setHeader('Retry-After', String(limited.retryAfter));
-      res.setHeader('Cache-Control', 'no-store');
-      return res.status(429).send('Too many requests. Feeds are cached for 15 minutes, so polling more often than that has no benefit.');
-    }
+    let feed = await feeds.readFeed(parsed.slug);
+    if (!feed) {
+      const limited = await feeds.checkFeedRateLimit(() => getSharedDb() as any, clientIp(req.headers));
+      if (limited.blocked) {
+        res.setHeader('Retry-After', String(limited.retryAfter));
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(429).send('Too many requests. Feeds are cached for 15 minutes, so polling more often than that has no benefit.');
+      }
 
-    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
-    const { neon } = await import('@neondatabase/serverless');
-    const feed = await feeds.getFeed(neon(process.env.DATABASE_URL) as any, parsed.slug);
+      if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+      const { neon } = await import('@neondatabase/serverless');
+      feed = await feeds.getFeed(neon(process.env.DATABASE_URL) as any, parsed.slug);
+    }
 
     res.setHeader('Content-Type', parsed.format === 'xml' ? 'application/rss+xml; charset=utf-8' : 'application/feed+json; charset=utf-8');
     res.setHeader('Cache-Control', `public, s-maxage=${feeds.FEED_CACHE_SECONDS}, stale-while-revalidate=86400`);
@@ -5596,6 +5600,7 @@ async function handleHubEndpoints(req: VercelRequest, res: VercelResponse) {
       // And the pages themselves are served from there.
       await publishSafely('pages', () => publishPages(query));
       await publishSafely('dashboard', () => publishDashboard(getSharedDb() as any));
+      await publishSafely('sitemaps', async () => (await import('../server/services/sitemap.js')).publishSitemaps(getSharedDb));
       return res.json(refreshed);
     }
 
