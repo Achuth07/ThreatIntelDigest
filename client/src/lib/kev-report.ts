@@ -105,6 +105,38 @@ export const TIMING_BUCKETS: { key: string; label: string; test: (days: number) 
   { key: 'older', label: 'Over 1 year', test: (d) => d > 365 },
 ];
 
+/** Endings CISA sometimes adds to a vendor's name and sometimes leaves out. */
+const NAME_ENDING = / (labs?|systems|platforms|group|project|software|technologies|networks|inc|corp|corporation|ltd|limited|llc|gmbh)$/;
+
+/**
+ * What a KEV vendor name is compared by. CISA writes the same vendor in different ways ("Grafana" and
+ * "Grafana Labs"), and sometimes puts two names in one field ("GLPI Project / Teclib"), so one name can
+ * give several keys.
+ */
+export const vendorKeys = (name: string): string[] =>
+  name
+    .split(/ \/ | and /i)
+    .map((part) => {
+      let words = part.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      while (NAME_ENDING.test(words)) words = words.replace(NAME_ENDING, '');
+      return words.replace(/ /g, '');
+    })
+    .filter(Boolean);
+
+/** Vendors whose first entry was added in `month`, leaving out those listed earlier under another form of the name. */
+export function firstTimeVendors(vendors: { vendor: string; firstAdded: string }[], month: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const oldestFirst = [...vendors].sort((a, b) => a.firstAdded.localeCompare(b.firstAdded) || a.vendor.localeCompare(b.vendor));
+  for (const { vendor, firstAdded } of oldestFirst) {
+    const keys = vendorKeys(vendor);
+    const known = keys.some((key) => seen.has(key));
+    keys.forEach((key) => seen.add(key));
+    if (!known && firstAdded.slice(0, 7) === month) result.push(vendor);
+  }
+  return result.sort((a, b) => a.localeCompare(b));
+}
+
 export interface KevReport {
   month: string;
   label: string;
@@ -257,6 +289,7 @@ export const KEV_REPORTS_ANSWER =
 
 export const KEV_REPORT_METHOD = [
   'Source: the CISA Known Exploited Vulnerabilities catalog, synced by WhatCyber every day. A vulnerability belongs to the month in which CISA added it (UTC dates).',
+  'A vendor counts as listed for the first time when no earlier entry has its name, allowing for different forms of the same name such as "Grafana" and "Grafana Labs". A company that was bought or renamed can still count as new.',
   "The ransomware mark is CISA's \"known ransomware campaign use\" field as it stands today. CISA can change it after an entry is listed, so a month's ransomware count can rise later.",
   "Days to KEV is the number of days between the CVE's publication date in the National Vulnerability Database (NVD) and the date CISA added it. A negative number means CISA listed the vulnerability before NVD published its record. The median is used because a few very old CVEs would distort an average.",
   'CVSS v3 scores come from NVD and EPSS scores from FIRST, as last synced. Entries with no CVSS v3 score are counted as unscored. CISA due dates are the deadlines it sets for US federal civilian agencies.',

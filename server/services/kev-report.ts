@@ -4,7 +4,7 @@
  * server-rendered page match the app.
  */
 
-import { availableMonths, buildKevReport, isReportMonth, monthLabel, monthRange, shiftMonth, type KevReport, type KevReportEntry } from '../../client/src/lib/kev-report.js';
+import { availableMonths, buildKevReport, firstTimeVendors, isReportMonth, monthLabel, monthRange, shiftMonth, type KevReport, type KevReportEntry } from '../../client/src/lib/kev-report.js';
 import type { Sql } from './hub-data.js';
 
 const num = (value: unknown): number | null => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
@@ -32,10 +32,10 @@ export async function getKevReport(query: Sql, month: string, now = new Date()):
           FROM known_exploited_vulnerabilities
           WHERE date_added >= ${seriesStart}::date AND date_added < ${end}::date
           GROUP BY 1`,
-    query`SELECT vendor_project FROM known_exploited_vulnerabilities
-          GROUP BY vendor_project
-          HAVING min(date_added) >= ${start}::date AND min(date_added) < ${end}::date
-          ORDER BY vendor_project`,
+    query`SELECT vendor_project, to_char(min(date_added), 'YYYY-MM-DD') AS first_added
+          FROM known_exploited_vulnerabilities
+          WHERE date_added < ${end}::date
+          GROUP BY vendor_project`,
     query`SELECT count(*)::int AS total, count(*) FILTER (WHERE known_ransomware_campaign_use = 'Known')::int AS known
           FROM known_exploited_vulnerabilities`,
   ]);
@@ -64,7 +64,7 @@ export async function getKevReport(query: Sql, month: string, now = new Date()):
     month,
     entries,
     series,
-    newVendors: (vendorRows as any[]).map((r) => r.vendor_project as string),
+    newVendors: firstTimeVendors((vendorRows as any[]).map((r) => ({ vendor: r.vendor_project, firstAdded: r.first_added })), month),
     catalog: { total: Number((totals as any[])[0]?.total ?? 0), ransomware: Number((totals as any[])[0]?.known ?? 0) },
     updatedAt: updated.length ? new Date(Math.max(...updated)).toISOString() : null,
   });
