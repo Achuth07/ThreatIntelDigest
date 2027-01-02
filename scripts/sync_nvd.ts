@@ -8,6 +8,8 @@ import { rebuildKevProductMap } from '../server/services/catalog.js';
 import { getDb } from '../server/db.js';
 import { publishSafely } from '../server/services/cve-page-data.js';
 import { publishLatestCves } from '../server/services/page-snapshots.js';
+import { publishFeeds } from '../server/services/public-feeds.js';
+import { publishCveSitemaps } from '../server/services/sitemap.js';
 import { recordDatasetFailure, recordDatasetSync, safely } from '../server/services/dataset-status.js';
 
 dotenv.config();
@@ -64,8 +66,13 @@ async function main() {
   console.log(`KEV product map: ${kev.mapped} of ${kev.entries} entries mapped, ${kev.unmapped.length} unmatched names`);
   // Freshness for GET /v1/status (WHA-65). History-only backfills do not refresh CVEs, so skip them.
   if (!historyOnly) await safely(recordDatasetSync(getDb() as any, 'cves'), 'CVE sync');
-  // /cve reads its newest entries from R2. Backfills add no new CVEs.
-  if (!historyOnly) await publishSafely('latest CVEs', () => publishLatestCves(neon(process.env.DATABASE_URL!) as any));
+  // /cve, the public feeds and the CVE sitemaps are read from R2. Backfills add no new CVEs.
+  if (!historyOnly) {
+    const query = neon(process.env.DATABASE_URL!) as any;
+    await publishSafely('latest CVEs', () => publishLatestCves(query));
+    await publishSafely('feeds', () => publishFeeds(query));
+    await publishSafely('CVE sitemaps', () => publishCveSitemaps(query));
+  }
   console.log('NVD sync complete.');
   process.exit(0);
 }

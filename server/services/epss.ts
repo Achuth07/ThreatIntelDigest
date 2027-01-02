@@ -1,3 +1,4 @@
+import { neon } from '@neondatabase/serverless';
 import { gunzipSync } from 'zlib';
 import { sql } from 'drizzle-orm';
 import type { CveChangeEvent } from '../../shared/cve-history.js';
@@ -7,6 +8,7 @@ import { getCveHistory, getEpssSyncState, saveCveHistory, saveEpssSyncState } fr
 import { toChangeEventRow, upsertChangeEvents } from './cve-change-events.js';
 import { recordDatasetSync, safely } from './dataset-status.js';
 import { publishEpss, publishSafely } from './cve-page-data.js';
+import { publishFeeds } from './public-feeds.js';
 
 // FIRST's stable link to the latest daily file. It redirects to the dated file.
 const EPSS_CURRENT_URL = 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz';
@@ -176,6 +178,7 @@ export async function ingestEpss(options: { force?: boolean } = {}): Promise<voi
   // History first: if a later step fails, a re-run still sees the old scores and finds the same moves.
   await recordJumps(jumps, file.scoreDate);
   await writeScores(updates);
+  await publishSafely('feeds', () => publishFeeds(neon(process.env.DATABASE_URL!) as any)); // they show EPSS
   await saveEpssSyncState({ scoreDate: file.scoreDate, modelVersion: file.modelVersion });
   await safely(recordDatasetSync(getDb() as any, 'epss', { sourceUpdatedAt: file.scoreDate }), 'EPSS sync');
   console.log('[EPSS] Done.');

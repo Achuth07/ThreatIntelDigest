@@ -4,13 +4,18 @@
  * WhatCyber (see FEED_ATTRIBUTION and the /feeds page).
  *
  * The data functions take a neon `Sql` client, like server/services/hub-data.ts. The renderers are
- * pure so they can be tested without a database. Responses are cached by the CDN (see the handler in
- * api/index.ts), so the per-IP limit below only counts requests that reach the function.
+ * pure so they can be tested without a database.
+ *
+ * Feed readers poll all day, and the CDN keeps a feed for 15 minutes, so a request reaches the function
+ * every few minutes. Those requests are answered from R2 and never touch Postgres: otherwise they alone
+ * keep the Neon compute awake. The jobs that change the data (KEV, NVD and EPSS syncs) call publishFeeds.
  */
 
 import { hashIp, hit, pruneOldWindows, type Limit } from '../api-v1/rate-limit.js';
 import type { SQL } from 'drizzle-orm';
+import { load } from './cve-page-data.js';
 import type { Sql } from './hub-data.js';
+import { writePageData } from './r2.js';
 import { SEARCH_VECTOR_HEAD, excerptFromSearchVector } from './cve-text.js';
 import { FEEDS_ORIGIN, FEED_ATTRIBUTION, FEED_CACHE_MINUTES, FEED_LIMIT_PER_HOUR, FEED_LIMIT_PER_MINUTE, FEED_SIZE } from '../../client/src/lib/public-feeds-docs.js';
 
@@ -170,6 +175,31 @@ export async function getFeed(query: Sql, slug: Feed['slug']): Promise<Feed> {
   return slug === 'kev' ? getKevFeed(query) : getCriticalCveFeed(query);
 }
 
+// ---- Published copies (R2) ----
+
+const feedKey = (slug: Feed['slug']) => `feeds/${slug}.json`;
+
+/** Writes both feeds to R2. An empty feed is never right, so it keeps the published copy. */
+export async function publishFeeds(query: Sql): Promise<number> {
+  const feeds = await Promise.all(FEED_SLUGS.map(slug => getFeed(query, slug)));
+  const empty = feeds.find(feed => !feed.items.length);
+  if (empty) throw new Error(`The ${empty.slug} feed is empty; keeping the published copies`);
+  await Promise.all(feeds.map(feed => writePageData(feedKey(feed.slug), feed)));
+  return feeds.length;
+}
+
+/** The published feed, or null when R2 cannot give it and the caller should use the database. */
+export async function readFeed(slug: Feed['slug']): Promise<Feed | null> {
+  try {
+    const feed = await load<Feed>(feedKey(slug));
+    if (!feed) throw new Error('not published');
+    return { ...feed, items: feed.items.map(item => ({ ...item, published: new Date(item.published) })) };
+  } catch (error) {
+    console.error(`[feeds] ${slug} unavailable in R2, using the database:`, error);
+    return null;
+  }
+}
+
 // ---- Rendering ----
 
 // Characters XML 1.0 cannot carry are dropped, the five special ones are escaped.
@@ -236,8 +266,7 @@ export function renderJsonFeed(feed: Feed): string {
 
 // ---- Rate limit ----
 
-// Feed readers poll on a schedule and most requests are answered by the CDN, so these are
-// generous: they only stop a script that bypasses the cache by changing the URL.
+// Only for requests that fall back to the database: counting the others would wake it for nothing.
 export const FEED_LIMITS: Limit[] = [
   { name: 'feed-ip-minute', max: FEED_LIMIT_PER_MINUTE, windowSeconds: 60 },
   { name: 'feed-ip-hour', max: FEED_LIMIT_PER_HOUR, windowSeconds: 3600 },
